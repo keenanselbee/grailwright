@@ -86,16 +86,15 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
-$NodeToolRoot = Join-Path $RepoRoot ".codex-temp\nexus-description-tool"
 $RequestRoot = Join-Path $RepoRoot ".codex-temp\nexus-description-requests"
 $BackupRoot = Join-Path $RepoRoot ".codex-temp\nexus-description-backups"
-$ScriptPath = Join-Path $PSScriptRoot "nexus\update-nexus-description.mjs"
 $LockScript = Join-Path $PSScriptRoot "Lock-Operation.ps1"
 if (-not (Test-Path -LiteralPath $LockScript -PathType Leaf)) {
     throw "Missing lock helper: $LockScript"
 }
 
 . $LockScript
+. (Join-Path $PSScriptRoot "NexusAutomation.ps1")
 
 function Test-JsonProperty {
     param(
@@ -227,6 +226,21 @@ function Get-NexusUrl {
     throw "Could not resolve NexusUrl. Pass -NexusUrl or add NexusUrl to API.txt."
 }
 
+function Resolve-DescriptionPath {
+    param([string]$Root, [string]$FileName)
+    $current = [System.IO.Path]::GetFullPath($Root)
+    $modsRoot = [System.IO.Path]::GetFullPath((Join-Path $RepoRoot 'mods')).TrimEnd('\')
+    while ($current) {
+        $candidate = Join-Path $current $FileName
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+        if ($current -eq $modsRoot) { break }
+        $parent = Split-Path -Parent $current
+        if (-not $parent.StartsWith($modsRoot + '\', [System.StringComparison]::OrdinalIgnoreCase) -and $parent -ne $modsRoot) { break }
+        $current = $parent
+    }
+    throw "Missing Nexus description file: $FileName for $Root"
+}
+
 function Get-MetadataText {
     param(
         [string]$Root,
@@ -245,183 +259,6 @@ function Get-MetadataText {
     }
 
     return $text
-}
-
-function Ensure-PlaywrightTooling {
-    if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-        throw "Node.js is required for the Nexus browser updater."
-    }
-
-    if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
-        throw "npm is required for the Nexus browser updater."
-    }
-
-    if (-not (Test-Path -LiteralPath $NodeToolRoot -PathType Container)) {
-        New-Item -ItemType Directory -Path $NodeToolRoot | Out-Null
-    }
-
-    $packageJson = Join-Path $NodeToolRoot "package.json"
-    if (-not (Test-Path -LiteralPath $packageJson -PathType Leaf)) {
-        Push-Location $NodeToolRoot
-        try {
-            npm init -y | Out-Null
-        }
-        finally {
-            Pop-Location
-        }
-    }
-
-    $playwrightPackage = Join-Path $NodeToolRoot "node_modules\playwright\package.json"
-    if (-not (Test-Path -LiteralPath $playwrightPackage -PathType Leaf)) {
-        Push-Location $NodeToolRoot
-        try {
-            npm install playwright --no-audit --no-fund
-        }
-        finally {
-            Pop-Location
-        }
-    }
-}
-
-function Find-BrowserExecutable {
-    param([string]$RequestedBrowser)
-
-    $candidates = New-Object "System.Collections.Generic.List[string]"
-    foreach ($candidate in @(
-        (Join-Path $env:ProgramFiles "Google\Chrome\Application\chrome.exe"),
-        (Join-Path ${env:ProgramFiles(x86)} "Google\Chrome\Application\chrome.exe"),
-        (Join-Path $env:LocalAppData "Google\Chrome\Application\chrome.exe")
-    )) {
-        if (-not [string]::IsNullOrWhiteSpace($candidate)) {
-            $candidates.Add($candidate)
-        }
-    }
-
-    $found = $candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
-    if ([string]::IsNullOrWhiteSpace($found)) {
-        throw "Could not find Chrome. Install Google Chrome before running the Nexus description updater."
-    }
-
-    return $found
-}
-
-function Test-CdpEndpoint {
-    param([int]$Port)
-
-    try {
-        $response = Invoke-RestMethod -Method Get -Uri ("http://127.0.0.1:{0}/json/version" -f $Port) -TimeoutSec 1
-        return $response -ne $null
-    }
-    catch {
-        return $false
-    }
-}
-
-function Start-CdpBrowser {
-    param(
-        [string]$RequestedBrowser,
-        [string]$UserDataDir,
-        [int]$Port,
-        [string]$StartUrl
-    )
-
-    if (Test-CdpEndpoint -Port $Port) {
-        return
-    }
-
-    if (-not (Test-Path -LiteralPath $UserDataDir -PathType Container)) {
-        New-Item -ItemType Directory -Path $UserDataDir | Out-Null
-    }
-
-    $browserExe = Find-BrowserExecutable -RequestedBrowser $RequestedBrowser
-    $arguments = @(
-        "--remote-debugging-address=127.0.0.1",
-        "--remote-debugging-port=$Port",
-        "--user-data-dir=$UserDataDir",
-        "--no-first-run",
-        "--disable-background-mode",
-        "--hide-crash-restore-bubble",
-        "--window-position=198,198",
-        "--window-size=1300,1044",
-        "--new-window",
-        $StartUrl
-    )
-
-    Start-Process -FilePath $browserExe -ArgumentList $arguments | Out-Null
-
-    $deadline = [DateTime]::UtcNow.AddSeconds(20)
-    do {
-        if (Test-CdpEndpoint -Port $Port) {
-            return
-        }
-
-        Start-Sleep -Milliseconds 250
-    } while ([DateTime]::UtcNow -lt $deadline)
-
-    throw "Started $RequestedBrowser, but its remote debugging endpoint did not appear on 127.0.0.1:$Port."
-}
-
-function Get-IsolatedCdpBrowserProcesses {
-    param(
-        [string]$ProcessName,
-        [string]$UserDataDir,
-        [int]$Port
-    )
-
-    $fullUserDataDir = [System.IO.Path]::GetFullPath($UserDataDir)
-    $cimProcesses = Get-CimInstance Win32_Process -Filter "Name = '$ProcessName'" -ErrorAction SilentlyContinue |
-        Where-Object {
-            $commandLine = [string]$_.CommandLine
-            $commandLine.IndexOf("--remote-debugging-port=$Port", [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and
-            $commandLine.IndexOf($fullUserDataDir, [System.StringComparison]::OrdinalIgnoreCase) -ge 0
-        }
-
-    foreach ($cimProcess in $cimProcesses) {
-        Get-Process -Id $cimProcess.ProcessId -ErrorAction SilentlyContinue
-    }
-}
-
-function Stop-IsolatedCdpBrowser {
-    param(
-        [string]$RequestedBrowser,
-        [string]$UserDataDir,
-        [int]$Port
-    )
-
-    $processName = "chrome.exe"
-
-    $deadline = [DateTime]::UtcNow.AddSeconds(10)
-    while ((Test-CdpEndpoint -Port $Port) -and [DateTime]::UtcNow -lt $deadline) {
-        Start-Sleep -Milliseconds 250
-    }
-
-    if (-not (Test-CdpEndpoint -Port $Port)) {
-        return
-    }
-
-    $processes = @(Get-IsolatedCdpBrowserProcesses -ProcessName $processName -UserDataDir $UserDataDir -Port $Port)
-    foreach ($process in $processes) {
-        if ($process.MainWindowHandle -ne [IntPtr]::Zero) {
-            $process.CloseMainWindow() | Out-Null
-        }
-    }
-
-    $deadline = [DateTime]::UtcNow.AddSeconds(10)
-    while ((Test-CdpEndpoint -Port $Port) -and [DateTime]::UtcNow -lt $deadline) {
-        Start-Sleep -Milliseconds 250
-    }
-
-    if (-not (Test-CdpEndpoint -Port $Port)) {
-        return
-    }
-
-    $remaining = @(Get-IsolatedCdpBrowserProcesses -ProcessName $processName -UserDataDir $UserDataDir -Port $Port)
-    if ($remaining.Count -gt 0) {
-        Write-Warning "Chrome did not exit after DevTools and window-close requests; forcing the isolated browser process to stop."
-        foreach ($process in $remaining) {
-            Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
-        }
-    }
 }
 
 function Get-LatestBackupPath {
@@ -446,15 +283,16 @@ function Get-LatestBackupPath {
     return $backup.FullName
 }
 
-if (-not (Test-Path -LiteralPath $ScriptPath -PathType Leaf)) {
-    throw "Missing browser implementation: $ScriptPath"
-}
-
 $resolvedModRoot = Resolve-ModRoot -RequestedMod $Mod -RequestedModRoot $ModRoot
 $nexusLockModName = if ([string]::IsNullOrWhiteSpace($Mod)) { Split-Path -Leaf $resolvedModRoot } else { $Mod }
 $nexusLock = Enter-GrailwrightLock -Name "nexus" -Action "update-nexus-description" -Mod $nexusLockModName -RepoRoot $RepoRoot -TimeoutSeconds $LockWaitSeconds -StaleAfterMinutes $LockStaleAfterMinutes -ForceStaleLock:$ForceStaleLock
 
 try {
+$sourceHashes = @{}
+foreach ($name in @('mod.json', 'API.txt')) {
+    $inputPath = Join-Path $resolvedModRoot $name
+    if (Test-Path -LiteralPath $inputPath -PathType Leaf) { $sourceHashes[$inputPath] = (Get-FileHash -LiteralPath $inputPath -Algorithm SHA256).Hash.ToLowerInvariant() }
+}
 $manifest = Read-ModManifest -Root $resolvedModRoot
 $apiSettings = Read-LocalApiSettings -Root $resolvedModRoot
 $resolvedNexusUrl = Get-NexusUrl -RequestedUrl $NexusUrl -ApiSettings $apiSettings -Manifest $manifest
@@ -471,7 +309,7 @@ if (-not (Test-Path -LiteralPath $BackupRoot -PathType Container)) {
     New-Item -ItemType Directory -Path $BackupRoot | Out-Null
 }
 
-$timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
+$timestamp = (Get-Date -Format "yyyyMMdd-HHmmss") + "-" + [guid]::NewGuid().ToString("N")
 $packageName = if (Test-JsonProperty -Object $manifest -Name "packageName" -and -not [string]::IsNullOrWhiteSpace([string]$manifest.packageName)) {
     [string]$manifest.packageName
 }
@@ -499,6 +337,7 @@ elseif ($RevertLatest -or -not [string]::IsNullOrWhiteSpace($BackupPath)) {
     if (-not (Test-Path -LiteralPath $restoreBackupPath -PathType Leaf)) {
         throw "BackupPath not found: $restoreBackupPath"
     }
+    $sourceHashes[$restoreBackupPath] = (Get-FileHash -LiteralPath $restoreBackupPath -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 else {
     $action = if ($Save) { "save" } else { "review" }
@@ -519,7 +358,9 @@ It is safe to revert using the backup JSON path printed by the tool.
     }
     else {
         $desiredShort = if ([string]::IsNullOrWhiteSpace($ShortDescription)) {
-            Get-MetadataText -Root $resolvedModRoot -FileName "nexus-short-desc.txt" -MaximumLength 350
+            $shortPath = Resolve-DescriptionPath -Root $resolvedModRoot -FileName 'nexus-short-desc.txt'
+            $sourceHashes[$shortPath] = (Get-FileHash -LiteralPath $shortPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            Get-MetadataText -Root (Split-Path -Parent $shortPath) -FileName "nexus-short-desc.txt" -MaximumLength 350
         }
         else {
             $ShortDescription.Trim()
@@ -530,7 +371,7 @@ It is safe to revert using the backup JSON path printed by the tool.
         }
 
         $fullPath = if ([string]::IsNullOrWhiteSpace($FullDescriptionPath)) {
-            Join-Path $resolvedModRoot "nexus-full-desc.txt"
+            Resolve-DescriptionPath -Root $resolvedModRoot -FileName "nexus-full-desc.txt"
         }
         else {
             [System.IO.Path]::GetFullPath($FullDescriptionPath)
@@ -540,11 +381,16 @@ It is safe to revert using the backup JSON path printed by the tool.
             throw "FullDescriptionPath not found: $fullPath"
         }
 
+        $sourceHashes[$fullPath] = (Get-FileHash -LiteralPath $fullPath -Algorithm SHA256).Hash.ToLowerInvariant()
         $desiredFull = ([System.IO.File]::ReadAllText($fullPath, [System.Text.Encoding]::UTF8)).Trim()
     }
 }
 
 $request = [pscustomobject]@{
+    schemaVersion = 1
+    sourceHashes = $sourceHashes
+    lockWaitSeconds = $LockWaitSeconds
+    forceStaleLock = [bool]$ForceStaleLock
     action = $action
     repoRoot = $RepoRoot
     modRoot = $resolvedModRoot
@@ -569,20 +415,7 @@ $resultPath = Join-Path $RequestRoot ("nexus-description-result-{0}.json" -f $ti
 $request | Add-Member -NotePropertyName resultPath -NotePropertyValue $resultPath
 $request | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $requestPath -Encoding UTF8
 
-Ensure-PlaywrightTooling
-
-$startUrl = if ($LoginOnly) { "https://www.nexusmods.com/" } else { $resolvedNexusUrl }
-Start-CdpBrowser -RequestedBrowser $Browser -UserDataDir ([System.IO.Path]::GetFullPath($ProfileRoot)) -Port $RemoteDebuggingPort -StartUrl $startUrl
-
-$oldToolRoot = $env:NEXUS_DESCRIPTION_TOOL_ROOT
-$env:NEXUS_DESCRIPTION_TOOL_ROOT = $NodeToolRoot
-
-try {
-    & node $ScriptPath --request $requestPath
-    if ($LASTEXITCODE -ne 0) {
-        throw "Nexus description updater failed with exit code $LASTEXITCODE."
-    }
-
+$sharedResult = Invoke-NexusAutomation -RepoRoot $RepoRoot -Command 'descriptions' -RequestPath $requestPath
     if (-not $LoginOnly) {
         . (Join-Path $PSScriptRoot "NexusLiveState.ps1")
         $result = Read-NexusDescriptionResult -ResultPath $resultPath -ExpectedStatuses @('reviewed', 'already-current', 'saved-and-verified')
@@ -599,19 +432,7 @@ try {
             throw "Nexus description $operationKind completed and was verified remotely, but writing the local live-state snapshot failed: $($_.Exception.Message). Do not retry a remote save; refresh the local state separately."
         }
     }
-}
-finally {
-    if (-not $KeepOpen) {
-        Stop-IsolatedCdpBrowser -RequestedBrowser $Browser -UserDataDir ([System.IO.Path]::GetFullPath($ProfileRoot)) -Port $RemoteDebuggingPort
-    }
-
-    if ($null -eq $oldToolRoot) {
-        Remove-Item Env:NEXUS_DESCRIPTION_TOOL_ROOT -ErrorAction SilentlyContinue
-    }
-    else {
-        $env:NEXUS_DESCRIPTION_TOOL_ROOT = $oldToolRoot
-    }
-}
+    $sharedResult
 } finally {
     Exit-GrailwrightLock -Lock $nexusLock
 }

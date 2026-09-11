@@ -2,84 +2,70 @@
 param(
     [string]$Mod = '',
     [string]$VortexModsRoot = '',
-    [string]$VortexMetadataBridgeRoot = '',
-    [switch]$Repair
+    [Alias('VortexMetadataBridgeRoot')][string]$VortexDevelopmentBridgeRoot = '',
+    [switch]$Repair,
+    [ValidateRange(0, 60)][int]$AcknowledgementWaitSeconds = 15
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'VortexDevelopmentBridge.ps1')
 
-$repoRoot = Split-Path -Parent $PSScriptRoot
-. (Join-Path $PSScriptRoot 'VortexNexusMetadataPromotions.ps1')
-
-if ([string]::IsNullOrWhiteSpace($VortexModsRoot)) {
-    $VortexModsRoot = Get-VortexNexusMetadataStagingRoot -Candidate '' -GameId 'taintedgrailthefallofavalon'
+if ($Repair -and [string]::IsNullOrWhiteSpace($Mod)) {
+    throw 'Guarded VDB grouping repair requires one explicit -Mod. It never adopts or rewrites legacy staging folders.'
 }
-$VortexModsRoot = [System.IO.Path]::GetFullPath($VortexModsRoot)
-if (-not (Test-Path -LiteralPath $VortexModsRoot -PathType Container)) {
-    throw "Vortex staging root does not exist: $VortexModsRoot"
+if (-not $Repair -and -not [string]::IsNullOrWhiteSpace($Mod)) {
+    Write-Warning "The VDB project is registered as one catalog; -Mod '$Mod' is only used with -Repair."
+}
+if (-not [string]::IsNullOrWhiteSpace($VortexModsRoot)) {
+    Write-Warning "VDB resolves the live staging root through Vortex; -VortexModsRoot is retained only for command compatibility."
 }
 
-$allManifests = @(Get-ChildItem -LiteralPath (Join-Path $repoRoot 'mods') -Recurse -File -Filter 'mod.json' | Sort-Object FullName)
-$manifests = $allManifests
-if (-not [string]::IsNullOrWhiteSpace($Mod)) {
-    $manifests = @($manifests | Where-Object {
-        $manifest = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
-        @([string]$manifest.id, [string]$manifest.packageName, [string]$manifest.displayName, (Split-Path -Leaf $_.DirectoryName)) -contains $Mod
+$configPath = Join-Path $RepoRoot 'vdb.json'
+$registered = Invoke-VortexDevelopmentBridge `
+    -RepoRoot $RepoRoot `
+    -BridgeRoot $VortexDevelopmentBridgeRoot `
+    -Arguments @('register', '--config', $configPath)
+
+$repairStatus = 'not-requested'
+$repairRequestId = ''
+$repairResult = $null
+if ($Repair) {
+    $config = [System.IO.File]::ReadAllText($configPath) | ConvertFrom-Json
+    $matches = @($config.packages | Where-Object {
+        [string]::Equals([string]$_.id, $Mod, [System.StringComparison]::OrdinalIgnoreCase) -or
+        [string]::Equals([string]$_.displayName, $Mod, [System.StringComparison]::OrdinalIgnoreCase)
     })
-    if ($manifests.Count -ne 1) {
-        throw "Expected one mod manifest matching '$Mod'; found $($manifests.Count)."
+    if ($matches.Count -ne 1) {
+        throw "Mod '$Mod' did not resolve to exactly one VDB package ID or display name."
+    }
+    $queued = Invoke-VortexDevelopmentBridge `
+        -RepoRoot $RepoRoot `
+        -BridgeRoot $VortexDevelopmentBridgeRoot `
+        -Arguments @('reconcile', '--project', 'grailwright', '--package', [string]$matches[0].id)
+    $repairRequestId = [string]$queued.Result.id
+    $waited = Invoke-VortexDevelopmentBridge `
+        -RepoRoot $RepoRoot `
+        -BridgeRoot $VortexDevelopmentBridgeRoot `
+        -AcceptedExitCodes @(0, 2) `
+        -Arguments @('wait', '--request', $repairRequestId, '--seconds', [string]$AcknowledgementWaitSeconds)
+    $repairStatus = [string]$waited.Result.status
+    if ($repairStatus -in @('failed', 'expired', 'interrupted')) {
+        throw "Vortex Development Bridge reconcile $repairStatus`: $($waited.Result.error)"
+    }
+    if ($waited.Result.PSObject.Properties.Name -contains 'result') {
+        $repairResult = $waited.Result.result
     }
 }
 
-$results = New-Object 'System.Collections.Generic.List[object]'
-$catalogEntries = @($allManifests | ForEach-Object {
-    $manifest = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
-    $identity = Get-VortexLocalGroupingIdentity -Manifest $manifest -ModRoot $_.DirectoryName
-    [pscustomobject]@{
-        packageName = [string]$manifest.packageName
-        displayName = [string]$manifest.displayName
-        stagedNamePrefix = Convert-ToVortexPromotionSafeName -Name ([string]$manifest.displayName)
-        modId = $identity.ModId
-        logicalFileName = [string]$identity.LogicalFileName
-        nexusUrl = [string]$identity.NexusUrl
-    }
-})
-$stagedDirectories = @(Get-ChildItem -LiteralPath $VortexModsRoot -Directory -Force)
-foreach ($manifestFile in $manifests) {
-    $manifest = Get-Content -LiteralPath $manifestFile.FullName -Raw | ConvertFrom-Json
-    $safeDisplayName = Convert-ToVortexPromotionSafeName -Name ([string]$manifest.displayName)
-    $namePattern = '^' + [regex]::Escape($safeDisplayName) + ' (?<version>[0-9]+\.[0-9]+\.[0-9]+)$'
-    foreach ($stagedDirectory in @($stagedDirectories | Where-Object Name -Match $namePattern)) {
-        $stagedManifest = $manifest.PSObject.Copy()
-        $match = [regex]::Match($stagedDirectory.Name, $namePattern)
-        $stagedManifest.version = $match.Groups['version'].Value
-        $queued = Queue-VortexLocalMetadataGrouping `
-            -Manifest $stagedManifest `
-            -ModRoot $manifestFile.DirectoryName `
-            -StagedModId $stagedDirectory.Name `
-            -StagedPath $stagedDirectory.FullName `
-            -VortexModsRoot $VortexModsRoot `
-            -BridgeRoot $VortexMetadataBridgeRoot `
-            -Repair:$Repair
-        $results.Add([pscustomobject]@{
-            Mod = [string]$manifest.displayName
-            Version = [string]$stagedManifest.version
-            StagedId = $stagedDirectory.Name
-            Status = [string]$queued.Status
-            RequestId = [string]$queued.RequestId
-        })
-    }
+[pscustomobject]@{
+    Status = 'registered'
+    Project = [string]$registered.Result.project
+    Packages = @($registered.Result.packages).Count
+    ConfigHash = [string]$registered.Result.configHash
+    LegacyStages = 'retained-not-adopted'
+    RepairStatus = $repairStatus
+    RepairRequestId = $repairRequestId
+    RepairResult = $repairResult
 }
-
-$catalogRequest = Queue-VortexLocalGroupingCatalog `
-    -Entries $catalogEntries `
-    -GameId 'taintedgrailthefallofavalon' `
-    -BridgeRoot $VortexMetadataBridgeRoot `
-    -Repair:$Repair
-
-$queuedCount = @($results | Where-Object Status -eq 'queued').Count
-$completedCount = @($results | Where-Object Status -eq 'completed').Count
-Write-Host "Vortex grouping requests: $queuedCount queued, $completedCount already completed, $($results.Count) staged versions matched."
-Write-Host "Vortex state catalog: $($catalogEntries.Count) mods, request $($catalogRequest.Status) ($($catalogRequest.RequestId))."
-$results

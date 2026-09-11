@@ -61,7 +61,7 @@ Assert-BuildDestinationContract (-not $exportScript.Contains('Remove-PreviousPac
 Assert-BuildDestinationContract (-not $exportScript.Contains('RemovedArchives')) "package exporter still reports removed archives"
 
 $publishBuildStart = $publishScript.IndexOf('function Build-Archive')
-$publishBuildEnd = $publishScript.IndexOf('function Wait-NexusUploadAvailable', $publishBuildStart)
+$publishBuildEnd = $publishScript.IndexOf('function Write-PublishPlan', $publishBuildStart)
 if ($publishBuildStart -lt 0 -or $publishBuildEnd -le $publishBuildStart) {
     throw "Build destination contract failed: publisher build block was not found"
 }

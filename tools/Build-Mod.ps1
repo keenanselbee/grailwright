@@ -5,7 +5,7 @@ param(
     [string]$GameRoot = "",
     [string]$BepInExRoot = "",
     [string]$VortexModsRoot = "",
-    [string]$VortexMetadataBridgeRoot = "",
+    [Alias("VortexMetadataBridgeRoot")][string]$VortexDevelopmentBridgeRoot = "",
     [string]$DestinationDirectory = "",
     [switch]$SkipCompile,
     [switch]$StageToVortex,
@@ -509,11 +509,10 @@ if ($shouldStageToVortex) {
     $stageArgs = @{
         ModRoot = $ResolvedModRoot
         PackageArchive = [string]$zipPath
-        VortexModsRoot = $ResolvedVortexModsRoot
     }
 
-    if (-not [string]::IsNullOrWhiteSpace($VortexMetadataBridgeRoot)) {
-        $stageArgs.VortexMetadataBridgeRoot = $VortexMetadataBridgeRoot
+    if (-not [string]::IsNullOrWhiteSpace($VortexDevelopmentBridgeRoot)) {
+        $stageArgs.VortexDevelopmentBridgeRoot = $VortexDevelopmentBridgeRoot
     }
 
     if ($KeepScratch) {

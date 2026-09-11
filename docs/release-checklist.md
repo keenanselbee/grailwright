@@ -7,9 +7,9 @@
    Roll `X.Y.9` to `X.(Y+1).0`, such as `2.0.9` to `2.1.0`.
 4. Build with `tools/Build-Mod.ps1 -Mod <id> -DestinationDirectory .codex-temp\builds -StageToVortex`.
    If a `.codex-temp\locks\mod-<package>.lock` conflict appears, wait or confirm the recorded owner is stale before forcing it.
-5. Confirm the zip was written under `.codex-temp` and the new version was staged into Vortex.
-   Both names should use the readable display name plus version, such as `Blood Magic Expansion 2.0.7`.
-6. Inspect the zip or staged folder for one compact top-level plugin folder and the expected DLL.
+5. Confirm the zip was written under `.codex-temp` and Vortex Development Bridge completed the stage request.
+   The archive uses the readable display name plus version; the Vortex stage uses the immutable VDB build identity.
+6. Inspect the zip or VDB stage for one compact top-level plugin folder and the expected DLL.
    ZIP entry paths must use `/`, never `\`; the shared exporter validates this before publishing or staging.
 7. Confirm the zip does not contain `src`, `tools`, `mod.json`, or
    Nexus publishing metadata such as `nexus-full-desc.txt` or `nexus-changelog.txt`.

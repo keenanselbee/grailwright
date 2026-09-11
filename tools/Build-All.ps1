@@ -3,7 +3,7 @@ param(
     [string]$GameRoot = "",
     [string]$BepInExRoot = "",
     [string]$VortexModsRoot = "",
-    [string]$VortexMetadataBridgeRoot = "",
+    [Alias("VortexMetadataBridgeRoot")][string]$VortexDevelopmentBridgeRoot = "",
     [string]$DestinationDirectory = "",
     [switch]$SkipCompile,
     [switch]$StageToVortex,
@@ -57,8 +57,8 @@ foreach ($manifest in $manifests) {
         $args.VortexModsRoot = $VortexModsRoot
     }
 
-    if (-not [string]::IsNullOrWhiteSpace($VortexMetadataBridgeRoot)) {
-        $args.VortexMetadataBridgeRoot = $VortexMetadataBridgeRoot
+    if (-not [string]::IsNullOrWhiteSpace($VortexDevelopmentBridgeRoot)) {
+        $args.VortexDevelopmentBridgeRoot = $VortexDevelopmentBridgeRoot
     }
 
     if (-not [string]::IsNullOrWhiteSpace($DestinationDirectory)) {

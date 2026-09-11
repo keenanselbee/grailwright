@@ -32,7 +32,7 @@ param(
     [string]$DryRunChangelogBaselineVersion = "",
     [switch]$DryRun,
     [string]$VortexModsRoot = "",
-    [string]$VortexMetadataBridgeRoot = "",
+    [Alias("VortexMetadataBridgeRoot")][string]$VortexDevelopmentBridgeRoot = "",
     [switch]$SkipVortexMetadataPromotion,
     [string]$ApiBaseUrl = "https://api.nexusmods.com/v3",
     [int]$LockWaitSeconds = 0,
@@ -41,8 +41,8 @@ param(
 )
 
 Set-StrictMode -Version Latest
+$script:PublishArguments = $PSBoundParameters
 $ErrorActionPreference = "Stop"
-Add-Type -AssemblyName System.Net.Http | Out-Null
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $ApiKey = $env:NEXUS_API_KEY
@@ -52,9 +52,10 @@ if (-not (Test-Path -LiteralPath $LockScript -PathType Leaf)) {
 }
 
 . $LockScript
+. (Join-Path $PSScriptRoot "NexusAutomation.ps1")
 . (Join-Path $PSScriptRoot 'NexusLiveState.ps1')
 . (Join-Path $PSScriptRoot 'NexusReleaseReceipts.ps1')
-. (Join-Path $PSScriptRoot 'VortexNexusMetadataPromotions.ps1')
+. (Join-Path $PSScriptRoot 'VortexDevelopmentBridge.ps1')
 
 function Test-JsonProperty {
     param(
@@ -268,11 +269,11 @@ function Apply-NexusManifestDefaults {
         $script:FileName = [string]$Settings.FileName
     }
 
-    if ((Test-JsonProperty -Object $Settings -Name "fileCategory") -and [string]::IsNullOrWhiteSpace($script:FileCategory)) {
+    if ((Test-JsonProperty -Object $Settings -Name "fileCategory") -and -not $script:PublishArguments.ContainsKey('FileCategory')) {
         $script:FileCategory = [string]$Settings.fileCategory
     }
 
-    if ((Test-JsonProperty -Object $Settings -Name "FileCategory") -and -not $PSBoundParameters.ContainsKey("FileCategory")) {
+    if ((Test-JsonProperty -Object $Settings -Name "FileCategory") -and -not $script:PublishArguments.ContainsKey('FileCategory')) {
         $script:FileCategory = [string]$Settings.FileCategory
     }
 
@@ -283,7 +284,7 @@ function Apply-NexusManifestDefaults {
         "updateModVersion",
         "archiveExistingFile"
     )) {
-        if (Test-JsonProperty -Object $Settings -Name $property) {
+        if ((Test-JsonProperty -Object $Settings -Name $property) -and -not $script:PublishArguments.ContainsKey($property)) {
             Set-Variable -Scope Script -Name ($property.Substring(0, 1).ToUpperInvariant() + $property.Substring(1)) -Value (Convert-ToSettingBool -Value $Settings.$property -Name $property)
         }
     }
@@ -295,7 +296,7 @@ function Apply-NexusManifestDefaults {
         "UpdateModVersion",
         "ArchiveExistingFile"
     )) {
-        if (Test-JsonProperty -Object $Settings -Name $property) {
+        if ((Test-JsonProperty -Object $Settings -Name $property) -and -not $script:PublishArguments.ContainsKey($property)) {
             Set-Variable -Scope Script -Name $property -Value (Convert-ToSettingBool -Value $Settings.$property -Name $property)
         }
     }
@@ -306,44 +307,58 @@ function Resolve-NexusUrl {
         return
     }
 
-    $match = [regex]::Match($script:NexusUrl, 'nexusmods\.com/(?<game>[^/?#]+)/mods/(?<mod>[0-9]+)', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+    $match = [regex]::Match($script:NexusUrl, '^https://www\.nexusmods\.com/(?:games/)?(?<game>[a-z0-9_-]+)/mods/(?<mod>[1-9][0-9]*)/?$', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
     if (!$match.Success) {
         throw "Could not parse Nexus URL: $script:NexusUrl"
     }
 
-    if ([string]::IsNullOrWhiteSpace($script:GameDomain)) {
+    if ([string]::IsNullOrWhiteSpace($script:GameDomain) -or ($script:PublishArguments.ContainsKey('NexusUrl') -and -not $script:PublishArguments.ContainsKey('GameDomain'))) {
         $script:GameDomain = $match.Groups["game"].Value
+    } elseif ($script:GameDomain -ne $match.Groups["game"].Value) {
+        throw 'GameDomain disagrees with NexusUrl.'
     }
 
-    if ([string]::IsNullOrWhiteSpace($script:GameScopedModId)) {
+    if ([string]::IsNullOrWhiteSpace($script:GameScopedModId) -or ($script:PublishArguments.ContainsKey('NexusUrl') -and -not $script:PublishArguments.ContainsKey('GameScopedModId'))) {
         $script:GameScopedModId = $match.Groups["mod"].Value
+    } elseif ($script:GameScopedModId -ne $match.Groups["mod"].Value) {
+        throw 'GameScopedModId disagrees with NexusUrl.'
     }
 }
 
 function Invoke-NexusApi {
-    param(
-        [ValidateSet("GET", "POST", "PUT", "PATCH", "DELETE")]
-        [string]$Method,
-        [string]$Path,
-        [object]$Body = $null
-    )
+    param([string]$Method, [string]$Path, [object]$Body = $null)
+    if ($Method -ne 'GET') { throw 'Nexus writes must use the journaled shared publishing operation.' }
+    $runRoot = Join-Path $RepoRoot '.codex-temp/nexus-api-requests'
+    New-Item -ItemType Directory -Path $runRoot -Force | Out-Null
+    $requestPath = Join-Path $runRoot ([guid]::NewGuid().ToString('N') + '.json')
+    @{ schemaVersion=1; method=$Method; path=$Path; apiBaseUrl=$script:ApiBaseUrl } | ConvertTo-Json | Set-Content -LiteralPath $requestPath -Encoding UTF8
+    $data = Invoke-NexusAutomation -RepoRoot $RepoRoot -Command 'api' -RequestPath $requestPath
+    return [pscustomobject]@{ data=$data }
+}
 
-    if ([string]::IsNullOrWhiteSpace($script:ApiKey)) {
-        throw "Missing Nexus API key. Set NEXUS_API_KEY in your environment. Do not store it in repo files or pass it on the command line."
+function Get-PublishInputHashes {
+    param([string]$Root)
+    $hashes = @{}
+    if ($Root) {
+        foreach ($name in @('mod.json', 'API.txt', 'CHANGELOG.txt', 'nexus-file-desc.txt', 'nexus-changelog.txt')) {
+            $candidate = Join-Path $Root $name
+            if (Test-Path -LiteralPath $candidate -PathType Leaf) { $hashes[$candidate] = (Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash.ToLowerInvariant() }
+        }
     }
-
-    $headers = @{
-        apikey = $script:ApiKey
-        accept = "application/json"
+    if ($ConsolidatedChangelogPath) {
+        $candidate = [System.IO.Path]::GetFullPath($ConsolidatedChangelogPath)
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { $hashes[$candidate] = (Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash.ToLowerInvariant() }
     }
+    return $hashes
+}
 
-    $uri = $script:ApiBaseUrl.TrimEnd("/") + $Path
-    if ($Body -eq $null) {
-        return Invoke-RestMethod -Method $Method -Uri $uri -Headers $headers
+function Assert-PublishInputsUnchanged {
+    param([hashtable]$Hashes)
+    foreach ($candidate in $Hashes.Keys) {
+        if ((Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash.ToLowerInvariant() -ne $Hashes[$candidate]) {
+            throw "Publish inputs changed after archive preparation; rebuild/review: $candidate"
+        }
     }
-
-    $json = $Body | ConvertTo-Json -Depth 20
-    return Invoke-RestMethod -Method $Method -Uri $uri -Headers $headers -ContentType "application/json" -Body $json
 }
 
 function Resolve-RemoteModId {
@@ -674,6 +689,56 @@ function Add-KsAddonChangelogHeading {
     return @($heading) + $normalizedEntries
 }
 
+function Get-NexusVersionPosition {
+    param([object]$Version)
+
+    [decimal]$position = 0
+    if ((Test-JsonProperty -Object $Version -Name "position") -and
+        [decimal]::TryParse(
+            [string]$Version.position,
+            [System.Globalization.NumberStyles]::Number,
+            [System.Globalization.CultureInfo]::InvariantCulture,
+            [ref]$position
+        )) {
+        return $position
+    }
+
+    return [decimal]::MinValue
+}
+
+function Get-NexusVersionUploadedAt {
+    param([object]$Version)
+
+    [datetime]$uploadedAt = [datetime]::MinValue
+    if ((Test-JsonProperty -Object $Version -Name "uploaded_at") -and
+        [datetime]::TryParse([string]$Version.uploaded_at, [ref]$uploadedAt)) {
+        return $uploadedAt
+    }
+
+    return [datetime]::MinValue
+}
+
+function Select-CurrentRemoteFileVersion {
+    param([object[]]$Versions)
+
+    $sortProperties = @(
+        @{ Expression = { Get-NexusVersionPosition -Version $_ }; Descending = $true }
+        @{ Expression = { Get-NexusVersionUploadedAt -Version $_ }; Descending = $true }
+        @{ Expression = { if (Test-JsonProperty -Object $_ -Name "id") { [string]$_.id } else { "" } }; Descending = $true }
+        @{ Expression = { [string]$_.version }; Descending = $true }
+    )
+
+    $active = @($Versions | Where-Object {
+        $_ -ne $null -and (Test-JsonProperty -Object $_ -Name 'category') -and
+        [string]$_.category -in @('main', 'update', 'optional', 'miscellaneous') -and
+        (Test-JsonProperty -Object $_ -Name 'version') -and -not [string]::IsNullOrWhiteSpace([string]$_.version)
+    })
+    $primary = @($active | Where-Object { (Test-JsonProperty -Object $_ -Name 'is_primary') -and [bool]$_.is_primary })
+    if ($primary.Count -gt 1) { throw 'Multiple active primary Nexus versions; select/reconcile the predecessor explicitly.' }
+    $candidates = if ($primary.Count -eq 1) { $primary } else { $active }
+    return @($candidates | Sort-Object -Property $sortProperties | Select-Object -First 1)
+}
+
 function Get-CurrentRemoteFileVersion {
     if ([string]::IsNullOrWhiteSpace($script:ModFileId)) {
         throw "Cannot resolve the current Nexus changelog baseline without ModFileId/GroupId."
@@ -688,12 +753,14 @@ function Get-CurrentRemoteFileVersion {
         throw "Nexus file group $($script:ModFileId) has no existing versions to use as a cumulative changelog baseline."
     }
 
-    $current = @($versions | Where-Object { (Test-JsonProperty -Object $_ -Name "is_primary") -and [bool]$_.is_primary } | Select-Object -First 1)
-    if ($current.Count -eq 0) {
-        $current = @($versions |
-            Where-Object { -not (Test-JsonProperty -Object $_ -Name "category") -or [string]$_.category -eq "main" } |
-            Sort-Object @{ Expression = { if (Test-JsonProperty -Object $_ -Name "uploaded_at") { [datetime]$_.uploaded_at } else { [datetime]::MinValue } }; Descending = $true } |
-            Select-Object -First 1)
+    if (-not [string]::IsNullOrWhiteSpace($script:PreviousVersionId)) {
+        $current = @($versions | Where-Object {
+            [string]$_.id -eq $script:PreviousVersionId -and
+            [string]$_.category -in @('main', 'update', 'optional', 'miscellaneous')
+        })
+        if ($current.Count -ne 1) { throw 'PreviousVersionId must identify one active version in the configured group.' }
+    } else {
+        $current = @(Select-CurrentRemoteFileVersion -Versions $versions)
     }
     if ($current.Count -eq 0 -or [string]::IsNullOrWhiteSpace([string]$current[0].version)) {
         throw "Could not identify the current Nexus version for file group $($script:ModFileId)."
@@ -965,160 +1032,6 @@ function Build-Archive {
     $script:ArchivePath = [string]$result.ZipPath
 }
 
-function Wait-NexusUploadAvailable {
-    param(
-        [string]$UploadId,
-        [int]$TimeoutSeconds = 180
-    )
-
-    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
-    do {
-        $response = Invoke-NexusApi -Method GET -Path ("/uploads/{0}" -f $UploadId)
-        if ($response -ne $null -and $response.data -ne $null -and [string]$response.data.state -eq "available") {
-            return
-        }
-
-        Start-Sleep -Seconds 2
-    } while ([DateTime]::UtcNow -lt $deadline)
-
-    throw "Upload $UploadId did not become available within $TimeoutSeconds seconds."
-}
-
-function Send-PresignedUpload {
-    param(
-        [string]$PresignedUrl,
-        [string]$Path
-    )
-
-    $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
-    if ($curl -ne $null) {
-        & $curl.Source `
-            --fail `
-            --silent `
-            --show-error `
-            --request PUT `
-            --header "Content-Type: application/octet-stream" `
-            --header "Content-Disposition;" `
-            --upload-file $Path `
-            $PresignedUrl
-
-        if ($LASTEXITCODE -ne 0) {
-            throw "Presigned upload failed with curl exit code $LASTEXITCODE."
-        }
-
-        return
-    }
-
-    Invoke-WebRequest `
-        -Method Put `
-        -Uri $PresignedUrl `
-        -InFile $Path `
-        -ContentType "application/octet-stream" `
-        -Headers @{ "Content-Disposition" = "" } |
-        Out-Null
-}
-
-function Send-MultipartUpload {
-    param([string]$Path)
-
-    $archiveItem = Get-Item -LiteralPath $Path
-    $uploadRequest = @{
-        size_bytes = [string]$archiveItem.Length
-        filename = $archiveItem.Name
-    }
-
-    $upload = Invoke-NexusApi -Method POST -Path "/uploads/multipart" -Body $uploadRequest
-    $uploadId = [string]$upload.data.id
-    $partUrls = @($upload.data.part_presigned_urls)
-    $partSize = [int64]$upload.data.part_size_bytes
-    $completeUrl = [string]$upload.data.complete_presigned_url
-
-    if ([string]::IsNullOrWhiteSpace($uploadId) -or $partUrls.Count -eq 0 -or $partSize -le 0 -or [string]::IsNullOrWhiteSpace($completeUrl)) {
-        throw "Nexus did not return a complete multipart upload session."
-    }
-
-    $client = [System.Net.Http.HttpClient]::new()
-    $stream = [System.IO.File]::OpenRead($archiveItem.FullName)
-    $parts = New-Object "System.Collections.Generic.List[object]"
-
-    try {
-        for ($index = 0; $index -lt $partUrls.Count; $index++) {
-            $offset = [int64]$index * $partSize
-            $remaining = $stream.Length - $offset
-            $bytesToRead = [int64][Math]::Min($partSize, $remaining)
-            if ($bytesToRead -lt 0) {
-                $bytesToRead = 0
-            }
-
-            if ($bytesToRead -gt [int]::MaxValue) {
-                throw "Multipart part is too large for the local uploader buffer: $bytesToRead bytes."
-            }
-
-            $buffer = New-Object byte[] ([int]$bytesToRead)
-            $stream.Seek($offset, [System.IO.SeekOrigin]::Begin) | Out-Null
-            $totalRead = 0
-            while ($totalRead -lt $bytesToRead) {
-                $read = $stream.Read($buffer, $totalRead, ([int]$bytesToRead - $totalRead))
-                if ($read -le 0) {
-                    break
-                }
-
-                $totalRead += $read
-            }
-
-            if ($totalRead -ne $bytesToRead) {
-                throw "Could not read multipart part $($index + 1). Expected $bytesToRead bytes, read $totalRead bytes."
-            }
-
-            $content = [System.Net.Http.ByteArrayContent]::new($buffer)
-            $content.Headers.ContentType = [System.Net.Http.Headers.MediaTypeHeaderValue]::Parse("application/octet-stream")
-            $response = $client.PutAsync([string]$partUrls[$index], $content).GetAwaiter().GetResult()
-            $responseBody = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
-            if (-not $response.IsSuccessStatusCode) {
-                throw "Failed to upload multipart part $($index + 1): $([int]$response.StatusCode) $responseBody"
-            }
-
-            $etag = ""
-            if ($response.Headers.ETag -ne $null) {
-                $etag = $response.Headers.ETag.Tag
-            } elseif ($response.Headers.Contains("ETag")) {
-                $etag = @($response.Headers.GetValues("ETag"))[0]
-            }
-
-            if ([string]::IsNullOrWhiteSpace($etag)) {
-                throw "No ETag returned for multipart part $($index + 1)."
-            }
-
-            $parts.Add([pscustomobject]@{
-                PartNumber = $index + 1
-                ETag = $etag.Trim('"')
-            })
-        }
-    } finally {
-        $stream.Dispose()
-        $client.Dispose()
-    }
-
-    $partXml = ($parts | ForEach-Object {
-        "  <Part>`n    <PartNumber>$($_.PartNumber)</PartNumber>`n    <ETag>$([System.Security.SecurityElement]::Escape($_.ETag))</ETag>`n  </Part>"
-    }) -join "`n"
-    $xml = "<CompleteMultipartUpload>`n$partXml`n</CompleteMultipartUpload>"
-
-    $completeClient = [System.Net.Http.HttpClient]::new()
-    try {
-        $completeContent = [System.Net.Http.StringContent]::new($xml, [System.Text.Encoding]::UTF8, "application/xml")
-        $completeResponse = $completeClient.PostAsync($completeUrl, $completeContent).GetAwaiter().GetResult()
-        $completeBody = $completeResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult()
-        if (-not $completeResponse.IsSuccessStatusCode) {
-            throw "Failed to complete multipart upload: $([int]$completeResponse.StatusCode) $completeBody"
-        }
-    } finally {
-        $completeClient.Dispose()
-    }
-
-    return $uploadId
-}
-
 function Write-PublishPlan {
     param(
         [object]$Manifest,
@@ -1168,6 +1081,7 @@ function Write-PublishPlan {
 }
 
 $resolvedModRoot = Resolve-ModRoot -RequestedMod $Mod -RequestedModRoot $ModRoot
+$publishSourceHashes = Get-PublishInputHashes -Root $resolvedModRoot
 $manifest = $null
 if (-not [string]::IsNullOrWhiteSpace($resolvedModRoot)) {
     $manifest = Read-ModManifest -Root $resolvedModRoot
@@ -1275,6 +1189,7 @@ if ($manifest -ne $null -and (Test-JsonProperty -Object $manifest -Name "package
 
 $nexusLock = Enter-GrailwrightLock -Name "nexus" -Action "publish-nexus" -Mod $nexusLockModName -RepoRoot $RepoRoot -TimeoutSeconds $LockWaitSeconds -StaleAfterMinutes $LockStaleAfterMinutes -ForceStaleLock:$ForceStaleLock
 try {
+    Assert-PublishInputsUnchanged -Hashes $publishSourceHashes
     if ($manifest -ne $null) {
         $manifest = Read-ModManifest -Root $resolvedModRoot
         if (-not $PSBoundParameters.ContainsKey("FileName") -or [string]::IsNullOrWhiteSpace($FileName)) {
@@ -1341,12 +1256,7 @@ try {
     $archiveItem = Get-Item -LiteralPath $ArchivePath
     $archiveMd5 = (Get-FileHash -LiteralPath $archiveItem.FullName -Algorithm MD5).Hash.ToLowerInvariant()
     $archiveSha256 = (Get-FileHash -LiteralPath $archiveItem.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-    $uploadId = Send-MultipartUpload -Path $archiveItem.FullName
-    Invoke-NexusApi -Method POST -Path ("/uploads/{0}/finalise" -f $uploadId) | Out-Null
-    Wait-NexusUploadAvailable -UploadId $uploadId
-
     $versionRequest = @{
-        upload_id = $uploadId
         name = $FileName
         version = $FileVersion
         description = $FileDescription
@@ -1372,8 +1282,53 @@ try {
         }
     }
 
-    $createdVersion = Invoke-NexusApi -Method POST -Path ("/mod-files/{0}/versions" -f $ModFileId) -Body $versionRequest
-    $createdVersionId = Get-NexusCreatedVersionId -CreatedVersion $createdVersion
+    Assert-PublishInputsUnchanged -Hashes $publishSourceHashes
+    if ([string]::IsNullOrWhiteSpace($NexusUrl)) {
+        if ([string]::IsNullOrWhiteSpace($GameDomain) -or [string]::IsNullOrWhiteSpace($GameScopedModId)) {
+            throw 'Provide NexusUrl or both GameDomain and GameScopedModId so publication can verify and lock its remote page.'
+        }
+        $NexusUrl = "https://www.nexusmods.com/games/$GameDomain/mods/$GameScopedModId"
+    }
+    $runRoot = Join-Path $RepoRoot ('.codex-temp/nexus-publish-requests/' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $runRoot -Force | Out-Null
+    $journalKey = Get-NexusLiveTextHash -Value "$GameDomain/$GameScopedModId/$ModFileId/$FileVersion"
+    $publishRequest = [pscustomobject]@{
+        schemaVersion = 1
+        apply = $true
+        deferChangelog = [bool]$AddChangelog
+        repoRoot = $RepoRoot
+        packageName = $nexusLockModName
+        nexusUrl = $NexusUrl
+        modId = $ModId
+        groupId = $ModFileId
+        archivePath = $archiveItem.FullName
+        archiveSha256 = $archiveSha256
+        sourceHashes = $publishSourceHashes
+        file = $versionRequest
+        changelog = $(if ($AddChangelog) { $changelogEntries -join "`n" } else { $null })
+        baselineVersionId = $(if ($AddChangelog) { $currentRemoteVersion.VersionId } else { $null })
+        baselineVersion = $(if ($AddChangelog) { $changelogBaselineVersion } else { $null })
+        journalPath = Join-Path $RepoRoot ('.nexus-automation/uploads/' + $journalKey + '.json')
+        resultPath = Join-Path $runRoot 'result.json'
+        apiBaseUrl = $ApiBaseUrl
+        lockWaitSeconds = $LockWaitSeconds
+        forceStaleLock = [bool]$ForceStaleLock
+    }
+    # The shared engine owns upload IDs and all non-idempotent requests.
+    $requestPath = Join-Path $runRoot 'request.json'
+    $publishRequest | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $requestPath -Encoding UTF8
+    $publicationError = ''
+    try { $publication = Invoke-NexusAutomation -RepoRoot $RepoRoot -Command 'publish' -RequestPath $requestPath }
+    catch {
+        $publicationError = $_.Exception.Message
+        if (-not (Test-Path -LiteralPath $publishRequest.resultPath)) { throw }
+        $publication = [System.IO.File]::ReadAllText($publishRequest.resultPath) | ConvertFrom-Json
+        if (-not (Test-JsonProperty -Object $publication -Name 'versionId') -or -not $publication.versionId) { throw }
+        $publicationError = [string]$publication.error
+    }
+    $uploadId = [string]$publication.uploadId
+    $createdVersion = [pscustomobject]@{ data=$publication.created }
+    $createdVersionId = [string]$publication.versionId
 
     $verifiedUpload = $null
     $verificationWarning = ''
@@ -1430,16 +1385,17 @@ try {
 
         if (-not $SkipVortexMetadataPromotion) {
             try {
-                $promotion = Queue-VortexNexusMetadataPromotion `
+                $promotion = Queue-VortexDevelopmentBridgePromotion `
+                    -RepoRoot $RepoRoot `
+                    -Manifest $manifest `
                     -Receipt $releaseReceipt `
                     -ArchivePath $archiveItem.FullName `
-                    -VortexModsRoot $VortexModsRoot `
-                    -BridgeRoot $VortexMetadataBridgeRoot
+                    -BridgeRoot $VortexDevelopmentBridgeRoot
                 $vortexPromotionStatus = [string]$promotion.Status
                 $vortexPromotionRequestId = [string]$promotion.RequestId
                 $vortexPromotionRequestPath = [string]$promotion.RequestPath
                 if ($vortexPromotionStatus -eq 'not-staged') {
-                    Write-Warning "Nexus version $FileVersion was uploaded, but its exact local Vortex stage was not found at $($promotion.StagedPath)."
+                    Write-Warning "Nexus version $FileVersion was uploaded, but no exact VDB stage receipt matches its archive."
                 }
                 elseif ($vortexPromotionStatus -like 'pending-*') {
                     Write-Warning "Nexus version $FileVersion was uploaded, but Vortex metadata promotion remains $vortexPromotionStatus."
@@ -1459,7 +1415,16 @@ try {
         }
 
         try {
-            Invoke-NexusApi -Method POST -Path ("/mods/{0}/changelogs" -f $ModId) -Body $changelogRequest | Out-Null
+            if (-not $publicationError -and $publication.changelogStatus -eq 'pending') {
+                # Persist the Grailwright receipt before the shared engine posts the changelog.
+                $publishRequest.deferChangelog = $false
+                $publishRequest | Add-Member -NotePropertyName resume -NotePropertyValue $true -Force
+                $publishRequest | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $requestPath -Encoding UTF8
+                $publication = Invoke-NexusAutomation -RepoRoot $RepoRoot -Command 'publish' -RequestPath $requestPath
+            }
+            if ($publication.changelogStatus -ne 'posted') {
+                throw $(if ($publicationError) { $publicationError } else { 'Shared upload journal requires changelog reconciliation.' })
+            }
         }
         catch {
             $changelogError = $_.Exception.Message
@@ -1494,6 +1459,8 @@ try {
             }
         }
     }
+
+    if ($publicationError) { throw "Nexus version $createdVersionId exists; remaining work needs reconciliation: $publicationError. Do not repeat the upload." }
 
     $statePackageName = if ($manifest -ne $null -and (Test-JsonProperty -Object $manifest -Name "packageName")) { [string]$manifest.packageName } else { $FileName }
     $stateObservedAt = (Get-Date).ToUniversalTime().ToString('o')

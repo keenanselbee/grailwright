@@ -9,6 +9,8 @@ Build/
 *.log
 *.tmp
 .codex-temp/
+__pycache__/
+*.py[cod]
 
 # Local game inspection tool caches
 tools/game-inspection/assetripper/
@@ -34,3 +36,9 @@ mods/**/API.txt
 # Debug symbols
 *.pdb
 *.mdb
+
+# Durable Nexus operation journals; retain across scratch cleanup.
+/.nexus-automation/
+
+# Durable Vortex Development Bridge stage identity; retain across scratch cleanup.
+/.vdb/

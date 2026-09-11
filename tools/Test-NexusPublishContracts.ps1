@@ -39,6 +39,41 @@ function Assert-Contract {
     }
 }
 
+function Test-JsonProperty {
+    param(
+        [object]$Object,
+        [string]$Name
+    )
+
+    return $Object -ne $null -and $Object.PSObject.Properties.Name -contains $Name
+}
+
+function Import-PublishFunctionForContract {
+    param([string]$Name)
+
+    $tokens = $null
+    $parseErrors = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+        $publishScript,
+        [ref]$tokens,
+        [ref]$parseErrors
+    )
+    Assert-Contract ($parseErrors.Count -eq 0) "publisher script does not parse."
+
+    $definitions = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $Name
+            }, $true))
+    Assert-Contract ($definitions.Count -eq 1) "could not find exactly one publisher function named $Name."
+
+    $bodyParts = @()
+    if ($definitions[0].Body.ParamBlock -ne $null) {
+        $bodyParts += $definitions[0].Body.ParamBlock.Extent.Text
+    }
+    $bodyParts += @($definitions[0].Body.EndBlock.Statements | ForEach-Object { $_.Extent.Text })
+    Set-Item -Path ("Function:global:{0}" -f $Name) -Value ([scriptblock]::Create($bodyParts -join [Environment]::NewLine))
+}
+
 function Invoke-PublishDryRun {
     param(
         [string]$ModRoot,
@@ -77,6 +112,43 @@ try {
     New-Item -ItemType Directory -Path $scratchRoot -Force | Out-Null
     $archivePath = Join-Path $scratchRoot "fixture.zip"
     [System.IO.File]::WriteAllBytes($archivePath, [byte[]]@())
+
+    foreach ($functionName in @(
+            'Get-NexusVersionPosition',
+            'Get-NexusVersionUploadedAt',
+            'Select-CurrentRemoteFileVersion'
+        )) {
+        Import-PublishFunctionForContract -Name $functionName
+    }
+
+    # Multipart byte counts/ETags/completion are now exercised by Nexus Automation tests/api.test.mjs.
+    $archivedCompetition = @(Select-CurrentRemoteFileVersion -Versions @(
+        [pscustomobject]@{ id='40'; version='1.0.0'; category='main'; is_primary=$true; position=1 },
+        [pscustomobject]@{ id='41'; version='0.9.0'; category='archived'; is_primary=$false; position=2 },
+        [pscustomobject]@{ id='42'; version='1.1.0'; category='optional'; is_primary=$false; position=3 }
+    ))[0]
+    Assert-Contract ($archivedCompetition.id -eq '40') 'archived/newer optional upload displaced the active primary.'
+    $archivedOnly = @(Select-CurrentRemoteFileVersion -Versions @([pscustomobject]@{id='41';version='0.9.0';category='archived';position=2}))
+    Assert-Contract ($archivedOnly.Count -eq 0) 'archived-only group produced an active baseline.'
+
+    $optionalBaseline = @(Select-CurrentRemoteFileVersion -Versions @(
+            [pscustomobject]@{ id = '11'; version = '1.0.0'; category = 'optional'; is_primary = $false; position = '1.0'; uploaded_at = '2026-01-02T00:00:00Z' },
+            [pscustomobject]@{ id = '12'; version = '1.1.0'; category = 'optional'; is_primary = $false; position = '2.0'; uploaded_at = '2026-01-01T00:00:00Z' }
+        ))[0]
+    Assert-Contract ($optionalBaseline.version -eq '1.1.0') "non-primary optional baseline did not select the newest API position."
+
+    $miscellaneousBaseline = @(Select-CurrentRemoteFileVersion -Versions @(
+            [pscustomobject]@{ id = '21'; version = '2.0.0'; category = 'miscellaneous'; is_primary = $false; position = 'invalid'; uploaded_at = '2026-02-01T00:00:00Z' },
+            [pscustomobject]@{ id = '22'; version = '2.1.0'; category = 'miscellaneous'; is_primary = $false; uploaded_at = '2026-02-02T00:00:00Z' }
+        ))[0]
+    Assert-Contract ($miscellaneousBaseline.version -eq '2.1.0') "non-primary miscellaneous baseline did not fall back to newest upload time."
+
+    $mainPrimaryBaseline = @(Select-CurrentRemoteFileVersion -Versions @(
+            [pscustomobject]@{ id = '31'; version = '3.0.0'; category = 'main'; is_primary = $false; position = 3; uploaded_at = '2026-03-01T00:00:00Z' },
+            [pscustomobject]@{ id = '32'; version = '3.1.0'; category = 'main'; is_primary = $true; position = 4; uploaded_at = '2026-03-02T00:00:00Z' }
+        ))[0]
+    Assert-Contract ($mainPrimaryBaseline.version -eq '3.1.0') "main primary baseline did not select the newest group version."
+
     Set-Content -LiteralPath (Join-Path $scratchRoot "mod.json") -Encoding UTF8 -Value @'
 {
   "id": "NexusPublishFixture",
@@ -159,7 +231,7 @@ Stale reviewed fixture entry.
     }
     Assert-Contract (-not (Test-Path -LiteralPath $promotionBridgeRoot)) "dry-run created a Vortex metadata promotion queue."
 
-    Write-Host "Nexus publish contracts passed: validated archive reuse, lazy candidates, SkipBuild guard, and no dry-run receipts or Vortex promotion requests."
+    Write-Host "Nexus publish contracts passed: active-only group-version baselines, validated archive reuse, lazy candidates, SkipBuild guard, and no dry-run receipts or Vortex promotion requests."
 }
 finally {
     if (Test-Path -LiteralPath $scratchRoot) {

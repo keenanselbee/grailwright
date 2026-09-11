@@ -4,6 +4,10 @@ param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+Write-Warning 'Test-VortexNexusMetadataPromotionContracts.ps1 is retired; running the Vortex Development Bridge replacement contract.'
+& (Join-Path $PSScriptRoot 'Test-VortexDevelopmentBridgeContracts.ps1')
+return
+
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $testsRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot '.codex-temp\tests')).TrimEnd('\') + '\'
 $scratchRoot = [System.IO.Path]::GetFullPath((Join-Path $testsRoot 'vortex-nexus-metadata'))

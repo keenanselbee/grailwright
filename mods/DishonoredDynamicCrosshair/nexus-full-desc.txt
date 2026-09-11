@@ -4,7 +4,7 @@
 
 [line]
 
-[b]Dishonored Dynamic Crosshair[/b] replaces the vanilla crosshair with customizable PNG reticles that react to your equipped weapon, targeted NPCs, current interactions, optional [b]Ambush Integrity[/b] backstab readiness, optional [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/224]Blood Magic Expansion[/url] corpse feedback, optional [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/290]Soul and Service[/url] necromancy feedback, and optional [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/241]Steel and Bone[/url] hit feedback.
+[b]Dishonored Dynamic Crosshair[/b] replaces the vanilla crosshair with customizable PNG reticles that react to your equipped weapon, targeted NPCs, current interactions, optional [b]Ambush Integrity[/b] backstab readiness, optional [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/224]Blood Magic Expansion[/url] corpse feedback, optional [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/290]Soul and Service[/url] necromancy feedback, optional [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/241]Steel and Bone[/url] hit feedback, and optional [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/234]Killing Blow Mastery[/url] killing-blow and Execution feedback.
 
 [line]
 
@@ -18,8 +18,8 @@
 [*][b]Ambush Integrity integration:[/b] Add a topmost dark-red backstab indicator only while the current target passes the stealth overhaul's authoritative backstab-ready state.[/*]
 [*][b]Blood Magic integration:[/b] Show Meager, Worthy, Potent, and Prime corpse-drain reticles through the optional [b]Blood Magic Expansion[/b] API.[/*]
 [*][b]Soul and Service integration:[/b] Reuse those four quality frames over eligible corpses and active owned summons while Soul Rend is equipped, add dedicated heavy-service heal and empower reticles, and retain Necrotic-green Attack, Hold, Follow, and Behavior command feedback.[/*]
-[*][b]Steel and Bone hit markers:[/b] Layer seven numbered effectiveness frames plus the shared neutral reticle above the center visuals, with independent weak-spot, critical, and tiered killing-blow overlays plus lower-priority summon feedback.[/*]
-[*][b]Killing Blow Mastery Executions:[/b] Preview the target's real corpse-quality skull over a white marker, tint both toward dark red through the finisher, and hand exact confirmed feedback to the normal killing-blow marker when the target dies.[/*]
+[*][b]Hit markers:[/b] Show Steel and Bone's numbered effectiveness frames with independent weak-spot and critical layers, Killing Blow Mastery's tiered killing-blow overlays, or both together, plus optional lower-priority summon feedback.[/*]
+[*][b]Killing Blow Mastery Executions:[/b] Preview the target's real corpse-quality skull over a white marker, tint both toward dark red through the finisher, and hand the exact confirmed result to the completed killing-blow marker.[/*]
 [*][b]Versatile Weapons awareness:[/b] Ignore equipment in a hand stowed by [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/276]Versatile Weapons - Dynamic Grip[/url] so hidden magic does not keep the enlarged Magic reticle active.[/*]
 [/list]
 
@@ -28,7 +28,7 @@
 [heading][color=#C94A4A][size=5]Requirements[/size][/color][/heading]
 [list]
 [*]Tainted Grail: The Fall of Avalon on the Mono branch.[/*]
-[*]BepInEx 5 for the Mono build.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description]BepInEx 5[/url] for the Mono build.[/*]
 [*]Supports Windows and Linux.[/*]
 [/list]
 
@@ -37,7 +37,7 @@ This plugin uses the game's managed Mono assemblies. It is [b]not compatible[/b]
 [line]
 
 [heading][color=#C94A4A][size=5]Install[/size][/color][/heading]
-In Steam, open [b]Properties -> Betas[/b] and select the [b]mono[/b] branch. Install BepInEx 5 Mono, then install this mod.
+In Steam, open [b]Properties -> Betas[/b] and select the [b]mono[/b] branch. Install [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description]BepInEx 5 Mono[/url], then install this mod.
 
 Install with a mod manager, or place the included folder at:
 
@@ -69,7 +69,7 @@ Start the game once to generate:
 
 [b]Blood Magic[/b] has [b]Mode[/b], [b]RequireRelevantBloodSpell[/b], [b]BloodMagicQualityCrosshairsEnabled[/b], [b]UseCorpseQualityScale[/b], [b]MaximumQualityScale[/b], and [b]UsableCorpseColor[/b].
 
-[b]Steel and Bone Hit Markers[/b] has [b]Enabled[/b], [b]KillingBlowOverlaysEnabled[/b], [b]SizeMultiplier[/b], [b]DamageOverTimeSizeMultiplier[/b], [b]KillingBlowSizeMultiplier[/b], [b]DurationMultiplier[/b], and [b]KillingBlowDurationMultiplier[/b]. Direct-hit frames default to 1.15x the general reticle size, damage-over-time frames default to 1.1x, and complete killing-blow compositions default to 1.3x. All frames default to 1x Steel and Bone's final feedback duration. Killing blows last another 1.5x by default before their corpse tier applies 1.00x, 1.33x, 1.67x, or 2.00x from Meager through Prime. Bow, Magic, Blood Magic, and corpse-quality scales do not affect marker size.
+[b]Hit Markers[/b] has [b]Enabled[/b], [b]KillingBlowOverlaysEnabled[/b], [b]SizeMultiplier[/b], [b]DamageOverTimeSizeMultiplier[/b], [b]KillingBlowSizeMultiplier[/b], [b]DurationMultiplier[/b], and [b]KillingBlowDurationMultiplier[/b]. Direct-hit frames default to 1.15x the general reticle size, damage-over-time frames default to 1.1x, and complete killing-blow compositions use the shared corpse-quality curve with a default 1x multiplier. Duration follows Steel and Bone's reported hit timing or Dishonored's built-in KBM-only timing. Killing blows last another 1.5x by default before their corpse tier applies 1.00x, 1.33x, 1.67x, or 2.00x from Meager through Prime. Ordinary hit markers remain independent of context scales; killing blows share the corpse-quality size curve.
 
 [b]Ambush Integrity[/b] has [b]BackstabReadyOverlayEnabled[/b] and [b]BackstabReadyColor[/b]. The overlay defaults to the killing-blow dark red #8C0003FF.
 
@@ -129,7 +129,7 @@ The integration is optional. Without Ambush Integrity, all ordinary reticle beha
 
 [heading][color=#C94A4A][size=5]Blood Magic Corpse Drain Reticle[/size][/color][/heading]
 
-With [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/224]Blood Magic Expansion[/url] installed, Dishonored selects [b]custom_reticle_bloodmagic_0.png[/b] through [b]custom_reticle_bloodmagic_3.png[/b] for Meager, Worthy, Potent, and Prime. Frame 0 also serves as the fallback when quality is unavailable, tiered reticles are disabled, or a tier asset is missing. Their complete size is ReticleSizePixels x MagicScale x BloodMagicScale x corpse-quality scale, so the default 1.1 MagicScale is inherited before the Blood Magic and quality multipliers. Set [b]Mode = Off[/b] to disable the integration. Enable [b]RequireRelevantBloodSpell[/b] to show it only while Blood/Life Transfusion or Abhartach's Calling is relevant.
+With [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/224]Blood Magic Expansion[/url] installed, Dishonored selects [b]custom_reticle_bloodmagic_0.png[/b] through [b]custom_reticle_bloodmagic_3.png[/b] for Meager, Worthy, Potent, and Prime. Frame 0 also serves as the fallback when quality is unavailable, tiered reticles are disabled, or a tier asset is missing. Their complete size is ReticleSizePixels x BloodMagicScale x corpse-quality scale, reaching 160px at default settings at the 1440p reference resolution. Set [b]Mode = Off[/b] to disable the integration. Enable [b]RequireRelevantBloodSpell[/b] to show it only while Blood/Life Transfusion or Abhartach's Calling is relevant.
 
 [list]
 [*][b]No focused corpse:[/b] No blood-magic reticle appears.[/*]
@@ -151,9 +151,9 @@ The integration remains inactive for ordinary targets, ineligible corpses, and s
 
 [line]
 
-[heading][color=#C94A4A][size=5]Steel and Bone Hit Markers[/size][/color][/heading]
+[heading][color=#C94A4A][size=5]Hit Markers[/size][/color][/heading]
 
-With [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/241?tab=description]Steel and Bone[/url] installed, each outgoing player hit briefly replaces the outer context reticle with a hit marker above the center visuals:
+Install [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/241?tab=description]Steel and Bone[/url] for effectiveness, weak-spot, critical, and damage-over-time hit feedback; install [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/234]Killing Blow Mastery[/url] for corpse-quality killing blows and Execute previews. With both installed, Dishonored combines their exact matching results into one marker. Steel and Bone's numbered frames are:
 
 [code]| Hit Marker | Visual effectiveness | Meaning                       |
 |------------|----------------------|-------------------------------|
@@ -166,11 +166,11 @@ With [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/241?tab=des
 |      6     | Above x1.10 to x1.20 | Strong weakness               |
 |      7     | Above x1.20          | Extreme weakness              |[/code]
 
-Every direct nonlethal hit adds a central diamond over its effectiveness frame, colored with Steel and Bone's final damage-feedback color. The diamond covers the ordinary dot but remains above, rather than replacing, the crouch-awareness eye. Damage-over-time ticks and killing blows omit the diamond. Steel and Bone's presentation-adjusted effectiveness and calculated red shift remain intact for weak spots and critical hits. Its single Effectiveness Feedback Sensitivity value defaults to x1.20 on Tempered, x1.10 on Hardened, and x1.00 on Crucible, and changes presentation without changing actual damage. Weak-spot and critical symbols are independent overlays above the diamond, so either or both can appear over any effectiveness frame. A killing blow adds its corpse-tier overlay above both precision layers: files 0, 1, 2, and 3 correspond to Meager, Worthy, Potent, and Prime. It turns the base frame plus every visible overlay dark red (#8C0003). Floating damage numbers can remain disabled; the hit markers still work.
+Every direct nonlethal Steel and Bone hit adds a central diamond over its effectiveness frame, colored with the final damage-feedback color. Damage-over-time ticks and killing blows omit the diamond. Weak-spot and critical symbols remain independent, so either or both can appear over any effectiveness frame. A Killing Blow Mastery result adds its Meager, Worthy, Potent, or Prime overlay above those layers and turns the complete marker dark red (#8C0003). Floating damage numbers can remain disabled; the hit markers still work.
 
-With [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/234]Killing Blow Mastery[/url] 1.9.8 and Steel and Bone 4.0.1, the exact corpse-quality overlay also becomes the Execute indicator. A neutral marker frame remains visible beneath the skull; both appear white while Execute is available and follow real normalized animation progress toward #8C0003. The exact target's killing-blow payload waits behind the cinematic, then immediately replaces the preview with the normal effectiveness, weak-spot, critical, and corpse-quality composition when the target dies. Exiting without confirmed target death clears the preview without presenting a kill.
+With Killing Blow Mastery 2.0.6, the same corpse-quality overlay becomes the Execute indicator without requiring Steel and Bone. A neutral marker remains beneath the skull; both appear white while Execute is available and follow live animation progress toward #8C0003. After the exact target dies and the tint reaches 90%, the preview becomes a completed marker. Steel and Bone can enrich it with matching effectiveness, weak-spot, and critical layers. Exiting without confirmed target death clears the preview without presenting a kill.
 
-By default, [b]IncludeSummonAttacks[/b] is disabled so only the hero's attacks produce hit markers. Enable it to include lower-priority feedback from hero-owned summons. Hero markers replace summon markers immediately, while summon markers cannot interrupt an active hero marker. The latest hit still wins within the same source priority. Direct-hit markers display at 1.15x the General reticle size, damage-over-time tick markers display at 1.1x, and complete killing-blow compositions display at 1.3x. All use 1x Steel and Bone's final feedback duration. Bow, Magic, Blood Magic, and corpse-quality size scales do not affect them. After the quick settle and fade, the current General, Bow, Magic, or Blood Magic reticle returns. Without Steel and Bone, Dishonored keeps its normal crosshair behavior.
+By default, [b]IncludeSummonAttacks[/b] is disabled so only the hero's attacks produce hit markers. Enable it to include lower-priority feedback from hero-owned summons. Hero markers replace summon markers immediately, while summon markers cannot interrupt an active hero marker. Direct-hit markers display at 1.15x the General reticle size, damage-over-time markers at 1.1x, and complete killing-blow compositions on the shared corpse-quality curve. After the quick settle and fade, the current context reticle returns. Without Steel and Bone, ordinary hit markers remain inactive while Killing Blow Mastery's killing blows and Executions still work.
 
 [line]
 
@@ -184,8 +184,8 @@ By default, [b]IncludeSummonAttacks[/b] is disabled so only the hero's attacks p
 [*][b]Diagnostics[/b] is one default-off switch that writes a throttled final reticle decision with target, interaction, Blood Magic, Soul Rend, hit-marker, backstab, and scale state instead of producing per-frame log spam.[/*]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247]Grail Floating Text[/url] can show compatibility conflicts and critical load errors in-game.[/*]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/290]Soul and Service[/url] API v6 or newer is supported for Necrotic-green Meager through Prime quality reticles, heavy-service heal and empower reticles, and distinct Attack, Hold, Follow, and Behavior icons. Targeted commands pulse for 0.675 seconds; formation-wide and Behavior commands pulse for 1.35 seconds.[/*]
-[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/241]Steel and Bone[/url] 4.0.1 or newer is supported through target-aware hit-feedback API v7.[/*]
-[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/234]Killing Blow Mastery[/url] 1.9.8 or newer is supported through execution-visual API v1.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/241]Steel and Bone[/url] 4.3.2 or newer is supported through target-aware hit-feedback API v8.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/234]Killing Blow Mastery[/url] 2.0.6 or newer is supported through killing-blow API v1 and execution-visual API v2.[/*]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/276]Versatile Weapons - Dynamic Grip[/url] is supported through its optional hand-suppression API so stowed equipment does not keep a Bow or Magic context active.[/*]
 [/list]
 

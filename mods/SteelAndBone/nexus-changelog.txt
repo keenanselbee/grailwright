@@ -1,4 +1,4 @@
-TargetVersion=4.2.6
-BaselineVersion=4.2.4
+TargetVersion=4.3.2
+BaselineVersion=4.3.1
 
-Reworked Tempered, Hardened, and Crucible into applied templates that write 23 visible live balance settings across three adjacent FoA Mod Manager sections. Editing any governed value now selects Custom without undoing the edit, while choosing a named preset reapplies its complete template and refreshes the manager display. Replaced three inactive per-preset native-amplification settings with one live value and kept system enable toggles, diagnostics, presentation controls, player-arrow gravity, limits, clamps, and target-family terms independent.
+Focused Steel and Bone's optional hit-feedback integration on its resolved effectiveness, precision, damage-over-time, source, target, and lethal-hit results. Killing-blow classification and corpse quality now belong fully to Killing Blow Mastery, removing the duplicate quality implementation while allowing Dishonored Dynamic Crosshair to combine exact matching results from both mods. Hit-feedback API v8 replaces v7; ConfigSchemaVersion 31 remains unchanged.

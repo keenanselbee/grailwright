@@ -1,7 +1,7 @@
 Dishonored Dynamic Crosshair
 ============================
 
-Version 3.6.7
+Version 3.7.4
 Platforms: Windows and Linux through Proton.
 
 Configurable PNG reticles for Tainted Grail: The Fall of Avalon.
@@ -10,13 +10,13 @@ Plugin identity:
   Name: Dishonored Dynamic Crosshair
   DLL: DishonoredDynamicCrosshair.dll
   GUID: ks.tgfoa.dishonored-dynamic-crosshair
-  Version: 3.6.7
+  Version: 3.7.4
 
 Required game version:
   Tainted Grail: The Fall of Avalon v1.25 / Patch 1.25
   Steam beta branch: mono
   Mono branch build: 24270691
-  BepInEx 5 Mono 5.4.23.3
+  [BepInEx 5 Mono](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description) 5.4.23.3
 
 This plugin is compiled for the managed Mono game assemblies. It is not
 compatible with the normal public IL2CPP branch (build 23527157) or an
@@ -71,9 +71,8 @@ Deployment files:
 Configuration is generated after the game starts:
   BepInEx\config\ks.tgfoa.dishonored-dynamic-crosshair.cfg
 
-Version 3.6.7 retains ConfigSchemaVersion 20 from the IncludeSummonAttacks
-default change, keeping Steel and Bone hit feedback focused on the hero unless
-summon feedback is explicitly enabled.
+Version 3.7.4 uses ConfigSchemaVersion 21 because quality visuals now share
+one size curve and KillingBlowSizeMultiplier defaults to 1x over that curve.
 On first launch from an older schema, the previous config is backed up beside
 the active config as a dated .bak file and fresh defaults are generated.
 Reticle PNG paths, sizes, scales, colors, opacities, size mode, Blood Magic
@@ -87,8 +86,9 @@ The mod replaces the vanilla crosshair with a small set of readable controls:
 choose when the reticle appears, choose the reticle PNGs, choose the shared
 colors and opacity, replace interaction prompts with contextual icons, and
 optionally add Blood Magic Expansion corpse feedback, Ambush Integrity
-backstab readiness, or Steel and Bone hit markers. More technical behavior is
-kept in the Advanced section.
+backstab readiness, Steel and Bone hit feedback, or Killing Blow Mastery
+killing-blow and Execution feedback. More technical behavior is kept in the
+Advanced section.
 
 Configuration Sections
 ----------------------
@@ -376,18 +376,19 @@ for all reticle PNGs and trilinear filtering is used when they are displayed
 smaller than their source resolution. Bilinear preserves the legacy behavior
 without mipmaps.
 
-Steel and Bone Hit Markers
---------------------------
+Hit Markers
+-----------
 
-When Steel and Bone 4.0.1 or newer is installed, successful outgoing hero-side
+When Steel and Bone 4.3.2 or newer is installed, successful outgoing hero-side
 damage can temporarily replace the outer context reticle with contextual hit
 feedback. IncludeSummonAttacks defaults to false, so the hero's own attacks are
 shown by default. Enable it to include lower-priority hero-owned summon feedback;
 summon feedback cannot replace an active hero marker, while hero feedback always
 replaces a summon marker. The dedicated layer stays above the center dot or
 stealth eye.
-Dishonored Dynamic Crosshair keeps its existing target colors and reticle
-behavior unchanged when Steel and Bone is absent.
+Killing Blow Mastery 2.0.6 independently supplies player-side killing blows and
+corpse quality. Install either mod for its own feedback, or both to combine their
+matching results into one marker.
 
 The numbered frame reports the material result:
   hitmarker_0.png            Zero damage or immunity
@@ -410,7 +411,7 @@ and can appear together over any base result:
   hitmarker_weakspot_overlay.png
   hitmarker_critical_overlay.png
 
-A killing blow adds one corpse-quality overlay after those layers, so its
+A Killing Blow Mastery killing blow adds one corpse-quality overlay after those layers, so its
 Meager, Worthy, Potent, or Prime result remains visible over a simultaneous
 weak spot or critical. Nonlethal weak-spot and critical hits retain Steel and
 Bone's calculated red-shifted color. A lethal hit instead turns the base frame
@@ -423,13 +424,15 @@ KillingBlowOverlaysEnabled:
   hitmarker_killingblow_2_overlay.png - Potent
   hitmarker_killingblow_3_overlay.png - Prime
 
-With Killing Blow Mastery 1.9.8, the exact corpse-quality overlay also becomes
-the Execute indicator. A neutral marker frame remains visible beneath the skull;
-both appear white while Execute is available and follow real normalized
-animation progress toward #8C0003. Target-matched Steel and Bone feedback is
-buffered during the cinematic and hands off immediately to the normal layered
-killing-blow marker when that exact target dies. An execution that exits without
-confirmed target death clears the preview without displaying a kill.
+With Killing Blow Mastery 2.0.6, the exact corpse-quality overlay also becomes
+the Execute indicator without requiring Steel and Bone. A neutral marker frame
+remains visible beneath the skull; both appear white while Execute is available
+and follow real normalized animation progress toward #8C0003. After that exact
+target dies and the tint reaches 90%, Dishonored presents a completed neutral
+killing-blow composition. When Steel and Bone is installed, its target-matched
+payload enriches the handoff with effectiveness, weak-spot, and critical layers.
+An execution that exits without confirmed target death clears the preview
+without displaying a kill.
 
 Frames are selected from Steel and Bone's actual effectiveness multiplier.
 All marker layers use Steel and Bone's final damage-number color. The latest hit
@@ -445,11 +448,12 @@ BowScale, MagicScale, BloodMagicScale, and corpse-quality scaling.
 DamageOverTimeSizeMultiplier replaces that size for Bleed, Poison, Burn, and
 Breath tick markers and defaults to 1.1x ReticleSizePixels.
 KillingBlowSizeMultiplier replaces both normal and damage-over-time sizing for
-the complete killing-blow marker composition and defaults to 1.3x
-ReticleSizePixels.
-DurationMultiplier defaults to 1x Steel and Bone's final damage-number
-duration, including its critical and direct-melee duration adjustments. The
-marker snaps into place, settles quickly, and fades during its final quarter.
+the complete killing-blow marker composition and defaults to 1x over the shared
+corpse-quality size. Execution previews use that same size; the impact animation
+stays within the configured maximum quality scale.
+DurationMultiplier defaults to 1x Steel and Bone's reported duration for its
+hits or Dishonored's built-in duration for KBM-only killing blows. The marker
+snaps into place, settles quickly, and fades during its final quarter.
 
 Blood Magic
 -----------
@@ -478,12 +482,13 @@ or newer supplies one consistent state-and-quality snapshot per refresh and a
 small obstruction-aware aiming tolerance for owned living servants, preventing
 animated gaps between their colliders from flickering the ritual reticle.
 
-The quality curve intentionally keeps weak corpses near normal Magic size and
+The quality curve intentionally keeps weak corpses near the base reticle size and
 allows strong corpses to grow toward the maximum. The dead zone and curve are
 internal tuning values, not user-facing config options. The complete size is
-ReticleSizePixels x MagicScale x BloodMagicScale x corpse-quality scale. With
-defaults, the shared 1.1 MagicScale is inherited before the 1.0 BloodMagicScale
-and the quality multiplier, so these tier assets need no baked-in size adjustment.
+ReticleSizePixels x BloodMagicScale x corpse-quality scale. At the default 80px
+base and Reference1440p size mode, maximum quality reaches 160px at 1440p,
+about 9% smaller than before. BME, Soul and Service, and Killing Blow visuals
+share the same continuous quality curve and MaximumQualityScale setting.
 
 Soul and Service
 ----------------
@@ -513,6 +518,7 @@ reticle. Frames 1 through 9 progressively open the eye while retracting those
 lines toward the center. stealth_eye_10.png is fully open with no awareness
 lines. The eye itself remains small enough to fit inside the Bow reticle.
 
+Crouch eye and pupil colors follow the base reticle, including its hostile red.
 CrouchIndicatorOpacityMultiplier defaults to 1, making the custom eye and pupil
 match the active crosshair opacity exactly. Lower values retain all dynamic
 crosshair fading while making the complete awareness indicator proportionally
@@ -548,13 +554,12 @@ terrain Hunt, Hold, Follow, and Raise All interactions use their matching comman
 successful commands pulse the matching icon seamlessly for the duration published by Soul
 and Service.
 
-Steel and Bone 4.0.1 or newer is supported for optional contextual hit-marker
-and corpse-tier killing-blow feedback through
-`SteelAndBone.SteelAndBoneHitFeedbackApi` v7. Killing Blow Mastery 1.9.4 is
-supported through `KillingBlowMastery.ExecutionVisualApi` v1 for optional
-corpse-quality execution previews and target-confirmed handoff. Older API
-versions are not supported. Damage
-numbers may be disabled in Steel and Bone without disabling the hit markers.
+Steel and Bone 4.3.2 or newer is supported for optional contextual hit feedback
+through `SteelAndBone.SteelAndBoneHitFeedbackApi` v8. Killing Blow Mastery 2.0.6
+is supported through `KillingBlowMastery.KillingBlowApi` v1 for player-side
+killing blows and corpse quality, plus `ExecutionVisualApi` v2 for Execute
+previews and target-confirmed handoff. Older API versions are not supported.
+Damage numbers may be disabled in Steel and Bone without disabling hit markers.
 
 Versatile Weapons - Dynamic Grip is supported through its optional
 hand-suppression API. Stowed equipment does not keep a Bow or Magic reticle

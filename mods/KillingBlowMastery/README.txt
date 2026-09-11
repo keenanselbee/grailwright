@@ -1,6 +1,6 @@
 Killing Blow Mastery
 
-Version 2.0.1
+Version 2.0.7
 
 Platforms: Windows and Linux through Proton.
 
@@ -133,12 +133,15 @@ to survive ordinary aim flicker without widening the targeting cone or range.
 Eligible Executions use the game's existing finisher animations and still
 produce normal killing-blow rewards.
 
-With Steel and Bone 4.0.1 and Dishonored Dynamic Crosshair 3.6.2, an eligible
-Execute prompt previews the target's actual Meager, Worthy, Potent, or Prime
-corpse-quality skull in white. During the finisher, that same skull follows the
-real animation progress toward killing-blow dark red. The exact target's death
-immediately hands confirmed feedback to Dishonored's normal layered
-killing-blow marker; cancelled finishers never create a false kill marker.
+With Dishonored Dynamic Crosshair 3.7.3, an eligible Execute prompt previews
+the target's Meager, Worthy, Potent, or Prime corpse-quality skull in white.
+KBM determines corpse quality for ordinary killing blows and Executions with
+its included calculation. During the finisher, the skull follows live animation
+progress toward killing-blow dark red. Once the exact target's death is confirmed
+and that tint reaches its handoff point, Dishonored replaces the preview with a
+completed killing-blow marker. Steel and Bone can optionally add its exact
+effectiveness, weak-spot, and critical feedback; cancelled finishers never create
+a false kill marker.
 
 Multiple native Finisher state listeners are treated as one logical Execution.
 The exact dead target's Execute interaction is cleared immediately, and a short
@@ -148,7 +151,9 @@ callback is missing.
 In Execution mode, KBM first selects from the equipped melee weapon's loaded
 execution animations after its explicit health and safety checks. If that list
 has no playable hero animation, KBM falls back to the weapon's loaded normal
-finisher animations. Situational animation filters such as attack direction,
+finisher animations. Required equipped-weapon and damaging-item template
+conditions remain active so a finisher authored for another hand or weapon
+cannot be selected. Situational animation filters such as attack direction,
 stagger state, and random chance do not block the prompt. Loaded animation
 assets are still required, and the native humanoid target-template restriction
 remains unless ExpandedExecutionTargets is enabled.

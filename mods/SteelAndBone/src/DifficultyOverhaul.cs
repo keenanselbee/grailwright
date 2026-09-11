@@ -21,6 +21,7 @@ using Awaken.TG.Main.Fights.Utils;
 using Awaken.TG.Main.General.StatTypes;
 using Awaken.TG.Main.Grounds;
 using Awaken.TG.Main.Heroes;
+using Awaken.TG.Main.Heroes.Development.Talents;
 using Awaken.TG.Main.Heroes.Combat;
 using Awaken.TG.Main.Heroes.Items;
 using Awaken.TG.Main.Heroes.Items.Attachments;
@@ -65,6 +66,14 @@ namespace SteelAndBone
             "VersatileWeapons.VersatileWeaponsApi";
         private const float NeutralTolerance = 0.0001f;
         private const float NativeBaseParryWindowSeconds = 0.05f;
+        private const string ParryKingTalentTemplateName = "DEX_Talent_IncreaseParryWindow";
+        private const string ParryKingTalentValueName = "StatValue";
+        private const string ParryingDaggerTemplateGuid = "d87790c35c3dfa747877e86091f7b5ba";
+        private const string RadiantShieldTemplateGuid = "f1036ca31edbaaf4c867766a460c1f82";
+        private const string ParryingDaggerSkillGraphGuid = "e699a32c4d76b8b48aa933b6586a5bca";
+        private const string RadiantShieldParrySkillGraphGuid = "774e96217c0f56f438793c03e8cb87c2";
+        private const string ParryItemModifyValueName = "ModifyValue";
+        private const string ParryItemCalculatedValueName = "ValueCalculated";
         private const float NativeCriticalDamageBonus = 0.45f;
         private const float DifficultyRefreshIntervalSeconds = 1.0f;
         private const float DifficultyDiagnosticIntervalSeconds = 1.0f;
@@ -94,6 +103,7 @@ namespace SteelAndBone
         private const float HostResolveSnapshotIntervalSeconds = 1.0f;
         private const float HostResolveRange = 50.0f;
         private const int HostResolveSummonCountCap = 8;
+        private const float CommonHostResolveMaximum = 1.25f;
         private const float MiniBossHostResolveMaximum = 1.50f;
         private const float BossHostResolveMaximum = 1.75f;
         private const string BetterUiPluginGuid = "Better_UI";
@@ -303,6 +313,28 @@ namespace SteelAndBone
         private sealed class ParryStaminaPatchState
         {
             internal StatTweak Tweak;
+        }
+
+        private sealed class ParryTalentDescriptionPatchState
+        {
+            internal SkillVariable Variable;
+            internal float OriginalValue;
+            internal bool Restored;
+        }
+
+        private sealed class ParryItemDescriptionPatchState
+        {
+            internal Skill Skill;
+            internal List<SkillVariable> VariableOverrides;
+            internal float EffectiveBonusSeconds;
+            internal bool UseExactBonusDescription;
+            internal bool Restored;
+        }
+
+        private sealed class ItemDescriptionPatchState
+        {
+            internal FoodSkillOverrideState Food;
+            internal ParryItemDescriptionPatchState ParryItem;
         }
 
         private sealed class TenacityParryTweak : StatTweak
@@ -594,7 +626,7 @@ namespace SteelAndBone
                 "Difficulty - Enemies",
                 "TenacityEnabled",
                 true,
-                ConfigUi("From hero level 1 through 35, Tenacity reduces direct health, poise, force, stamina, parry stamina damage, and harmful status buildup against hostile enemies. Tempered uses 75% strength, Hardened 100%, and Crucible 125%. Nearby hero-owned summons strengthen MiniBoss and Boss Tenacity after the first summon. Confirmed material weaknesses and weak spots halve direct-hit Tenacity. This layer remains independently toggleable.", "Difficulty - Enemies", "Tenacity", 70, 5));
+                ConfigUi("From hero level 1 through 35, Tenacity reduces direct health, poise, force, stamina, parry stamina damage, and harmful status buildup against hostile enemies. Tempered uses 75% strength, Hardened 100%, and Crucible 125%. Nearby hero-owned summons strengthen every eligible enemy's Tenacity after the first summon, reaching x1.25 for common enemies, x1.50 for MiniBosses, and x1.75 for Bosses. Confirmed material weaknesses and weak spots halve direct-hit Tenacity. This layer remains independently toggleable.", "Difficulty - Enemies", "Tenacity", 70, 5));
             _enemyAttackSlotBonus = Config.Bind(
                 "Difficulty - Enemies",
                 "EnemyAttackSlotBonus",
@@ -1016,6 +1048,7 @@ namespace SteelAndBone
                 nameof(PositiveParryWindowBonusPatch.Prefix),
                 "HeroParry.Parry",
                 "positive parry-window bonus modifier");
+            PatchParryTalentDescription();
             Type humanoidMovementBaseType = AccessTools.TypeByName(
                 "Awaken.TG.Main.Heroes.MovementSystems.HumanoidMovementBase");
             PatchOptionalPostfix(
@@ -1111,6 +1144,43 @@ namespace SteelAndBone
             PatchTenacity();
         }
 
+        private void PatchParryTalentDescription()
+        {
+            MethodInfo original = AccessTools.Method(
+                typeof(TalentTemplate.Level),
+                nameof(TalentTemplate.Level.Description),
+                new[] { typeof(Talent), typeof(int) });
+            MethodInfo prefix = AccessTools.Method(
+                typeof(ParryTalentDescriptionPatch),
+                nameof(ParryTalentDescriptionPatch.Prefix));
+            MethodInfo postfix = AccessTools.Method(
+                typeof(ParryTalentDescriptionPatch),
+                nameof(ParryTalentDescriptionPatch.Postfix));
+            MethodInfo finalizer = AccessTools.Method(
+                typeof(ParryTalentDescriptionPatch),
+                nameof(ParryTalentDescriptionPatch.Finalizer));
+            if (original == null || prefix == null || postfix == null || finalizer == null)
+            {
+                Warn("Could not patch TalentTemplate.Level.Description; the live Parry King tooltip is disabled.");
+                return;
+            }
+
+            try
+            {
+                _harmony.Patch(
+                    original,
+                    prefix: new HarmonyMethod(prefix),
+                    postfix: new HarmonyMethod(postfix),
+                    finalizer: new HarmonyMethod(finalizer));
+                LogDiagnostic("Patched TalentTemplate.Level.Description for the live Parry King tooltip.");
+            }
+            catch (Exception ex)
+            {
+                Warn("Could not patch TalentTemplate.Level.Description; the live Parry King tooltip is disabled. "
+                    + ex.GetBaseException().Message);
+            }
+        }
+
         private void PatchConsumableRecovery()
         {
             MethodInfo original = AccessTools.Method(
@@ -1150,20 +1220,20 @@ namespace SteelAndBone
                 typeof(ExistingItemDescriptor),
                 nameof(ExistingItemDescriptor.ItemDescription));
             MethodInfo descriptionPrefix = AccessTools.Method(
-                typeof(FoodDescriptionPatch),
-                nameof(FoodDescriptionPatch.Prefix));
+                typeof(ItemDescriptionPatch),
+                nameof(ItemDescriptionPatch.Prefix));
             MethodInfo descriptionPostfix = AccessTools.Method(
-                typeof(FoodDescriptionPatch),
-                nameof(FoodDescriptionPatch.Postfix));
+                typeof(ItemDescriptionPatch),
+                nameof(ItemDescriptionPatch.Postfix));
             MethodInfo descriptionFinalizer = AccessTools.Method(
-                typeof(FoodDescriptionPatch),
-                nameof(FoodDescriptionPatch.Finalizer));
+                typeof(ItemDescriptionPatch),
+                nameof(ItemDescriptionPatch.Finalizer));
             if (descriptionGetter == null
                 || descriptionPrefix == null
                 || descriptionPostfix == null
                 || descriptionFinalizer == null)
             {
-                Warn("Could not patch ExistingItemDescriptor.ItemDescription; food tooltip tuning is disabled.");
+                Warn("Could not patch ExistingItemDescriptor.ItemDescription; live food and parry-item tooltip tuning is disabled.");
                 return;
             }
 
@@ -1174,11 +1244,11 @@ namespace SteelAndBone
                     prefix: new HarmonyMethod(descriptionPrefix),
                     postfix: new HarmonyMethod(descriptionPostfix),
                     finalizer: new HarmonyMethod(descriptionFinalizer));
-                LogDiagnostic("Patched ExistingItemDescriptor.ItemDescription for live food recovery text.");
+                LogDiagnostic("Patched ExistingItemDescriptor.ItemDescription for live food and parry-item text.");
             }
             catch (Exception ex)
             {
-                Warn("Could not patch ExistingItemDescriptor.ItemDescription; food tooltip tuning is disabled. " + ex.GetBaseException().Message);
+                Warn("Could not patch ExistingItemDescriptor.ItemDescription; live food and parry-item tooltip tuning is disabled. " + ex.GetBaseException().Message);
             }
 
             MethodInfo statusDescriptionGetter = AccessTools.PropertyGetter(
@@ -1737,6 +1807,186 @@ namespace SteelAndBone
             duration = new TimeDuration(
                 NativeBaseParryWindowSeconds + (positiveBonus * multiplier),
                 timeDuration.UnscaledTime);
+        }
+
+        private ParryTalentDescriptionPatchState ApplyParryTalentDescriptionValue(
+            TalentTemplate.Level level,
+            Talent talent)
+        {
+            if (!ParryWindowBonusModifierIsEffective()
+                || talent == null
+                || talent.Template == null
+                || !string.Equals(
+                    talent.Template.name,
+                    ParryKingTalentTemplateName,
+                    StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            float multiplier = Mathf.Clamp01(_positiveParryWindowBonusMultiplier.Value);
+            List<SkillReference> skills = level.Skills;
+            if (skills == null)
+            {
+                return null;
+            }
+
+            foreach (SkillReference skill in skills)
+            {
+                if (skill == null || skill.variables == null)
+                {
+                    continue;
+                }
+
+                foreach (SkillVariable variable in skill.variables)
+                {
+                    if (variable != null
+                        && variable.value > 0.0f
+                        && string.Equals(
+                            variable.name,
+                            ParryKingTalentValueName,
+                            StringComparison.Ordinal))
+                    {
+                        ParryTalentDescriptionPatchState state =
+                            new ParryTalentDescriptionPatchState
+                            {
+                                Variable = variable,
+                                OriginalValue = variable.value
+                            };
+                        variable.value *= multiplier;
+                        return state;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private static void RestoreParryTalentDescriptionValue(
+            ParryTalentDescriptionPatchState state)
+        {
+            if (state == null || state.Restored || state.Variable == null)
+            {
+                return;
+            }
+
+            state.Variable.value = state.OriginalValue;
+            state.Restored = true;
+        }
+
+        private ParryItemDescriptionPatchState ApplyParryItemDescriptionValue(
+            Item item,
+            Hero hero)
+        {
+            if (!DifficultyModifierIsEnabled(_modifyParryWindowBonus)
+                || _positiveParryWindowBonusMultiplier == null
+                || item == null
+                || item.Template == null
+                || hero == null
+                || SkillVariableOverridesField == null)
+            {
+                return null;
+            }
+
+            string templateGuid = item.Template.GUID;
+            string skillGraphGuid;
+            bool useExactBonusDescription;
+            if (string.Equals(templateGuid, ParryingDaggerTemplateGuid, StringComparison.OrdinalIgnoreCase))
+            {
+                skillGraphGuid = ParryingDaggerSkillGraphGuid;
+                useExactBonusDescription = true;
+            }
+            else if (string.Equals(templateGuid, RadiantShieldTemplateGuid, StringComparison.OrdinalIgnoreCase))
+            {
+                skillGraphGuid = RadiantShieldParrySkillGraphGuid;
+                useExactBonusDescription = false;
+            }
+            else
+            {
+                return null;
+            }
+
+            float multiplier = Mathf.Clamp01(_positiveParryWindowBonusMultiplier.Value);
+            foreach (Skill skill in item.ItemEffectsSkills)
+            {
+                if (skill == null
+                    || skill.Graph == null
+                    || !string.Equals(skill.Graph.GUID, skillGraphGuid, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                float? modifyValue = skill.GetVariable(ParryItemModifyValueName, hero);
+                if (!modifyValue.HasValue || modifyValue.Value <= 0.0f)
+                {
+                    continue;
+                }
+
+                ParryItemDescriptionPatchState state = new ParryItemDescriptionPatchState
+                {
+                    Skill = skill,
+                    VariableOverrides = CloneSkillVariables(
+                        SkillVariableOverridesField.GetValue(skill) as List<SkillVariable>),
+                    UseExactBonusDescription = useExactBonusDescription
+                };
+                try
+                {
+                    float scaledModifyValue = modifyValue.Value * multiplier;
+                    skill.OverrideVariable(ParryItemModifyValueName, scaledModifyValue);
+                    if (useExactBonusDescription)
+                    {
+                        float? calculatedValue = skill.GetVariable(
+                            ParryItemCalculatedValueName,
+                            hero);
+                        if (!calculatedValue.HasValue)
+                        {
+                            RestoreParryItemDescriptionValue(state);
+                            return null;
+                        }
+                        state.EffectiveBonusSeconds = calculatedValue.Value;
+                    }
+                    return state;
+                }
+                catch
+                {
+                    RestoreParryItemDescriptionValue(state);
+                    throw;
+                }
+            }
+
+            return null;
+        }
+
+        private static void RestoreParryItemDescriptionValue(
+            ParryItemDescriptionPatchState state)
+        {
+            if (state == null || state.Restored)
+            {
+                return;
+            }
+
+            if (SkillVariableOverridesField != null && state.Skill != null)
+            {
+                SkillVariableOverridesField.SetValue(
+                    state.Skill,
+                    state.VariableOverrides);
+            }
+            state.Restored = true;
+        }
+
+        private static string ReplaceParryItemDescription(
+            ParryItemDescriptionPatchState state,
+            string description)
+        {
+            if (state == null || !state.UseExactBonusDescription)
+            {
+                return description;
+            }
+
+            return HeroStatType.ParryWindowBonus.DisplayName.ToString()
+                + ": +"
+                + state.EffectiveBonusSeconds.ToString("0.####", CultureInfo.InvariantCulture)
+                + "s.";
         }
 
         private void ApplyCriticalDamageBonusMultiplier(
@@ -3667,9 +3917,10 @@ namespace SteelAndBone
 
         private static string BuildFoodStaminaLine(float staminaRate, float durationSeconds)
         {
+            string rate = staminaRate.ToString("0.###", CultureInfo.InvariantCulture);
             string duration = durationSeconds.ToString("0.###", CultureInfo.InvariantCulture);
-            return "Restores 1 stamina per second for " + duration
-                + "s. While active, halves Stamina Depleted duration; stamina ticks pause during it, and the first point follows 0.1s later.";
+            return "Restores " + rate + " stamina per second for " + duration
+                + "s. While active, halves Stamina Depleted duration; stamina recovery pauses while depleted.";
         }
 
         private ValueTuple<string, Color> BuildBetterUiFoodOverlay(
@@ -4254,7 +4505,8 @@ namespace SteelAndBone
             }
 
             NpcType npcType = target.Template.NpcType;
-            if (npcType != NpcType.MiniBoss && npcType != NpcType.Boss)
+            float maximumFactor = HostResolveMaximumFactor(npcType);
+            if (maximumFactor <= 1.0f)
             {
                 return 1.0f;
             }
@@ -4282,10 +4534,24 @@ namespace SteelAndBone
             int additionalSummons = Mathf.Max(0, nearbySummons - 1);
             float progress = Mathf.Clamp01(
                 additionalSummons / (float)(HostResolveSummonCountCap - 1));
-            float maximumFactor = npcType == NpcType.MiniBoss
-                ? MiniBossHostResolveMaximum
-                : BossHostResolveMaximum;
             return Mathf.Lerp(1.0f, maximumFactor, progress);
+        }
+
+        private static float HostResolveMaximumFactor(NpcType npcType)
+        {
+            switch (npcType)
+            {
+                case NpcType.Trash:
+                case NpcType.Normal:
+                case NpcType.Elite:
+                    return CommonHostResolveMaximum;
+                case NpcType.MiniBoss:
+                    return MiniBossHostResolveMaximum;
+                case NpcType.Boss:
+                    return BossHostResolveMaximum;
+                default:
+                    return 1.0f;
+            }
         }
 
         private float ApplyHostResolve(float baseTenacity, NpcElement target, Hero hero)
@@ -4296,17 +4562,11 @@ namespace SteelAndBone
                 return cappedBaseTenacity;
             }
 
-            float maximumFactor;
-            switch (target.Template.NpcType)
+            float maximumFactor = HostResolveMaximumFactor(
+                target.Template.NpcType);
+            if (maximumFactor <= 1.0f)
             {
-                case NpcType.MiniBoss:
-                    maximumFactor = MiniBossHostResolveMaximum;
-                    break;
-                case NpcType.Boss:
-                    maximumFactor = BossHostResolveMaximum;
-                    break;
-                default:
-                    return cappedBaseTenacity;
+                return cappedBaseTenacity;
             }
 
             float factor = HostResolveFactor(target, hero);
@@ -5630,6 +5890,33 @@ namespace SteelAndBone
             }
         }
 
+        private static class ParryTalentDescriptionPatch
+        {
+            public static void Prefix(
+                ref TalentTemplate.Level __instance,
+                Talent talent,
+                ref ParryTalentDescriptionPatchState __state)
+            {
+                SteelAndBonePlugin plugin = Instance;
+                __state = plugin == null
+                    ? null
+                    : plugin.ApplyParryTalentDescriptionValue(__instance, talent);
+            }
+
+            public static void Postfix(ParryTalentDescriptionPatchState __state)
+            {
+                RestoreParryTalentDescriptionValue(__state);
+            }
+
+            public static Exception Finalizer(
+                Exception __exception,
+                ParryTalentDescriptionPatchState __state)
+            {
+                RestoreParryTalentDescriptionValue(__state);
+                return __exception;
+            }
+        }
+
         private static class DashStaminaCostPatch
         {
             public static void Postfix(ref float __result)
@@ -5758,11 +6045,11 @@ namespace SteelAndBone
             }
         }
 
-        private static class FoodDescriptionPatch
+        private static class ItemDescriptionPatch
         {
             public static void Prefix(
                 ExistingItemDescriptor __instance,
-                ref ConsumableRecoveryPatchState __state)
+                ref ItemDescriptionPatchState __state)
             {
                 SteelAndBonePlugin plugin = Instance;
                 if (plugin == null || __instance == null)
@@ -5770,6 +6057,8 @@ namespace SteelAndBone
                     return;
                 }
 
+                FoodSkillOverrideState foodState = null;
+                ParryItemDescriptionPatchState parryItemState = null;
                 try
                 {
                     Item item = __instance.ExistingItem;
@@ -5780,32 +6069,33 @@ namespace SteelAndBone
                         && item.IsEdible
                         && !item.Template.IsPotion)
                     {
-                        FoodSkillOverrideState foodState =
-                            plugin.ApplyFoodSkillOverrides(item, hero);
-
-                        if (foodState != null)
+                        foodState = plugin.ApplyFoodSkillOverrides(item, hero);
+                    }
+                    parryItemState = plugin.ApplyParryItemDescriptionValue(item, hero);
+                    if (foodState != null || parryItemState != null)
+                    {
+                        __state = new ItemDescriptionPatchState
                         {
-                            __state = new ConsumableRecoveryPatchState
-                            {
-                                Food = foodState
-                            };
-                        }
+                            Food = foodState,
+                            ParryItem = parryItemState
+                        };
                     }
                 }
                 catch (Exception ex)
                 {
-                    RestoreFoodSkillOverrides(__state == null ? null : __state.Food);
+                    RestoreFoodSkillOverrides(foodState);
+                    RestoreParryItemDescriptionValue(parryItemState);
                     __state = null;
-                    plugin.Warn("Could not prepare live food tooltip values: " + ex.GetBaseException().Message);
+                    plugin.Warn("Could not prepare live item tooltip values: " + ex.GetBaseException().Message);
                 }
             }
 
             public static void Postfix(
                 ref string __result,
-                ConsumableRecoveryPatchState __state)
+                ItemDescriptionPatchState __state)
             {
                 SteelAndBonePlugin plugin = Instance;
-                if (plugin == null || __state == null)
+                if (__state == null)
                 {
                     return;
                 }
@@ -5813,31 +6103,37 @@ namespace SteelAndBone
                 try
                 {
                     RestoreFoodSkillOverrides(__state.Food);
-                    if (__state.Food != null)
+                    RestoreParryItemDescriptionValue(__state.ParryItem);
+                    if (plugin != null && __state.Food != null)
                     {
                         __result = plugin.AppendFoodStaminaDescription(__state.Food, __result);
                     }
+                    __result = ReplaceParryItemDescription(__state.ParryItem, __result);
                 }
                 catch (Exception ex)
                 {
-                    plugin.Warn("Could not finish live food tooltip values: " + ex.GetBaseException().Message);
+                    if (plugin != null)
+                    {
+                        plugin.Warn("Could not finish live item tooltip values: " + ex.GetBaseException().Message);
+                    }
                 }
             }
 
             public static Exception Finalizer(
                 Exception __exception,
-                ConsumableRecoveryPatchState __state)
+                ItemDescriptionPatchState __state)
             {
                 try
                 {
                     RestoreFoodSkillOverrides(__state == null ? null : __state.Food);
+                    RestoreParryItemDescriptionValue(__state == null ? null : __state.ParryItem);
                 }
                 catch (Exception ex)
                 {
                     SteelAndBonePlugin plugin = Instance;
                     if (plugin != null)
                     {
-                        plugin.Warn("Could not restore temporary food tooltip values: " + ex.GetBaseException().Message);
+                        plugin.Warn("Could not restore temporary item tooltip values: " + ex.GetBaseException().Message);
                     }
                 }
                 return __exception;

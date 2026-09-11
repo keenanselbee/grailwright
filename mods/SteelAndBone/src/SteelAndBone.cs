@@ -32,45 +32,30 @@ using UnityEngine.TextCore.Text;
 [assembly: AssemblyDescription("Lightweight but impactful difficulty mod for Tainted Grail: The Fall of Avalon")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Steel and Bone")]
-[assembly: AssemblyVersion("4.2.6.0")]
-[assembly: AssemblyFileVersion("4.2.6.0")]
-[assembly: AssemblyInformationalVersion("4.2.6")]
+[assembly: AssemblyVersion("4.3.2.0")]
+[assembly: AssemblyFileVersion("4.3.2.0")]
+[assembly: AssemblyInformationalVersion("4.3.2")]
 
 namespace SteelAndBone
 {
-    public static class SteelAndBoneHitFeedbackApi
+    public sealed class HitFeedbackSnapshot
     {
-        public const int ApiVersion = 7;
+        public object Target { get; private set; }
+        public object Damage { get; private set; }
+        public float EffectivenessMultiplier { get; private set; }
+        public float VisualEffectivenessMultiplier { get; private set; }
+        public bool Immune { get; private set; }
+        public bool Critical { get; private set; }
+        public bool WeakSpot { get; private set; }
+        public bool DamageOverTime { get; private set; }
+        public bool PlayerAttack { get; private set; }
+        public bool TargetHealthDepleted { get; private set; }
+        public string Color { get; private set; }
+        public float DurationSeconds { get; private set; }
 
-        public static event Action<float, float, bool, bool, bool, bool, bool, string, float>
-            HitResolved;
-
-        public static event Action<int, float, float, bool, bool, bool, bool, bool, string, float>
-            KillingBlowResolved;
-
-        public static event Action<object, int, float, float, bool, bool, bool, bool, bool, string, float>
-            TargetedKillingBlowResolved;
-
-        public static bool TryGetKillingBlowQuality(
+        internal HitFeedbackSnapshot(
             object target,
-            out int qualityTier,
-            out float quality01)
-        {
-            SteelAndBonePlugin plugin = SteelAndBonePlugin.Instance;
-            if (plugin == null)
-            {
-                qualityTier = 0;
-                quality01 = 0.0f;
-                return false;
-            }
-
-            return plugin.TryGetKillingBlowQualityForInterop(
-                target,
-                out qualityTier,
-                out quality01);
-        }
-
-        internal static void Publish(
+            object damage,
             float effectivenessMultiplier,
             float visualEffectivenessMultiplier,
             bool immune,
@@ -78,12 +63,35 @@ namespace SteelAndBone
             bool weakSpot,
             bool damageOverTime,
             bool playerAttack,
+            bool targetHealthDepleted,
             string color,
             float durationSeconds)
         {
-            Action<float, float, bool, bool, bool, bool, bool, string, float> handlers =
-                HitResolved;
-            if (handlers == null)
+            Target = target;
+            Damage = damage;
+            EffectivenessMultiplier = effectivenessMultiplier;
+            VisualEffectivenessMultiplier = visualEffectivenessMultiplier;
+            Immune = immune;
+            Critical = critical;
+            WeakSpot = weakSpot;
+            DamageOverTime = damageOverTime;
+            PlayerAttack = playerAttack;
+            TargetHealthDepleted = targetHealthDepleted;
+            Color = color;
+            DurationSeconds = durationSeconds;
+        }
+    }
+
+    public static class SteelAndBoneHitFeedbackApi
+    {
+        public const int ApiVersion = 8;
+
+        public static event Action<object> HitResolved;
+
+        internal static void Publish(HitFeedbackSnapshot snapshot)
+        {
+            Action<object> handlers = HitResolved;
+            if (handlers == null || snapshot == null)
             {
                 return;
             }
@@ -93,89 +101,7 @@ namespace SteelAndBone
             {
                 try
                 {
-                    ((Action<float, float, bool, bool, bool, bool, bool, string, float>)subscribers[i])(
-                        effectivenessMultiplier,
-                        visualEffectivenessMultiplier,
-                        immune,
-                        critical,
-                        weakSpot,
-                        damageOverTime,
-                        playerAttack,
-                        color,
-                        durationSeconds);
-                }
-                catch
-                {
-                    // Optional presentation integrations must not affect combat.
-                }
-            }
-        }
-
-        internal static void PublishKillingBlow(
-            object target,
-            int qualityTier,
-            float quality01,
-            float visualEffectivenessMultiplier,
-            bool immune,
-            bool critical,
-            bool weakSpot,
-            bool damageOverTime,
-            bool playerAttack,
-            string color,
-            float durationSeconds)
-        {
-            Action<int, float, float, bool, bool, bool, bool, bool, string, float> handlers =
-                KillingBlowResolved;
-            if (handlers != null)
-            {
-                Delegate[] subscribers = handlers.GetInvocationList();
-                for (int i = 0; i < subscribers.Length; i++)
-                {
-                    try
-                    {
-                        ((Action<int, float, float, bool, bool, bool, bool, bool, string, float>)subscribers[i])(
-                            qualityTier,
-                            quality01,
-                            visualEffectivenessMultiplier,
-                            immune,
-                            critical,
-                            weakSpot,
-                            damageOverTime,
-                            playerAttack,
-                            color,
-                            durationSeconds);
-                    }
-                    catch
-                    {
-                        // Optional presentation integrations must not affect combat.
-                    }
-                }
-            }
-
-            Action<object, int, float, float, bool, bool, bool, bool, bool, string, float>
-                targetedHandlers = TargetedKillingBlowResolved;
-            if (targetedHandlers == null)
-            {
-                return;
-            }
-
-            Delegate[] targetedSubscribers = targetedHandlers.GetInvocationList();
-            for (int i = 0; i < targetedSubscribers.Length; i++)
-            {
-                try
-                {
-                    ((Action<object, int, float, float, bool, bool, bool, bool, bool, string, float>)targetedSubscribers[i])(
-                        target,
-                        qualityTier,
-                        quality01,
-                        visualEffectivenessMultiplier,
-                        immune,
-                        critical,
-                        weakSpot,
-                        damageOverTime,
-                        playerAttack,
-                        color,
-                        durationSeconds);
+                    ((Action<object>)subscribers[i])(snapshot);
                 }
                 catch
                 {
@@ -219,7 +145,7 @@ namespace SteelAndBone
     {
         public const string PluginGuid = "ks.tgfoa.steel-and-bone";
         public const string PluginName = "Steel and Bone";
-        public const string PluginVersion = "4.2.6";
+        public const string PluginVersion = "4.3.2";
 
         private const string VersatileWeaponsPluginGuid =
             "ks.tgfoa.versatile-weapons";
@@ -4952,46 +4878,26 @@ namespace SteelAndBone
             {
                 visual.Text = "RESISTED";
             }
-            SteelAndBoneHitFeedbackApi.Publish(
-                effectivenessMultiplier,
-                visualEffectivenessMultiplier,
-                hitMarkerImmune,
-                critical,
-                weakSpot,
-                damageOverTime,
-                playerAttack,
-                "#" + ColorUtility.ToHtmlStringRGBA(visual.Color),
-                visual.DurationSeconds);
-
             object resolvedTarget = ResolveDamageTargetOwner(healthElement, damage);
             object remainingHealth = GetOptionalPropertyValue(healthElement, "Health");
-            if (finalAmount > 0.0001f
+            bool targetHealthDepleted = finalAmount > 0.0001f
                 && remainingHealth != null
                 && ReadStatValue(remainingHealth) <= 0.0001f
-                && resolvedTarget is NpcElement)
-            {
-                NpcElement defeatedNpc = (NpcElement)resolvedTarget;
-                int qualityTier;
-                float quality01;
-                if (TryGetKillingBlowQualityForInterop(
-                    defeatedNpc,
-                    out qualityTier,
-                    out quality01))
-                {
-                    SteelAndBoneHitFeedbackApi.PublishKillingBlow(
-                        defeatedNpc,
-                        qualityTier,
-                        quality01,
-                        visualEffectivenessMultiplier,
-                        hitMarkerImmune,
-                        critical,
-                        weakSpot,
-                        damageOverTime,
-                        playerAttack,
-                        "#" + ColorUtility.ToHtmlStringRGBA(visual.Color),
-                        visual.DurationSeconds);
-                }
-            }
+                && resolvedTarget is NpcElement;
+            SteelAndBoneHitFeedbackApi.Publish(
+                new HitFeedbackSnapshot(
+                    resolvedTarget,
+                    damage,
+                    effectivenessMultiplier,
+                    visualEffectivenessMultiplier,
+                    hitMarkerImmune,
+                    critical,
+                    weakSpot,
+                    damageOverTime,
+                    playerAttack,
+                    targetHealthDepleted,
+                    "#" + ColorUtility.ToHtmlStringRGBA(visual.Color),
+                    visual.DurationSeconds));
 
             if (TryPrepareDamageNumberForDisplay(
                 resolvedTarget,
@@ -5103,182 +5009,6 @@ namespace SteelAndBone
 
             object target = ResolveDamageTargetOwner(healthElement, damage);
             return target == null || !IsSameModelOrOwner(target, hero);
-        }
-
-        private float TryReadKillXp(object target)
-        {
-            if (target == null)
-            {
-                return 0.0f;
-            }
-
-            object template = GetOptionalPropertyValue(target, "Template");
-            float value = TryReadKillXpDirect(template);
-            return value > 0.0f ? value : TryReadKillXpDirect(target);
-        }
-
-        internal bool TryGetKillingBlowQualityForInterop(
-            object target,
-            out int qualityTier,
-            out float quality01)
-        {
-            qualityTier = 0;
-            quality01 = 0.0f;
-            NpcElement npc = target as NpcElement;
-            if (npc == null || npc.HasBeenDiscarded)
-            {
-                return false;
-            }
-
-            float killXp = TryReadKillXp(npc);
-            float maxHealth = TryReadMaxHealth(npc);
-            int nativeTier;
-            bool hasNativeTier = TryReadNativeTier(npc, out nativeTier);
-            bool hasQualityEvidence;
-            quality01 = Grailwright.Shared.CorpseQualityBuckets.CalculateIntrinsicQuality01(
-                hasNativeTier ? nativeTier : -1,
-                killXp,
-                Grailwright.Shared.CorpseQualityBuckets.DefaultReferenceKillXp,
-                maxHealth,
-                Grailwright.Shared.CorpseQualityBuckets.DefaultReferenceMaxHealth,
-                out hasQualityEvidence,
-                out _);
-            quality01 = Grailwright.Shared.CorpseQualityBuckets.ApplyThreatClassAdjustment(
-                quality01,
-                ResolveCorpseQualityThreatClass(npc));
-            quality01 = ApplyCorpseQualityLevelAdjustment(
-                quality01,
-                npc,
-                out _);
-            Grailwright.Shared.CorpseQualityTier resolvedTier =
-                Grailwright.Shared.CorpseQualityBuckets.GetTier(
-                    quality01,
-                    hasQualityEvidence);
-            qualityTier = (int)resolvedTier;
-            return resolvedTier != Grailwright.Shared.CorpseQualityTier.None;
-        }
-
-        private bool TryReadNativeTier(NpcElement npc, out int nativeTier)
-        {
-            nativeTier = -1;
-            if (npc == null || npc.Template == null || npc.Template.Tags == null)
-            {
-                return false;
-            }
-
-            foreach (string tag in npc.Template.Tags)
-            {
-                for (int tier = 0; tier <= 7; tier++)
-                {
-                    if (string.Equals(tag, "Tier:" + tier, StringComparison.Ordinal))
-                    {
-                        nativeTier = tier;
-                        return true;
-                    }
-                }
-            }
-
-            nativeTier = -1;
-            return false;
-        }
-
-        private float ApplyCorpseQualityLevelAdjustment(
-            float intrinsicQuality01,
-            NpcElement npc,
-            out bool adjusted)
-        {
-            adjusted = false;
-            Hero hero = Hero.Current;
-            if (npc == null || npc.Template == null || hero == null)
-            {
-                return intrinsicQuality01;
-            }
-
-            return Grailwright.Shared.CorpseQualityBuckets.ApplyBoundedRelativeLevelAdjustment(
-                intrinsicQuality01,
-                npc.Template.ExpLevel,
-                (float)hero.Level,
-                Grailwright.Shared.CorpseQualityBuckets.DefaultLevelQualityPerLevel,
-                Grailwright.Shared.CorpseQualityBuckets.DefaultMaximumLevelQualityAdjustment,
-                out adjusted);
-        }
-
-        private Grailwright.Shared.CorpseQualityThreatClass ResolveCorpseQualityThreatClass(
-            NpcElement npc)
-        {
-            if (npc == null || npc.Template == null)
-            {
-                return Grailwright.Shared.CorpseQualityThreatClass.Normal;
-            }
-
-            switch (npc.Template.NpcType)
-            {
-                case NpcType.Elite:
-                    return Grailwright.Shared.CorpseQualityThreatClass.Elite;
-                case NpcType.MiniBoss:
-                    return Grailwright.Shared.CorpseQualityThreatClass.MiniBoss;
-                case NpcType.Boss:
-                    return Grailwright.Shared.CorpseQualityThreatClass.Boss;
-                default:
-                    return Grailwright.Shared.CorpseQualityThreatClass.Normal;
-            }
-        }
-
-        private float TryReadKillXpDirect(object target)
-        {
-            if (target == null)
-            {
-                return 0.0f;
-            }
-
-            string[] propertyNames =
-            {
-                "ExpReward",
-                "XPReward",
-                "XpReward",
-                "ExperienceReward"
-            };
-            for (int i = 0; i < propertyNames.Length; i++)
-            {
-                float value;
-                if (TryGetFloatMemberValue(target, propertyNames[i], out value)
-                    && value > 0.0f)
-                {
-                    return value;
-                }
-            }
-
-            MethodInfo method = AccessTools.Method(target.GetType(), "GetExpReward", new Type[0]);
-            if (method == null)
-            {
-                return 0.0f;
-            }
-
-            try
-            {
-                return ConvertNumericValue(method.Invoke(target, null), 0.0f);
-            }
-            catch
-            {
-                return 0.0f;
-            }
-        }
-
-        private float TryReadMaxHealth(object target)
-        {
-            if (target == null)
-            {
-                return 0.0f;
-            }
-
-            float value = ReadStatValue(GetOptionalPropertyValue(target, "MaxHealth"));
-            if (value > 0.0f)
-            {
-                return value;
-            }
-
-            object healthElement = GetOptionalPropertyValue(target, "HealthElement");
-            return ReadStatValue(GetOptionalPropertyValue(healthElement, "MaxHealth"));
         }
 
         private float ReadStatValue(object stat)

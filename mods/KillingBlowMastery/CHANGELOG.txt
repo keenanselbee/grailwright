@@ -1,3 +1,58 @@
+Version 2.0.7
+Made finisher audio cooperate with every Grailwright custom-audio mod by
+reusing an available SFX channel group before requesting a bus lock and by
+borrowing an already-locked group without taking ownership of its cleanup.
+Kept ConfigSchemaVersion at 19 because no setting, default, type, section, or
+meaning changed.
+
+Version 2.0.6
+Made Killing Blow Mastery the authoritative source for player and hero-owned
+summon killing blows, including corpse quality and exact target identity.
+Removed the Steel and Bone corpse-quality bridge so KBM's included calculation
+works identically with or without that mod.
+Added a focused killing-blow API for optional presentation integrations while
+keeping execution-visual API v2 unchanged.
+Kept ConfigSchemaVersion at 19 because no setting, default, type, section, or
+meaning changed.
+
+Version 2.0.5
+Promoted the execution-visual contract to API v2, making execution state and
+standalone corpse quality one required interface and dropping API v1
+compatibility.
+Updated Dishonored Dynamic Crosshair 3.7.1 and First Person Arms Adjuster 1.0.4
+as the corresponding API v2 consumers.
+Kept ConfigSchemaVersion at 19 because this integration contract change alters
+no setting, default, type, section, or meaning.
+
+Version 2.0.4
+Added a standalone execution corpse-quality query using the same shared tier,
+kill-XP, maximum-health, threat-class, and bounded relative-level calculation
+as Steel and Bone.
+Preferred Steel and Bone's authoritative corpse-quality API when available and
+fell back to KBM's identical included calculation when it is absent or
+incompatible.
+Enabled Dishonored Dynamic Crosshair to preview execution quality without
+requiring Steel and Bone.
+Kept execution-visual API v1 compatible and ConfigSchemaVersion at 19 because
+this adds an optional API method and no setting, default, type, section, or
+meaning changed.
+
+Version 2.0.3
+Read Execution progress from the hero's authoritative live finisher animation
+when duplicate or stale native Finisher listeners remain fixed at zero.
+Kept target-confirmed fallback completion bounded while allowing the live
+animation to reach the dark-red crosshair handoff point first.
+Kept ConfigSchemaVersion at 19 because this corrects runtime presentation data
+without changing a setting, default, type, section, or meaning.
+
+Version 2.0.2
+Preserved the game's equipped-weapon and damaging-item template conditions
+while relaxing situational Execution animation filters, preventing a finisher
+authored for another hand or weapon from being selected and reversing a held
+two-handed sword.
+Kept ConfigSchemaVersion at 19 because this corrects animation selection without
+changing a setting, default, type, section, or meaning.
+
 Version 2.0.1
 Added 0.18 seconds of exact-target grace when the combat ray briefly loses an
 otherwise valid Execution candidate, allowing the native activation delay to

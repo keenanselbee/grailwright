@@ -9,10 +9,10 @@ $mainSourcePath = Join-Path $modRoot "src\SteelAndBone.cs"
 $difficultySourcePath = Join-Path $modRoot "src\DifficultyOverhaul.cs"
 $manifestPath = Join-Path $modRoot "mod.json"
 $readmePath = Join-Path $modRoot "README.txt"
+$testMatrixPath = Join-Path $modRoot "docs\TEST-MATRIX.md"
 $nexusFullPath = Join-Path $modRoot "nexus-full-desc.txt"
 $nexusShortPath = Join-Path $modRoot "nexus-short-desc.txt"
 $nexusFilePath = Join-Path $modRoot "nexus-file-desc.txt"
-$qualityBucketsPath = Join-Path (Split-Path -Parent (Split-Path -Parent $modRoot)) "tools\shared\CorpseQualityBuckets.cs"
 
 function Assert-Contract {
     param(
@@ -29,13 +29,13 @@ $mainSource = Get-Content -LiteralPath $mainSourcePath -Raw
 $difficultySource = Get-Content -LiteralPath $difficultySourcePath -Raw
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 $readme = Get-Content -LiteralPath $readmePath -Raw
+$testMatrix = Get-Content -LiteralPath $testMatrixPath -Raw
 $nexusFull = Get-Content -LiteralPath $nexusFullPath -Raw
 $nexusShort = (Get-Content -LiteralPath $nexusShortPath -Raw).Trim()
 $nexusFile = (Get-Content -LiteralPath $nexusFilePath -Raw).Trim()
-$qualityBuckets = Get-Content -LiteralPath $qualityBucketsPath -Raw
 
 Assert-Contract ($manifest.sourceFiles -contains "src/DifficultyOverhaul.cs") "DifficultyOverhaul.cs is missing from sourceFiles."
-Assert-Contract ($manifest.sourceFiles -contains "../../tools/shared/CorpseQualityBuckets.cs") "The shared corpse-quality bucket helper is missing from sourceFiles."
+Assert-Contract (-not ($manifest.sourceFiles -contains "../../tools/shared/CorpseQualityBuckets.cs")) "Steel and Bone still compiles the corpse-quality helper."
 Assert-Contract ($difficultySource.Contains('AvalonAiOverhaulPluginGuid = "AvalonAIOverhaul"')) "Avalon AI Overhaul plugin detection is missing."
 Assert-Contract ($difficultySource.Contains('EvaluateAvalonAiOverhaulOverlap();')) "Avalon AI Overhaul overlap evaluation is not wired into the compatibility pass."
 Assert-Contract ($difficultySource.Contains('"NpcVisionDistanceMultiplier"') -and $difficultySource.Contains('"EnableStandingFootstepAwareness"') -and $difficultySource.Contains('"CombatLeashMode"')) "Avalon AI Overhaul overlap detection does not cover sight, hearing, and combat pursuit."
@@ -44,8 +44,8 @@ Assert-Contract (-not $difficultySource.Contains('buffer.PushNotification(Plugin
 Assert-Contract ($manifest.references -contains '%GAME%/Fall of Avalon_Data/Managed/DOTween.dll') "mod.json does not reference the native vignette tween assembly."
 Assert-Contract ($mainSource.Contains('IsTrueMember(modifiersInfo, "IsCritical")')) "Hit feedback does not use the specific critical modifier."
 Assert-Contract (-not $mainSource.Contains('IsTrueMember(modifiersInfo, "AnyCritical")')) "Hit feedback still treats weak spots, sneak attacks, or backstabs as true critical hits."
-Assert-Contract ($mainSource.Contains('PluginVersion = "4.2.6"')) "Plugin version is not 4.2.6."
-Assert-Contract ($mainSource.Contains('AssemblyVersion("4.2.6.0")') -and $mainSource.Contains('AssemblyFileVersion("4.2.6.0")') -and $mainSource.Contains('AssemblyInformationalVersion("4.2.6")')) "Assembly version attributes are not 4.2.6."
+Assert-Contract ($mainSource.Contains('PluginVersion = "4.3.2"')) "Plugin version is not 4.3.2."
+Assert-Contract ($mainSource.Contains('AssemblyVersion("4.3.2.0")') -and $mainSource.Contains('AssemblyFileVersion("4.3.2.0")') -and $mainSource.Contains('AssemblyInformationalVersion("4.3.2")')) "Assembly version attributes are not 4.3.2."
 Assert-Contract ($mainSource.Contains('ConfigSchemaVersion = 31')) "Config schema is not 31."
 Assert-Contract ($mainSource.Contains('23,') -and $mainSource.Contains('"ConstructTerms",') -and $mainSource.Contains('The broad Crystal term was replaced with exact crystal-bodied enemy terms')) "Schema 23 does not keep the safe ConstructTerms default."
 Assert-Contract ($mainSource.Contains('24,') -and $mainSource.Contains('"FloraTerms",') -and $mainSource.Contains('"FleshUndeadTerms",')) "Schema 24 does not keep the corrected Wailcap and Wight defaults."
@@ -129,29 +129,17 @@ Assert-Contract ($mainSource.Contains('"Damage Numbers", "Maximum Active", 40, 1
 Assert-Contract ($mainSource.Contains('"EffectivenessFeedbackSensitivity", 1.10f')) "Effectiveness feedback sensitivity does not use the Hardened default."
 Assert-Contract ($difficultySource.Contains('_effectivenessFeedbackSensitivity.Value = tuning.EffectivenessFeedbackSensitivity;')) "Applied presets do not set feedback sensitivity."
 Assert-Contract ($mainSource.Contains('ApplyEffectivenessFeedbackSensitivity(effectivenessMultiplier)')) "Presentation effectiveness does not apply feedback sensitivity."
-Assert-Contract ($mainSource.Contains('public const int ApiVersion = 7;')) "Hit-feedback API is not v7."
-Assert-Contract ([regex]::IsMatch($mainSource, 'public static event Action<float, float, bool, bool, bool, bool, bool, string, float>\s+HitResolved;')) "Hit-feedback API v6 hit signature is incorrect."
-Assert-Contract ([regex]::IsMatch($mainSource, 'public static event Action<int, float, float, bool, bool, bool, bool, bool, string, float>\s+KillingBlowResolved;')) "Killing-blow feedback event signature is incorrect."
+Assert-Contract ($mainSource.Contains('public const int ApiVersion = 8;')) "Hit-feedback API is not v8."
+Assert-Contract ($mainSource.Contains('public sealed class HitFeedbackSnapshot')) "The target-aware hit snapshot is missing."
+Assert-Contract ([regex]::IsMatch($mainSource, 'public static event Action<object>\s+HitResolved;')) "Hit-feedback API v8 event signature is incorrect."
+Assert-Contract ($mainSource.Contains('public object Target { get; private set; }') -and $mainSource.Contains('public object Damage { get; private set; }') -and $mainSource.Contains('public bool TargetHealthDepleted { get; private set; }')) "Hit-feedback snapshots do not expose correlation state."
 Assert-Contract ($mainSource.Contains('IsPlayerAttack = IsDirectHeroDamageSource(')) "Pending hit feedback does not retain direct-player attribution."
-Assert-Contract ([regex]::IsMatch($mainSource, 'SteelAndBoneHitFeedbackApi\.Publish\([\s\S]*?damageOverTime,\s*playerAttack,')) "Hit feedback does not publish direct-player attribution."
+Assert-Contract ([regex]::IsMatch($mainSource, 'new HitFeedbackSnapshot\([\s\S]*?resolvedTarget,\s*damage,[\s\S]*?damageOverTime,\s*playerAttack,\s*targetHealthDepleted,')) "Hit feedback does not publish target, damage, source, and lethal state together."
 Assert-Contract ($mainSource.Contains('object remainingHealth = GetOptionalPropertyValue(healthElement, "Health");')) "Killing-blow detection does not read resolved remaining health."
 Assert-Contract ($mainSource.Contains('ReadStatValue(remainingHealth) <= 0.0001f')) "Killing-blow detection does not recognize the pre-death zero-health state."
 Assert-Contract ($mainSource.Contains('resolvedTarget is NpcElement')) "Killing-blow feedback is not limited to defeated NPCs."
-Assert-Contract ($mainSource.Contains('CorpseQualityBuckets.CalculateIntrinsicQuality01(')) "Killing-blow quality does not use the shared native-tier calculation."
-Assert-Contract ($mainSource.Contains('CorpseQualityBuckets.ApplyThreatClassAdjustment(')) "Killing-blow quality does not apply the shared threat-class adjustment."
-Assert-Contract ($mainSource.Contains('CorpseQualityBuckets.ApplyBoundedRelativeLevelAdjustment(')) "Killing-blow quality does not apply the shared bounded relative-level adjustment."
-Assert-Contract ($mainSource.Contains('string.Equals(tag, "Tier:" + tier, StringComparison.Ordinal)')) "Killing-blow quality does not require an exact native Tier tag."
-Assert-Contract ($mainSource.Contains('SteelAndBoneHitFeedbackApi.PublishKillingBlow(')) "Resolved killing blows are not published."
-Assert-Contract ($qualityBuckets.Contains('DefaultReferenceKillXp = 700.0f')) "The shared untagged XP reference is not 700."
-Assert-Contract ($qualityBuckets.Contains('DefaultReferenceMaxHealth = 3400.0f')) "The shared untagged health reference is not 3400."
-Assert-Contract ($qualityBuckets.Contains('DefaultLevelQualityPerLevel = 0.025f')) "The shared quality adjustment is not 2.5% per level."
-Assert-Contract ($qualityBuckets.Contains('DefaultMaximumLevelQualityAdjustment = 0.075f')) "The shared level adjustment cap is not 7.5%."
-Assert-Contract ($qualityBuckets.Contains('EliteQualityBonus = 0.10f')) "The Elite quality bonus is not 10%."
-Assert-Contract ($qualityBuckets.Contains('MiniBossQualityBonus = 0.175f')) "The MiniBoss quality bonus is not 17.5%."
-Assert-Contract ($qualityBuckets.Contains('BossMinimumQuality = 0.875f')) "The Boss quality floor is not Prime."
-Assert-Contract ($qualityBuckets.Contains('quality01 <= MeagerMaximumQuality')) "Meager bucket boundary is not inclusive."
-Assert-Contract ($qualityBuckets.Contains('quality01 <= WorthyMaximumQuality')) "Worthy bucket boundary is not inclusive."
-Assert-Contract ($qualityBuckets.Contains('quality01 <= PotentMaximumQuality')) "Potent bucket boundary is not inclusive."
+Assert-Contract (-not $mainSource.Contains('CorpseQualityBuckets')) "Steel and Bone still owns corpse-quality calculation."
+Assert-Contract (-not $mainSource.Contains('KillingBlowResolved') -and -not $mainSource.Contains('TryGetKillingBlowQuality')) "Steel and Bone still publishes killing-blow classification or quality."
 Assert-Contract ($mainSource.Contains('return typedDamage.IsDamageOverTime;')) "Damage-over-time classification does not use the native Damage.IsDamageOverTime flag."
 Assert-Contract ([regex]::IsMatch($mainSource, 'private bool IsOneDamageDirectAttack\(object damage\)[\s\S]*?typedDamage\.IsDamageOverTime[\s\S]*?typedDamage\.Amount != 1\.0f[\s\S]*?return typedDamage\.Type == DamageType\.PhysicalHitSource\s*\|\| typedDamage\.Type == DamageType\.MagicalHitSource;')) "One-damage frame-0 classification is not limited to direct non-DoT physical or magical hits at exactly Damage.Amount 1."
 Assert-Contract ([regex]::IsMatch($mainSource, 'bool oneDamageDirectAttack = finalAmount == 1\.0f\s*&& IsOneDamageDirectAttack\(damage\);\s*bool hitMarkerImmune = immune \|\| oneDamageDirectAttack;')) "One-damage direct weapon and spell hits do not select hit-marker frame 0."
@@ -182,7 +170,7 @@ Assert-Contract ($mainSource.Contains(': Mathf.Clamp(precisionBonus, 0.0f, 0.50f
 Assert-Contract ($mainSource.Contains('Color.Lerp(color, Color.red, precisionVisualBonus)')) "Precision feedback color does not blend toward pure red."
 Assert-Contract ($mainSource.Contains('scale *= 1.0f + precisionVisualBonus;')) "Damage-number precision scaling does not follow the resolved bonus."
 Assert-Contract ($mainSource.Contains('Critical = critical')) "Resistance scaling must not suppress the critical number pop."
-Assert-Contract ([regex]::IsMatch($mainSource, 'SteelAndBoneHitFeedbackApi\.Publish\(\s*effectivenessMultiplier,\s*visualEffectivenessMultiplier,\s*hitMarkerImmune,\s*critical,\s*weakSpot,')) "Resistance scaling must retain critical and weak-spot hit-marker identities."
+Assert-Contract ([regex]::IsMatch($mainSource, 'new HitFeedbackSnapshot\([\s\S]*?hitMarkerImmune,\s*critical,\s*weakSpot,')) "Resistance scaling must retain critical and weak-spot hit-marker identities."
 
 $weakSpotCases = @(
     @{ Preset = "Tempered"; Bonus = 0.10; Outgoing = 0.95; Expected = 1.045 },
@@ -281,8 +269,8 @@ Assert-Contract ($mainSource.Contains('IsHeroSummonSource(damageDealer)') -and $
 Assert-Contract (([regex]::Matches($difficultySource, 'TenacityEnabled\(\) && outgoingOverlap')).Count -ge 2) "Tenacity outgoing-health overlaps are not reported for Custom Difficulty and HarderLife."
 Assert-Contract ($difficultySource.Contains('TenacityEnabled() && poiseOverlap')) "Tenacity poise overlap is not reported for Tainted Combat."
 Assert-Contract ($difficultySource.Contains('HostResolveRange = 50.0f') -and $difficultySource.Contains('HostResolveSummonCountCap = 8')) "Host Resolve does not use the 50 meter, eight-summon limits."
-Assert-Contract ($difficultySource.Contains('MiniBossHostResolveMaximum = 1.50f') -and $difficultySource.Contains('BossHostResolveMaximum = 1.75f')) "Host Resolve maximum factors are incomplete."
-Assert-Contract ($difficultySource.Contains('nearbySummons - 1') -and $difficultySource.Contains('npcType != NpcType.MiniBoss && npcType != NpcType.Boss')) "Host Resolve does not leave the first summon free or restrict scaling to MiniBosses and Bosses."
+Assert-Contract ($difficultySource.Contains('CommonHostResolveMaximum = 1.25f') -and $difficultySource.Contains('MiniBossHostResolveMaximum = 1.50f') -and $difficultySource.Contains('BossHostResolveMaximum = 1.75f')) "Host Resolve maximum factors are incomplete."
+Assert-Contract ($difficultySource.Contains('nearbySummons - 1') -and [regex]::IsMatch($difficultySource, 'HostResolveMaximumFactor\(NpcType npcType\)[\s\S]*?case NpcType\.Trash:[\s\S]*?case NpcType\.Normal:[\s\S]*?case NpcType\.Elite:[\s\S]*?return CommonHostResolveMaximum;[\s\S]*?case NpcType\.MiniBoss:[\s\S]*?return MiniBossHostResolveMaximum;[\s\S]*?case NpcType\.Boss:[\s\S]*?return BossHostResolveMaximum;')) "Host Resolve does not leave the first summon free or map common, MiniBoss, and Boss scaling correctly."
 Assert-Contract ($difficultySource.Contains('additionalSummons / (float)(HostResolveSummonCountCap - 1)') -and $difficultySource.Contains('return Mathf.Lerp(1.0f, maximumFactor, progress);')) "Host Resolve does not scale evenly from the second through eighth summon."
 Assert-Contract ($difficultySource.Contains('summon.ParentModel.CurrentDomain != target.CurrentDomain') -and $difficultySource.Contains('(summon.ParentModel.Coords - target.Coords).sqrMagnitude > rangeSqr')) "Host Resolve does not require same-scene nearby summons."
 Assert-Contract ($difficultySource.Contains('ReferenceEquals(summon.Ally, hero)') -and $difficultySource.Contains('summon.ParentModel.IsAlive')) "Host Resolve does not require living hero-owned native summons."
@@ -292,6 +280,7 @@ Assert-Contract (-not $difficultySource.Contains('"Host Resolve"') -and -not $di
 $tenacityLevelOne = 0.40 + ((1.0 - 0.40) * ((1.0 - 1.0) / (35.0 - 1.0)))
 $tenacityLevelThirtyFive = 0.40 + ((1.0 - 0.40) * ((35.0 - 1.0) / (35.0 - 1.0)))
 $bossHostResolve = 1.75
+$commonHostResolve = 1.25
 $crucibleBossBaseTenacity = 0.50 * $tenacityLevelThirtyFive * 1.25
 $crucibleBossMaximumTenacity = [Math]::Min($crucibleBossBaseTenacity * $bossHostResolve, 0.80)
 $bossThreeSummonProgress = 2.0 / 7.0
@@ -301,6 +290,7 @@ $crucibleBossThreeSummonTenacity = $crucibleBossBaseTenacity + (($crucibleBossMa
 Assert-Contract ([Math]::Abs($tenacityLevelOne - 0.40) -lt 0.000001) "Tenacity level-one arithmetic is wrong."
 Assert-Contract ([Math]::Abs($tenacityLevelThirtyFive - 1.00) -lt 0.000001) "Tenacity level-35 arithmetic is wrong."
 Assert-Contract ([Math]::Abs($bossHostResolve - 1.75) -lt 0.000001) "Boss Host Resolve arithmetic is wrong."
+Assert-Contract ([Math]::Abs((0.30 * $commonHostResolve) - 0.375) -lt 0.000001) "Elite eight-summon Host Resolve arithmetic is wrong."
 Assert-Contract ([Math]::Abs($bossThreeSummonFactor - 1.21428571428571) -lt 0.000001) "Boss Host Resolve does not scale linearly at three summons."
 Assert-Contract ([Math]::Abs($crucibleBossThreeSummonTenacity - 0.675) -lt 0.000001) "Capped Crucible boss Tenacity does not preserve linear three-summon progress."
 Assert-Contract ([Math]::Abs($crucibleBossMaximumTenacity - 0.80) -lt 0.000001) "Crucible boss eight-summon Tenacity endpoint is wrong."
@@ -448,6 +438,9 @@ Assert-Contract ($difficultySource.Contains('nameof(Hero.ManaRegen)') -and $diff
 Assert-Contract ([regex]::IsMatch($difficultySource, 'ApplyCombatManaRegeneration[\s\S]*?!hero\.HeroCombat\.IsHeroInFight[\s\S]*?regeneration <= 0\.0f[\s\S]*?Mathf\.Lerp\(configuredMultiplier, 1\.0f, manaShield\)[\s\S]*?regeneration \*= effectiveMultiplier;')) "Combat mana regeneration does not preserve noncombat and non-positive values or proportionally relieve its penalty with Mana Shield."
 Assert-Contract ($difficultySource.Contains('nameof(HeroParry.Parry)') -and $difficultySource.Contains('NativeBaseParryWindowSeconds = 0.05f')) "The native HeroParry route or 0.05-second base is not recorded."
 Assert-Contract ([regex]::IsMatch($difficultySource, 'ApplyPositiveParryWindowBonus[\s\S]*?OriginalTime <= NativeBaseParryWindowSeconds \+ NeutralTolerance[\s\S]*?float positiveBonus = timeDuration\.OriginalTime - NativeBaseParryWindowSeconds;[\s\S]*?NativeBaseParryWindowSeconds \+ \(positiveBonus \* multiplier\)')) "Positive parry-window scaling does not preserve the native base and non-positive totals."
+Assert-Contract ($difficultySource.Contains('typeof(TalentTemplate.Level)') -and $difficultySource.Contains('nameof(TalentTemplate.Level.Description)')) "The native talent-description route is not patched for Parry King."
+Assert-Contract ([regex]::IsMatch($difficultySource, 'ApplyParryTalentDescriptionValue[\s\S]*?ParryWindowBonusModifierIsEffective\(\)[\s\S]*?ParryKingTalentTemplateName[\s\S]*?ParryKingTalentValueName[\s\S]*?variable\.value \*= multiplier;')) "Parry King tooltip values do not use the effective live positive-bonus multiplier."
+Assert-Contract ([regex]::IsMatch($difficultySource, 'class ParryTalentDescriptionPatch[\s\S]*?Postfix\([\s\S]*?RestoreParryTalentDescriptionValue\(__state\);[\s\S]*?Finalizer\([\s\S]*?RestoreParryTalentDescriptionValue\(__state\);')) "Parry King tooltip values are not restored on both normal and exceptional exits."
 Assert-Contract ($mainSource.Contains('RestorePreservedSetting(profile, _modifyCombatManaRegeneration') -and $mainSource.Contains('RestorePreservedSetting(profile, _combatManaRegenerationMultiplier') -and $mainSource.Contains('RestorePreservedSetting(profile, _modifyParryWindowBonus') -and $mainSource.Contains('RestorePreservedSetting(profile, _positiveParryWindowBonusMultiplier')) "New combat-sustainability settings are not included in previous-settings recovery."
 Assert-Contract ($mainSource.Contains('RestorePreservedSetting(profile, _modifyCriticalDamageBonus') -and $mainSource.Contains('RestorePreservedSetting(profile, _positiveCriticalDamageBonusMultiplier') -and $mainSource.Contains('RestorePreservedSetting(profile, _modifyDashStaminaCost') -and $mainSource.Contains('RestorePreservedSetting(profile, _dashStaminaCostMultiplier')) "Critical-damage and dash stamina settings are not included in previous-settings recovery."
 Assert-Contract ([regex]::IsMatch($difficultySource, 'private float PresetPlayerPressureAmount\(\)[\s\S]{0,250}_playerDamagePressure\.Value')) "Player pressure does not read the live applied value."
@@ -609,7 +602,19 @@ Assert-Contract ($difficultySource.Contains('nameof(Status.StatusDescription)') 
 Assert-Contract ($difficultySource.Contains('LegacyFoodStaminaStatusSourceId')) "Legacy separate food-stamina statuses are not recognized for cleanup."
 Assert-Contract ($difficultySource.Contains('typeof(ExistingItemDescriptor)') -and $difficultySource.Contains('nameof(ExistingItemDescriptor.ItemDescription)')) "Food tooltip values are not resolved through the shared item descriptor."
 Assert-Contract ($difficultySource.Contains('description.TrimEnd() + Environment.NewLine + staminaLine')) "Food tooltip text does not preserve native lines while adding the stamina effect once."
-Assert-Contract ($difficultySource.Contains('"s. While active, halves Stamina Depleted duration; stamina ticks pause during it, and the first point follows 0.1s later."')) "Food stamina text does not explain its post-overexertion timing."
+Assert-Contract ($difficultySource.Contains('staminaRate.ToString("0.###", CultureInfo.InvariantCulture)')) "Food stamina text does not use the live configured rate."
+Assert-Contract ($difficultySource.Contains('"s. While active, halves Stamina Depleted duration; stamina recovery pauses while depleted."')) "Food stamina text does not concisely explain its depletion behavior."
+Assert-Contract (-not $difficultySource.Contains('the first point follows 0.1s later')) "Food stamina tooltips still expose internal post-overexertion scheduling."
+Assert-Contract ($difficultySource.Contains('ParryingDaggerTemplateGuid = "d87790c35c3dfa747877e86091f7b5ba"') -and $difficultySource.Contains('RadiantShieldTemplateGuid = "f1036ca31edbaaf4c867766a460c1f82"')) "Numeric parry equipment is not matched by exact template GUID."
+Assert-Contract ($difficultySource.Contains('ParryingDaggerSkillGraphGuid = "e699a32c4d76b8b48aa933b6586a5bca"') -and $difficultySource.Contains('RadiantShieldParrySkillGraphGuid = "774e96217c0f56f438793c03e8cb87c2"')) "Parry equipment tooltip overrides do not match the exact native skill graphs."
+Assert-Contract ($difficultySource.Contains('float scaledModifyValue = modifyValue.Value * multiplier;') -and $difficultySource.Contains('skill.OverrideVariable(ParryItemModifyValueName, scaledModifyValue);')) "Parry equipment tooltips do not scale the live ModifyValue input."
+Assert-Contract ($difficultySource.Contains('float? calculatedValue = skill.GetVariable(') -and $difficultySource.Contains('if (!calculatedValue.HasValue)') -and $difficultySource.Contains('state.EffectiveBonusSeconds = calculatedValue.Value;')) "The Parrying Dagger tooltip does not require the graph's live calculated result."
+Assert-Contract ([regex]::IsMatch($difficultySource, 'if \(!calculatedValue\.HasValue\)\s*\{\s*RestoreParryItemDescriptionValue\(state\);\s*return null;\s*\}')) "The Parrying Dagger tooltip does not fail closed when its calculated value is unavailable."
+Assert-Contract ([regex]::IsMatch($difficultySource, 'catch\s*\{\s*RestoreParryItemDescriptionValue\(state\);\s*throw;\s*\}')) "Parry equipment tooltip preparation does not restore its temporary override after an exception."
+Assert-Contract ($difficultySource.Contains('RestoreParryItemDescriptionValue(__state == null ? null : __state.ParryItem)')) "Parry equipment tooltip overrides are not restored from the finalizer path."
+Assert-Contract ($difficultySource.Contains('HeroStatType.ParryWindowBonus.DisplayName.ToString()') -and $difficultySource.Contains('EffectiveBonusSeconds.ToString("0.####", CultureInfo.InvariantCulture)')) "Parrying Dagger does not use the localized stat label with exact seconds."
+Assert-Contract ([regex]::IsMatch($difficultySource, 'class ParryItemDescriptionPatchState\s*\{\s*internal Skill Skill;\s*internal List<SkillVariable> VariableOverrides;') -and -not [regex]::IsMatch($difficultySource, 'class ParryItemDescriptionPatchState\s*\{[^}]*Snapshots')) "Parry item tooltip state still allocates an unnecessary snapshot collection."
+Assert-Contract ([regex]::IsMatch($difficultySource, 'if \(foodState != null \|\| parryItemState != null\)\s*\{\s*__state = new ItemDescriptionPatchState')) "Unrelated item descriptions still allocate combined patch state."
 Assert-Contract ($difficultySource.Contains('"StaminaDepletedVignetteMode"') -and $difficultySource.Contains('StaminaDepletedVignetteMode.Smooth')) "The Stamina Depleted vignette does not default to Smooth mode."
 Assert-Contract ($difficultySource.Contains('"StaminaDepletedVignetteFadeSeconds"') -and $difficultySource.Contains('0.30f')) "The Smooth Stamina Depleted vignette does not default to a 0.30-second fade."
 Assert-Contract ($difficultySource.Contains('StaminaDepletedVignetteMode.Native') -and $difficultySource.Contains('StaminaDepletedVignetteMode.Off')) "The native and disabled Stamina Depleted vignette modes are missing."
@@ -674,6 +679,10 @@ $physicalPayloadAdjustment = (0.80 * 0.75) + (0.20 * 1.25)
 Assert-Contract ([Math]::Abs($physicalPayloadAdjustment - 0.85) -lt 0.000001) "Independent physical and payload rules do not produce the expected weighted result."
 
 Assert-Contract ($readme.Contains("Bone, flesh, stone, and spirit. Know your enemy. Strike with purpose.")) "Packaged README lacks the defining subtext."
+Assert-Contract ($testMatrix.Contains("Version under test: 4.3.2") -and $testMatrix.Contains("SAB-SMOKE-HOST-RESOLVE-01") -and $testMatrix.Contains("x1.25 for Trash/Normal/Elite")) "Focused Host Resolve smoke coverage or release version is missing."
+Assert-Contract ($testMatrix.Contains("SAB-SMOKE-HIT-MARKER-INTEGRATION-01") -and $testMatrix.Contains("without duplicates")) "Hit-marker ownership integration smoke coverage is missing."
+Assert-Contract ($testMatrix.Contains("SAB-SMOKE-PARRY-TOOLTIP-01") -and $testMatrix.Contains("Parrying Dagger and Radiant Shield") -and $testMatrix.Contains("+0.5/+0.375/+0.25 seconds")) "Focused parry-equipment tooltip smoke coverage is missing."
+Assert-Contract ($testMatrix.Contains("SAB-SMOKE-FOOD-TOOLTIP-01") -and $testMatrix.Contains("Food Stamina Per Second values 1, 2.5, and 0")) "Focused live food-rate tooltip smoke coverage is missing."
 Assert-Contract ($readme.Contains("Material weaknesses and resistances define the experience")) "Packaged README does not lead with material combat."
 Assert-Contract ($nexusFull.Contains("Bone, flesh, stone, and spirit. Know your enemy. Strike with purpose.")) "Nexus description lacks the defining subtext."
 Assert-Contract ($nexusFull.Contains("material system gives bone, flesh, stone, spirit, armor, and other identities distinct reactions")) "Nexus description does not lead with material combat."
@@ -713,8 +722,8 @@ Assert-Contract ($nexusFull.Contains("Tainted Instincts") -and $nexusFull.Contai
 Assert-Contract ($nexusFull.Contains("HarderLife") -and $nexusFull.Contains("hearing") -and $nexusFull.Contains("potion effectiveness")) "HarderLife compatibility note does not distinguish Potion Poisoning from potion effectiveness."
 Assert-Contract ($readme.Contains("Potion healing, auxiliary effects, item tooltips, and Better UI presentation remain native")) "Packaged README does not document native potion presentation and healing."
 Assert-Contract ($readme.Contains("two same-class potions are safe") -and $readme.Contains("5 seconds on Tempered, 10 seconds on Hardened, or 15 seconds on Crucible")) "Packaged README does not document Potion Poisoning allowances and windows."
-Assert-Contract ($readme.Contains("positive combat mana regeneration") -and $readme.Contains("accumulated positive parry-window bonuses use x0.75") -and $readme.Contains("PositiveCriticalDamageBonusMultiplier") -and $readme.Contains("DashStaminaCostMultiplier") -and $readme.Contains("Pickaxes count as Pierce on combat hits")) "Packaged README does not document the sustain, critical, dash, or pickaxe combat rules."
-Assert-Contract ($nexusFull.Contains("Positive combat mana regen") -and $nexusFull.Contains("Positive parry-window bonus") -and $nexusFull.Contains("Positive added crit damage") -and $nexusFull.Contains("Dash stamina cost") -and $nexusFull.Contains("continue to mine normally")) "Nexus description does not document the preset values and pickaxe behavior."
+Assert-Contract ($readme.Contains("positive combat mana regeneration") -and $readme.Contains("accumulated positive parry-window bonuses use x0.75") -and $readme.Contains("Parrying Dagger and Radiant Shield descriptions show their effective live bonuses") -and $readme.Contains("PositiveCriticalDamageBonusMultiplier") -and $readme.Contains("DashStaminaCostMultiplier") -and $readme.Contains("Pickaxes count as Pierce on combat hits")) "Packaged README does not document the sustain, parry tooltips, critical, dash, or pickaxe combat rules."
+Assert-Contract ($nexusFull.Contains("Positive combat mana regen") -and $nexusFull.Contains("Positive parry-window bonus") -and $nexusFull.Contains("Parrying Dagger and Radiant Shield descriptions show their effective live bonuses") -and $nexusFull.Contains("Positive added crit damage") -and $nexusFull.Contains("Dash stamina cost") -and $nexusFull.Contains("continue to mine normally")) "Nexus description does not document the preset values, parry tooltips, or pickaxe behavior."
 Assert-Contract ($readme.Contains("Health, Mana, Stamina, and Utility potions")) "Packaged README does not document independent potion-class buckets."
 Assert-Contract ($readme.Contains("Health, Mana, or Stamina poisoning drains 30%") -and $readme.Contains("Utility drains 15%")) "Packaged README does not document class-specific Potion Poisoning drains."
 Assert-Contract ($readme.Contains("Food does not stack")) "Packaged README does not document single-status food arbitration."
@@ -725,4 +734,4 @@ Assert-Contract ($nexusShort.Length -le 350) "Nexus short description exceeds 35
 Assert-Contract ($nexusFile.Length -lt $nexusShort.Length) "Nexus file description is not shorter than the short description."
 Assert-Contract ($nexusFile -ne $nexusShort) "Nexus file description duplicates the short description."
 
-Write-Output "Steel and Bone 4.2.6 difficulty contracts passed."
+Write-Output "Steel and Bone 4.3.2 difficulty contracts passed."

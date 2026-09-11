@@ -7,7 +7,10 @@ $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $sharedPath = Join-Path $PSScriptRoot "shared\CorpseQualityBuckets.cs"
 $steelPath = Join-Path $repoRoot "mods\SteelAndBone\src\SteelAndBone.cs"
+$steelManifestPath = Join-Path $repoRoot "mods\SteelAndBone\mod.json"
 $bloodPath = Join-Path $repoRoot "mods\BloodMagicExpansion\src\BloodMagicExpansion.cs"
+$kbmPath = Join-Path $repoRoot "mods\KillingBlowMastery\src\KillingBlowMastery.cs"
+$kbmManifestPath = Join-Path $repoRoot "mods\KillingBlowMastery\mod.json"
 
 function Assert-Contract {
     param([bool]$Condition, [string]$Message)
@@ -35,7 +38,10 @@ function Apply-LevelAdjustment {
 
 $shared = Get-Content -LiteralPath $sharedPath -Raw
 $steel = Get-Content -LiteralPath $steelPath -Raw
+$steelManifest = Get-Content -LiteralPath $steelManifestPath -Raw | ConvertFrom-Json
 $blood = Get-Content -LiteralPath $bloodPath -Raw
+$kbm = Get-Content -LiteralPath $kbmPath -Raw
+$kbmManifest = Get-Content -LiteralPath $kbmManifestPath -Raw | ConvertFrom-Json
 
 Assert-Contract ($shared.Contains('DefaultReferenceKillXp = 700.0f')) "untagged XP reference is not 700."
 Assert-Contract ($shared.Contains('DefaultReferenceMaxHealth = 3400.0f')) "untagged health reference is not 3400."
@@ -53,14 +59,23 @@ Assert-Contract ($shared.Contains('case 5:') -and $shared.Contains('quality01 = 
 Assert-Contract ($shared.Contains('case 6:') -and $shared.Contains('quality01 = 0.90f;')) "Tier 6 anchor is not 0.90."
 Assert-Contract ($shared.Contains('case 7:') -and $shared.Contains('quality01 = 1.0f;')) "Tier 7 anchor is not 1.0."
 
-Assert-Contract ($steel.Contains('string.Equals(tag, "Tier:" + tier, StringComparison.Ordinal)')) "Steel and Bone does not use exact Tier tags."
-Assert-Contract ($steel.Contains('CorpseQualityBuckets.CalculateIntrinsicQuality01(')) "Steel and Bone does not use shared intrinsic quality."
-Assert-Contract ($steel.Contains('CorpseQualityBuckets.ApplyThreatClassAdjustment(')) "Steel and Bone does not use shared threat-class weighting."
-Assert-Contract ($steel.Contains('CorpseQualityBuckets.ApplyBoundedRelativeLevelAdjustment(')) "Steel and Bone does not use shared bounded level weighting."
-Assert-Contract ($steel.Contains('public const int ApiVersion = 7;')) "Steel and Bone hit-feedback API is not v7."
-Assert-Contract ($steel.Contains('public static bool TryGetKillingBlowQuality(')) "Steel and Bone does not expose pre-death killing-blow quality."
-Assert-Contract ($steel.Contains('TryGetKillingBlowQualityForInterop(')) "Steel and Bone does not share one killing-blow quality calculation between preview and death feedback."
-Assert-Contract ($steel.Contains('TargetedKillingBlowResolved')) "Steel and Bone does not expose target-aware killing-blow feedback."
+Assert-Contract (-not (@($steelManifest.sourceFiles) -contains '../../tools/shared/CorpseQualityBuckets.cs')) "Steel and Bone still compiles the corpse-quality helper."
+Assert-Contract (-not $steel.Contains('CorpseQualityBuckets')) "Steel and Bone still owns corpse-quality calculation."
+Assert-Contract (-not $steel.Contains('TryGetKillingBlowQuality')) "Steel and Bone still exposes killing-blow quality."
+Assert-Contract (-not $steel.Contains('KillingBlowResolved')) "Steel and Bone still publishes killing-blow events."
+
+Assert-Contract (@($kbmManifest.sourceFiles) -contains '../../tools/shared/CorpseQualityBuckets.cs') "Killing Blow Mastery does not compile the shared corpse-quality buckets."
+Assert-Contract ($kbm.Contains('public const int ApiVersion = 2;')) "Killing Blow Mastery execution-visual API is not v2."
+Assert-Contract ($kbm.Contains('public static bool TryGetExecutionCorpseQuality(')) "Killing Blow Mastery does not expose standalone execution corpse quality."
+Assert-Contract ([regex]::IsMatch($kbm, 'TryGetExecutionTargetQualityForInterop[\s\S]*?TryCalculateExecutionTargetQuality')) "Killing Blow Mastery does not own execution corpse quality."
+Assert-Contract (-not $kbm.Contains('TryGetSteelAndBoneTargetQuality')) "Killing Blow Mastery still delegates corpse quality to Steel and Bone."
+Assert-Contract ($kbm.Contains('public static class KillingBlowApi') -and $kbm.Contains('public const int ApiVersion = 1;')) "Killing Blow Mastery's killing-blow API v1 is missing."
+Assert-Contract ($kbm.Contains('public sealed class KillingBlowSnapshot') -and $kbm.Contains('public static event Action<object> Resolved;')) "Killing Blow Mastery does not publish quality-bearing killing-blow snapshots."
+Assert-Contract ([regex]::IsMatch($kbm, 'string\.Equals\([\s\S]*?"Tier:" \+ tier\.ToString\([\s\S]*?StringComparison\.Ordinal')) "Killing Blow Mastery does not use exact Tier tags."
+Assert-Contract ([regex]::IsMatch($kbm, 'CorpseQualityBuckets\s*\.CalculateIntrinsicQuality01\(')) "Killing Blow Mastery does not use shared intrinsic quality."
+Assert-Contract ([regex]::IsMatch($kbm, 'CorpseQualityBuckets\s*\.ApplyThreatClassAdjustment\(')) "Killing Blow Mastery does not use shared threat-class weighting."
+Assert-Contract ([regex]::IsMatch($kbm, 'CorpseQualityBuckets\s*\.ApplyBoundedRelativeLevelAdjustment\(')) "Killing Blow Mastery does not use shared bounded level weighting."
+Assert-Contract ([regex]::IsMatch($kbm, 'CorpseQualityBuckets\s*\.GetTier\(')) "Killing Blow Mastery does not use shared final tier buckets."
 
 Assert-Contract ($blood.Contains('ConfigSchemaVersion = 30')) "Blood Magic Expansion schema is not 30."
 Assert-Contract (-not $blood.Contains('"ReferenceKillXP"')) "Blood Magic Expansion still binds ReferenceKillXP."

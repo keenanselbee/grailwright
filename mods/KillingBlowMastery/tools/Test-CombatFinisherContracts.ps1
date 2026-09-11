@@ -142,6 +142,8 @@ $contracts = @(
     'ref bool __result,',
     'ref __result,',
     'CustomDeathAnimationTypeName = "Awaken.TG.Main.AI.Combat.CustomDeath.CustomDeathAnimation"',
+    'EquippedWeaponsCustomDeathConditionTypeName = "Awaken.TG.Main.AI.Combat.CustomDeath.Conditions.EquippedWeaponsCustomDeathCondition"',
+    'DamagingItemCustomDeathConditionTypeName = "Awaken.TG.Main.AI.Combat.CustomDeath.Conditions.DamagingItemCustomDeathCondition"',
     'AccessTools.Method(customDeathAnimationType, "CheckConditions")',
     'FinishersListTypeName = "Awaken.TG.Main.Fights.Finishers.FinishersList"',
     'AccessTools.Method(finishersListType, "CheckGlobalConditions")',
@@ -159,6 +161,7 @@ $contracts = @(
     'private static ExecutionEvaluationState _activeExecutionEvaluation;',
     'preparedState.Activate();',
     'private static class ExecutionAnimationConditionsPatch',
+    'CheckExecutionWeaponCompatibility(',
     'if (_activeExecutionEvaluation == null)',
     '"General\nCombatExecutionMode"',
     '"General\nExecutionMinimumProficiency"',
@@ -232,6 +235,11 @@ foreach ($entry in $expectedThresholds.GetEnumerator()) {
 
 if ($source -notmatch 'private\s+static\s+class\s+ExecutionDefaultHpConditionPatch\s*\{\s*public\s+static\s+bool\s+Prefix\s*\(\s*ref\s+bool\s+__result\s*\)\s*\{\s*if\s*\(\s*_activeExecutionEvaluation\s*==\s*null\s*\)\s*\{\s*return\s+true;\s*\}\s*__result\s*=\s*true;\s*return\s+false;') {
     throw "Execution default-health bypass must remain scoped to active Execution evaluation."
+}
+
+if ($source -notmatch '(?s)private\s+static\s+bool\s+CheckExecutionWeaponCompatibility\(.+?EquippedWeaponsCustomDeathConditionTypeName.+?DamagingItemCustomDeathConditionTypeName.+?check\.Invoke\(.+?return\s+true;' -or
+    $source -notmatch '(?s)private\s+static\s+class\s+ExecutionAnimationConditionsPatch.+?__result\s*=\s*CheckExecutionWeaponCompatibility\(\s*__instance\s*,\s*damageOutcome\s*,\s*isValidationCheck\s*\);') {
+    throw "Execution animation relaxation must retain equipped-weapon and damaging-item compatibility checks."
 }
 
 if ($source -notmatch 'private\s+ExecutionFinisherStartState\s+BeginExecutionFinisherStart\s*\(\s*object\s+executionAction\s*\)\s*\{\s*if\s*\(\s*!_enabled\.Value\s*\|\|\s*!string\.Equals\s*\(\s*GetCombatExecutionMode\s*\(\s*\)\s*,\s*CombatExecutionModeExecution') {
@@ -312,8 +320,32 @@ if ($source.IndexOf('private const int ConfigSchemaVersion = 19;', [StringCompar
     throw "The new Execution and expanded-target defaults require schema 19."
 }
 
-if ($source -notmatch 'public\s+static\s+class\s+ExecutionVisualApi[\s\S]*?public\s+const\s+int\s+ApiVersion\s*=\s*1;[\s\S]*?TryGetState\(') {
-    throw "The reflection-safe Execution visual API v1 is missing."
+if ($source -notmatch 'public\s+static\s+class\s+ExecutionVisualApi[\s\S]*?public\s+const\s+int\s+ApiVersion\s*=\s*2;[\s\S]*?TryGetState\(') {
+    throw "The reflection-safe Execution visual API v2 is missing."
+}
+
+if ($source -notmatch 'public\s+static\s+bool\s+TryGetExecutionCorpseQuality\(' -or
+    $source -notmatch 'TryGetExecutionTargetQualityForInterop[\s\S]*?TryCalculateExecutionTargetQuality' -or
+    $source -match 'TryGetSteelAndBoneTargetQuality') {
+    throw "Execution visual API v2 does not expose KBM-owned standalone corpse quality."
+}
+
+if ($source -notmatch 'public\s+sealed\s+class\s+KillingBlowSnapshot[\s\S]*?Target[\s\S]*?Damage[\s\S]*?QualityTier[\s\S]*?Quality01[\s\S]*?SourceKind[\s\S]*?Execution[\s\S]*?ExecutionSequence' -or
+    $source -notmatch 'public\s+static\s+class\s+KillingBlowApi[\s\S]*?ApiVersion\s*=\s*1;[\s\S]*?SourceHero\s*=\s*1;[\s\S]*?SourceHeroSummon\s*=\s*2;[\s\S]*?event\s+Action<object>\s+Resolved;') {
+    throw "The authoritative Killing Blow API v1 snapshot contract is missing."
+}
+
+if ($source -notmatch 'PrepareKillingBlowDeath\([\s\S]*?TryCalculateExecutionTargetQuality\([\s\S]*?new KillingBlowDeathState\(' -or
+    $source -notmatch 'PublishPreparedKillingBlow\(killingBlowState\);[\s\S]*?if \(!_enabled\.Value \|\| npc == null \|\| damageOutcome == null\)') {
+    throw "Killing-blow quality is not captured before death and published independently from reward filters."
+}
+
+if ($source -notmatch 'ResolveKillingBlowSourceKind\([\s\S]*?IsHeroKillingBlow\([\s\S]*?SourceHero[\s\S]*?IsHeroSummonSource\([\s\S]*?SourceHeroSummon[\s\S]*?TryGetRecentKillSourceMemory') {
+    throw "Killing-blow source classification does not cover the hero, owned summons, and remembered delayed damage."
+}
+
+if ($source -notmatch '_publishedKillingBlowTargets\.ContainsKey\(state\.Target\)[\s\S]*?KillingBlowApi\.Publish\(') {
+    throw "Killing-blow publication is not deduplicated per defeated target."
 }
 
 if ($source -notmatch 'GetOptionalFieldValue\(\s*finisherHandling,\s*"_npcPointingTowards"\s*\)[\s\S]*?new ExecutionFinisherStartState\([\s\S]*?executionTarget\)') {
@@ -321,8 +353,10 @@ if ($source -notmatch 'GetOptionalFieldValue\(\s*finisherHandling,\s*"_npcPointi
 }
 
 if ($source -notmatch 'progress01\s*=\s*state\.GetMaximumProgress\(this\);' -or
-    $source -notmatch 'foreach\s*\(object\s+finisherState\s+in\s+_observedFinisherStates\)[\s\S]*?GetNativeFinisherProgress\(\s*finisherState\s*\)') {
-    throw "Execution visual progress does not use the greatest available normalized time across participating finisher states."
+    $source -notmatch 'foreach\s*\(object\s+finisherState\s+in\s+_observedFinisherStates\)[\s\S]*?GetNativeFinisherProgress\(\s*finisherState\s*\)' -or
+    $source -notmatch 'GetLiveExecutionFinisherProgress\(this\)' -or
+    $source -notmatch '(?s)"ParentModel".*?"OverridesFSM".*?"CurrentAnimatorState".*?FinisherHeroStateTypeValue.*?"CurrentState".*?"NormalizedTime"') {
+    throw "Execution visual progress does not combine observed listeners with the authoritative live finisher animation state."
 }
 
 if ($source -notmatch 'ReferenceEquals\(executionState\.Target, npc\)[\s\S]*?executionState\.ConfirmTargetDeath\(Time\.unscaledTime\);[\s\S]*?ClearDeadExecutionInteraction\(executionState\);') {
@@ -336,8 +370,10 @@ if ($source -notmatch 'ReferenceEquals\([\s\S]*?active\.ExecutionAction,[\s\S]*?
 }
 
 if ($source -notmatch 'ExecutionDeathCompletionGraceSeconds = 1\.0f' -or
-    $source -notmatch 'state\.TargetDeathConfirmed[\s\S]*?CompleteExecutionFinisherLifecycle\([\s\S]*?"target-death fallback"') {
-    throw "A target-confirmed Execution cannot recover from a missing native OnExit callback."
+    $source -notmatch 'ExecutionDeathCompletionMaximumSeconds = 8\.0f' -or
+    $source -notmatch 'ExecutionCompletionProgress = 0\.90f' -or
+    $source -notmatch '(?s)state\.TargetDeathConfirmed.*?state\.GetMaximumProgress\(this\).*?ExecutionCompletionProgress.*?ExecutionDeathCompletionMaximumSeconds.*?CompleteExecutionFinisherLifecycle\(.*?"target-death fallback"') {
+    throw "A target-confirmed Execution does not retain live progress while remaining bounded when native OnExit is missing."
 }
 
 if ($source -notmatch 'PatchDeadExecutionPromptCleanup\(\);' -or

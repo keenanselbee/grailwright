@@ -1,3 +1,56 @@
+Version 3.7.4
+Standardized Blood Magic, Soul and Service, Killing Blow, and execution-preview
+sizes on the same quality curve. Default maximum is 160px at the 1440p reference
+resolution, down from 176px. Sneak eye and pupil now inherit the reticle color.
+Advanced ConfigSchemaVersion to 21 because quality reticles no longer inherit
+MagicScale and KillingBlowSizeMultiplier now defaults to 1x over the shared
+quality curve. Reset old Killing Blow size overrides whose meaning has changed.
+
+Version 3.7.3
+Allowed a late matching Steel and Bone result to enrich a Killing Blow Mastery
+Execution marker even after the preview has already reached its red handoff.
+Kept ConfigSchemaVersion at 20 because no setting or default changed.
+
+Version 3.7.2
+Separated optional combat feedback by ownership: Killing Blow Mastery now
+supplies player-side killing blows and corpse quality, while Steel and Bone
+supplies resolved hit effectiveness and precision details.
+Combined exact matching results into one marker regardless of event order, with
+KBM-only killing blows retaining a neutral dark-red base and Steel-and-Bone-only
+installs retaining ordinary hit markers.
+Advanced Steel and Bone integration to hit-feedback API v8 and added Killing
+Blow Mastery killing-blow API v1 while retaining execution-visual API v2.
+Kept ConfigSchemaVersion at 20 because no setting identity, default, type, or
+meaning changed.
+
+Version 3.7.1
+Required Killing Blow Mastery's complete execution-visual API v2 contract for
+both execution state and standalone corpse quality.
+Removed the older-KBM compatibility path and Dishonored's direct Steel and Bone
+quality fallback; KBM now owns both authoritative delegation and its identical
+local calculation.
+Kept ConfigSchemaVersion at 20 because this integration contract change alters
+no setting or default.
+
+Version 3.7.0
+Read execution corpse quality from Killing Blow Mastery 2.0.4 so its Meager,
+Worthy, Potent, and Prime previews no longer require Steel and Bone.
+Added a neutral completed killing-blow composition for confirmed KBM Executions
+when Steel and Bone has no target-matched payload, while continuing to prefer
+Steel and Bone's richer effectiveness, weak-spot, and critical layers when
+available.
+Kept ConfigSchemaVersion at 20 because this integration change adds no setting
+or default.
+
+Version 3.6.8
+Kept the corpse-quality Execute preview visible after target-confirmed death
+until Killing Blow Mastery's live finisher progress reaches the existing 90%
+dark-red tint point, then handed off to the normal killing-blow marker.
+Kept completed and cancelled execution fallbacks intact so missing native
+animation callbacks cannot leave stale preview layers visible.
+Kept ConfigSchemaVersion at 20 because this presentation correction changes no
+setting or default.
+
 Version 3.6.7
 Added a white neutral marker frame beneath the corpse-quality skull throughout Execute availability and active execution preview, with both layers sharing the existing white-to-dark-red tint.
 Handed the exact target's buffered killing-blow feedback to the normal red layered marker immediately when death is confirmed instead of waiting for 90% normalized progress.

@@ -18,15 +18,78 @@ using UnityEngine.Networking;
 
 [assembly: AssemblyTitle("Killing Blow Mastery")]
 [assembly: AssemblyProduct("Killing Blow Mastery")]
-[assembly: AssemblyVersion("2.0.1.0")]
-[assembly: AssemblyFileVersion("2.0.1.0")]
-[assembly: AssemblyInformationalVersion("2.0.1")]
+[assembly: AssemblyVersion("2.0.7.0")]
+[assembly: AssemblyFileVersion("2.0.7.0")]
+[assembly: AssemblyInformationalVersion("2.0.7")]
 
 namespace KillingBlowMastery
 {
-    public static class ExecutionVisualApi
+    public sealed class KillingBlowSnapshot
+    {
+        public object Target { get; private set; }
+        public object Damage { get; private set; }
+        public int QualityTier { get; private set; }
+        public float Quality01 { get; private set; }
+        public int SourceKind { get; private set; }
+        public bool Execution { get; private set; }
+        public int ExecutionSequence { get; private set; }
+        public float OccurredAtUnscaledTime { get; private set; }
+
+        internal KillingBlowSnapshot(
+            object target,
+            object damage,
+            int qualityTier,
+            float quality01,
+            int sourceKind,
+            bool execution,
+            int executionSequence,
+            float occurredAtUnscaledTime)
+        {
+            Target = target;
+            Damage = damage;
+            QualityTier = qualityTier;
+            Quality01 = quality01;
+            SourceKind = sourceKind;
+            Execution = execution;
+            ExecutionSequence = executionSequence;
+            OccurredAtUnscaledTime = occurredAtUnscaledTime;
+        }
+    }
+
+    public static class KillingBlowApi
     {
         public const int ApiVersion = 1;
+        public const int SourceHero = 1;
+        public const int SourceHeroSummon = 2;
+
+        public static event Action<object> Resolved;
+
+        internal static void Publish(KillingBlowSnapshot snapshot)
+        {
+            Action<object> handlers = Resolved;
+            if (handlers == null || snapshot == null)
+            {
+                return;
+            }
+
+            Delegate[] subscribers = handlers.GetInvocationList();
+            for (int i = 0; i < subscribers.Length; i++)
+            {
+                try
+                {
+                    ((Action<object>)subscribers[i])(snapshot);
+                }
+                catch
+                {
+                    // Optional presentation integrations must not affect kills.
+                }
+            }
+        }
+    }
+
+    public static class ExecutionVisualApi
+    {
+        public const int ApiVersion = 2;
         public const int PhaseReady = 1;
         public const int PhaseActive = 2;
         public const int PhaseCompleted = 3;
@@ -56,6 +119,25 @@ namespace KillingBlowMastery
                 out progress01,
                 out targetDeathConfirmed);
         }
+
+        public static bool TryGetExecutionCorpseQuality(
+            object target,
+            out int qualityTier,
+            out float quality01)
+        {
+            KillingBlowMasteryPlugin plugin = KillingBlowMasteryPlugin.Instance;
+            if (plugin == null)
+            {
+                qualityTier = 0;
+                quality01 = 0.0f;
+                return false;
+            }
+
+            return plugin.TryGetExecutionTargetQualityForInterop(
+                target,
+                out qualityTier,
+                out quality01);
+        }
     }
 
     [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
@@ -65,7 +147,7 @@ namespace KillingBlowMastery
     {
         public const string PluginGuid = "ks.tgfoa.killing-blow-mastery";
         public const string PluginName = "Killing Blow Mastery";
-        public const string PluginVersion = "2.0.1";
+        public const string PluginVersion = "2.0.7";
 
         private const string GrailFloatingTextPluginGuid = "ks.tgfoa.grail-floating-text";
         private const string GrailFloatingTextApiTypeName = "GrailFloatingText.NotificationApi";
@@ -86,6 +168,8 @@ namespace KillingBlowMastery
         private const string FinisherDataTypeName = "Awaken.TG.Main.Fights.Finishers.FinisherData";
         private const string HeroInteractionViewTypeName = "Awaken.TG.Main.Heroes.Interactions.VHeroInteractionUI";
         private const string CustomDeathAnimationTypeName = "Awaken.TG.Main.AI.Combat.CustomDeath.CustomDeathAnimation";
+        private const string EquippedWeaponsCustomDeathConditionTypeName = "Awaken.TG.Main.AI.Combat.CustomDeath.Conditions.EquippedWeaponsCustomDeathCondition";
+        private const string DamagingItemCustomDeathConditionTypeName = "Awaken.TG.Main.AI.Combat.CustomDeath.Conditions.DamagingItemCustomDeathCondition";
         private const string WithFactionUtilsTypeName = "Awaken.TG.Main.Fights.Factions.WithFactionUtils";
         private const string NotificationUtilsTypeName = "Awaken.TG.Main.UI.HUD.AdvancedNotifications.NotificationUtils";
         private const string LowerInfoNotificationTypeName = "Awaken.TG.Main.UI.HUD.AdvancedNotifications.MiddleScreen.FancyPanel.LowerInfoNotification";
@@ -157,6 +241,9 @@ namespace KillingBlowMastery
         private const float ExecutionTargetGraceSeconds = 0.18f;
         private const float ExecutionCompletedStateSeconds = 1.0f;
         private const float ExecutionDeathCompletionGraceSeconds = 1.0f;
+        private const float ExecutionDeathCompletionMaximumSeconds = 8.0f;
+        private const float ExecutionCompletionProgress = 0.90f;
+        private const int FinisherHeroStateTypeValue = 120;
         private const int DefaultRewardSoundSlots = 5;
         private const string DefaultNotificationTextFormat = "Killing blow: +{xp} {skill}";
         private const int ConfigSchemaVersion = 19;
@@ -255,7 +342,7 @@ namespace KillingBlowMastery
         private readonly Dictionary<string, FMOD.Sound> _fmodSoundsByPath = new Dictionary<string, FMOD.Sound>(StringComparer.OrdinalIgnoreCase);
         private FMOD.Studio.Bus _rewardSfxBus;
         private FMOD.ChannelGroup _rewardSfxChannelGroup;
-        private bool _rewardSfxBusLocked;
+        private bool _rewardOwnsSfxBusLock;
         private readonly Dictionary<string, Queue<string>> _recentRewardSoundPathsByPool = new Dictionary<string, Queue<string>>(StringComparer.OrdinalIgnoreCase);
         private readonly System.Random _random = new System.Random();
         private bool _rewardSoundLoadStarted;
@@ -264,6 +351,8 @@ namespace KillingBlowMastery
         private bool _grailFloatingTextUnavailableLogged;
         private bool _versatileWeaponsBridgeResolved;
         private bool _versatileWeaponsBridgeFailureLogged;
+        private readonly Dictionary<object, float> _publishedKillingBlowTargets =
+            new Dictionary<object, float>(ReferenceEqualityComparer.Instance);
         private object _lastExecutionDiagnosticTarget;
         private string _lastExecutionDiagnosticStatus;
         private float _lastExecutionDiagnosticTime = -9999.0f;
@@ -359,7 +448,12 @@ namespace KillingBlowMastery
                 && !state.Finished
                 && state.TargetDeathConfirmed
                 && Time.unscaledTime - state.TargetDeathConfirmedUnscaledTime
-                    >= ExecutionDeathCompletionGraceSeconds)
+                    >= ExecutionDeathCompletionGraceSeconds
+                && (state.GetMaximumProgress(this)
+                        >= ExecutionCompletionProgress
+                    || Time.unscaledTime
+                        - state.TargetDeathConfirmedUnscaledTime
+                        >= ExecutionDeathCompletionMaximumSeconds))
             {
                 CompleteExecutionFinisherLifecycle(
                     state,
@@ -1156,17 +1250,23 @@ namespace KillingBlowMastery
             }
 
             MethodInfo original = AccessTools.Method(npcElementType, "DeathNonCriticalFunctions");
+            MethodInfo prefix = AccessTools.Method(
+                typeof(NpcDeathPatch),
+                nameof(NpcDeathPatch.Prefix));
             MethodInfo postfix = AccessTools.Method(
                 typeof(NpcDeathPatch),
                 nameof(NpcDeathPatch.Postfix));
-            if (original == null || postfix == null)
+            if (original == null || prefix == null || postfix == null)
             {
                 Log.LogError("Could not patch NPC death handling. " + PluginName + " is inactive.");
                 Grailwright.Shared.GrailFloatingTextLoadErrorNotifier.TryShowLoadTimeError(PluginGuid, PluginName, "load-time error. Mod inactive; check BepInEx log.");
                 return false;
             }
 
-            _harmony.Patch(original, null, new HarmonyMethod(postfix));
+            _harmony.Patch(
+                original,
+                new HarmonyMethod(prefix),
+                new HarmonyMethod(postfix));
             if (_diagnostics.Value)
             {
                 Log.LogInfo("Patched " + npcElementType.FullName + ".DeathNonCriticalFunctions.");
@@ -2304,6 +2404,60 @@ namespace KillingBlowMastery
                 : (float?)null;
         }
 
+        private float? GetLiveExecutionFinisherProgress(
+            ExecutionFinisherLifecycleState state)
+        {
+            if (state == null || state.FinisherHandling == null)
+            {
+                return null;
+            }
+
+            object hero = GetOptionalPropertyValue(
+                state.FinisherHandling,
+                "ParentModel");
+            object overridesFsm = GetOptionalPropertyValue(
+                hero,
+                "OverridesFSM");
+            object currentAnimatorState = GetOptionalPropertyValue(
+                overridesFsm,
+                "CurrentAnimatorState");
+            object stateType = GetOptionalPropertyValue(
+                currentAnimatorState,
+                "Type");
+            int stateTypeValue;
+            try
+            {
+                stateTypeValue = Convert.ToInt32(
+                    stateType,
+                    CultureInfo.InvariantCulture);
+            }
+            catch
+            {
+                return null;
+            }
+
+            if (stateTypeValue != FinisherHeroStateTypeValue)
+            {
+                return null;
+            }
+
+            object currentState = GetOptionalPropertyValue(
+                currentAnimatorState,
+                "CurrentState");
+            object normalizedTime = GetOptionalPropertyValue(
+                currentState,
+                "NormalizedTime");
+            if (normalizedTime is float)
+            {
+                return Mathf.Clamp01((float)normalizedTime);
+            }
+            if (normalizedTime is double)
+            {
+                return Mathf.Clamp01((float)(double)normalizedTime);
+            }
+            return null;
+        }
+
         private string DescribeNativeFinisherSlowdownCount(
             object finisherState)
         {
@@ -2394,6 +2548,290 @@ namespace KillingBlowMastery
             progress01 = 0.0f;
             targetDeathConfirmed = false;
             return false;
+        }
+
+        internal bool TryGetExecutionTargetQualityForInterop(
+            object target,
+            out int qualityTier,
+            out float quality01)
+        {
+            return TryCalculateExecutionTargetQuality(
+                target,
+                out qualityTier,
+                out quality01);
+        }
+
+        private bool TryCalculateExecutionTargetQuality(
+            object target,
+            out int qualityTier,
+            out float quality01)
+        {
+            qualityTier = 0;
+            quality01 = 0.0f;
+            if (target == null
+                || (_npcElementType != null
+                    && !_npcElementType.IsInstanceOfType(target))
+                || GetBoolProperty(target, "HasBeenDiscarded", false))
+            {
+                return false;
+            }
+
+            object template = GetOptionalPropertyValue(target, "Template");
+            float killXp = TryReadCorpseQualityKillXp(target);
+            float maxHealth = ReadCorpseQualityMaximumHealth(target);
+            int nativeTier;
+            bool hasNativeTier = TryReadCorpseQualityNativeTier(
+                template,
+                out nativeTier);
+            bool hasQualityEvidence;
+            quality01 = Grailwright.Shared.CorpseQualityBuckets
+                .CalculateIntrinsicQuality01(
+                    hasNativeTier ? nativeTier : -1,
+                    killXp,
+                    Grailwright.Shared.CorpseQualityBuckets
+                        .DefaultReferenceKillXp,
+                    maxHealth,
+                    Grailwright.Shared.CorpseQualityBuckets
+                        .DefaultReferenceMaxHealth,
+                    out hasQualityEvidence,
+                    out _);
+            quality01 = Grailwright.Shared.CorpseQualityBuckets
+                .ApplyThreatClassAdjustment(
+                    quality01,
+                    ResolveCorpseQualityThreatClass(template));
+
+            object hero = GetCurrentHero();
+            float enemyLevel;
+            if (!TryGetCorpseQualityFloatMemberValue(
+                    template,
+                    "ExpLevel",
+                    out enemyLevel))
+            {
+                enemyLevel = -1.0f;
+            }
+            float heroLevel;
+            if (!TryGetCorpseQualityFloatMemberValue(
+                    hero,
+                    "Level",
+                    out heroLevel))
+            {
+                heroLevel = -1.0f;
+            }
+            quality01 = Grailwright.Shared.CorpseQualityBuckets
+                .ApplyBoundedRelativeLevelAdjustment(
+                    quality01,
+                    enemyLevel,
+                    heroLevel,
+                    Grailwright.Shared.CorpseQualityBuckets
+                        .DefaultLevelQualityPerLevel,
+                    Grailwright.Shared.CorpseQualityBuckets
+                        .DefaultMaximumLevelQualityAdjustment,
+                    out _);
+
+            Grailwright.Shared.CorpseQualityTier tier =
+                Grailwright.Shared.CorpseQualityBuckets.GetTier(
+                    quality01,
+                    hasQualityEvidence);
+            qualityTier = (int)tier;
+            return tier != Grailwright.Shared.CorpseQualityTier.None;
+        }
+
+        private bool TryReadCorpseQualityNativeTier(
+            object template,
+            out int nativeTier)
+        {
+            nativeTier = -1;
+            object tags = GetOptionalPropertyValue(template, "Tags")
+                ?? GetFieldValue(template, "Tags");
+            foreach (object value in EnumerateObjects(tags))
+            {
+                string tag = value as string;
+                for (int tier = 0; tier <= 7; tier++)
+                {
+                    if (string.Equals(
+                            tag,
+                            "Tier:" + tier.ToString(
+                                CultureInfo.InvariantCulture),
+                            StringComparison.Ordinal))
+                    {
+                        nativeTier = tier;
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private float ReadCorpseQualityMaximumHealth(object target)
+        {
+            float value = ReadCorpseQualityStatValue(
+                GetOptionalPropertyValue(target, "MaxHealth"));
+            if (value > 0.0f)
+            {
+                return value;
+            }
+
+            object healthElement = GetOptionalPropertyValue(
+                target,
+                "HealthElement");
+            return ReadCorpseQualityStatValue(
+                GetOptionalPropertyValue(healthElement, "MaxHealth"));
+        }
+
+        private float ReadCorpseQualityStatValue(object stat)
+        {
+            float direct = ConvertCorpseQualityNumericValue(stat, -1.0f);
+            if (direct >= 0.0f)
+            {
+                return direct;
+            }
+
+            string[] propertyNames =
+            {
+                "ModifiedValue",
+                "BaseValue",
+                "ValueForSave",
+                "PredictedValue",
+                "Value",
+                "CurrentValue"
+            };
+            for (int i = 0; i < propertyNames.Length; i++)
+            {
+                float value;
+                if (TryGetCorpseQualityFloatMemberValue(
+                        stat,
+                        propertyNames[i],
+                        out value)
+                    && value >= 0.0f)
+                {
+                    return value;
+                }
+            }
+            return 0.0f;
+        }
+
+        private float TryReadCorpseQualityKillXp(object target)
+        {
+            if (target == null)
+            {
+                return 0.0f;
+            }
+
+            object template = GetOptionalPropertyValue(target, "Template");
+            float value = TryReadCorpseQualityKillXpDirect(template);
+            return value > 0.0f
+                ? value
+                : TryReadCorpseQualityKillXpDirect(target);
+        }
+
+        private float TryReadCorpseQualityKillXpDirect(object target)
+        {
+            if (target == null)
+            {
+                return 0.0f;
+            }
+
+            string[] propertyNames =
+            {
+                "ExpReward",
+                "XPReward",
+                "XpReward",
+                "ExperienceReward"
+            };
+            for (int i = 0; i < propertyNames.Length; i++)
+            {
+                float value;
+                if (TryGetCorpseQualityFloatMemberValue(
+                        target,
+                        propertyNames[i],
+                        out value)
+                    && value > 0.0f)
+                {
+                    return value;
+                }
+            }
+
+            MethodInfo method = AccessTools.Method(
+                target.GetType(),
+                "GetExpReward",
+                new Type[0]);
+            if (method == null)
+            {
+                return 0.0f;
+            }
+
+            try
+            {
+                return ConvertCorpseQualityNumericValue(
+                    method.Invoke(target, null),
+                    0.0f);
+            }
+            catch
+            {
+                return 0.0f;
+            }
+        }
+
+        private bool TryGetCorpseQualityFloatMemberValue(
+            object instance,
+            string memberName,
+            out float value)
+        {
+            value = 0.0f;
+            if (instance == null || string.IsNullOrEmpty(memberName))
+            {
+                return false;
+            }
+
+            object raw = GetOptionalPropertyValue(instance, memberName)
+                ?? GetFieldValue(instance, memberName);
+            float converted = ConvertCorpseQualityNumericValue(
+                raw,
+                float.NaN);
+            if (float.IsNaN(converted) || float.IsInfinity(converted))
+            {
+                return false;
+            }
+
+            value = converted;
+            return true;
+        }
+
+        private float ConvertCorpseQualityNumericValue(
+            object value,
+            float fallback)
+        {
+            try
+            {
+                return value == null
+                    ? fallback
+                    : Convert.ToSingle(value, CultureInfo.InvariantCulture);
+            }
+            catch
+            {
+                return fallback;
+            }
+        }
+
+        private Grailwright.Shared.CorpseQualityThreatClass
+            ResolveCorpseQualityThreatClass(object template)
+        {
+            string npcType = Convert.ToString(
+                GetOptionalPropertyValue(template, "NpcType"),
+                CultureInfo.InvariantCulture);
+            if (string.Equals(npcType, "Elite", StringComparison.Ordinal))
+            {
+                return Grailwright.Shared.CorpseQualityThreatClass.Elite;
+            }
+            if (string.Equals(npcType, "MiniBoss", StringComparison.Ordinal))
+            {
+                return Grailwright.Shared.CorpseQualityThreatClass.MiniBoss;
+            }
+            if (string.Equals(npcType, "Boss", StringComparison.Ordinal))
+            {
+                return Grailwright.Shared.CorpseQualityThreatClass.Boss;
+            }
+            return Grailwright.Shared.CorpseQualityThreatClass.Normal;
         }
 
         private bool TryPrepareExecutionEvaluation(
@@ -3683,6 +4121,64 @@ namespace KillingBlowMastery
             return enumerable ?? new object[0];
         }
 
+        private static bool CheckExecutionWeaponCompatibility(
+            object customDeathAnimation,
+            object damageOutcome,
+            bool isValidationCheck)
+        {
+            object conditions = GetFieldValue(
+                customDeathAnimation,
+                "conditions");
+            foreach (object condition in EnumerateObjects(conditions))
+            {
+                if (condition == null)
+                {
+                    continue;
+                }
+
+                string typeName = condition.GetType().FullName;
+                if (!string.Equals(
+                        typeName,
+                        EquippedWeaponsCustomDeathConditionTypeName,
+                        StringComparison.Ordinal)
+                    && !string.Equals(
+                        typeName,
+                        DamagingItemCustomDeathConditionTypeName,
+                        StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    MethodInfo check = AccessTools.Method(
+                        condition.GetType(),
+                        "Check");
+                    if (check == null
+                        || !(check.Invoke(
+                            condition,
+                            new[] { damageOutcome, (object)isValidationCheck })
+                            is bool compatible)
+                        || !compatible)
+                    {
+                        return false;
+                    }
+                }
+                catch (Exception exception)
+                {
+                    if (Instance != null)
+                    {
+                        Instance.LogDiagnostic(
+                            "Execution weapon compatibility check failed; rejecting the animation candidate: "
+                            + exception.GetBaseException().Message);
+                    }
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         private static void SetEnumField(
             ExecutionEvaluationState state,
             object target,
@@ -3714,7 +4210,165 @@ namespace KillingBlowMastery
             }
         }
 
-        internal void OnNpcDeath(object npc, object damageOutcome)
+        private KillingBlowDeathState PrepareKillingBlowDeath(
+            object npc,
+            object damageOutcome)
+        {
+            if (_enabled == null
+                || !_enabled.Value
+                || npc == null
+                || damageOutcome == null)
+            {
+                return null;
+            }
+
+            object damage = GetOptionalPropertyValue(
+                damageOutcome,
+                "Damage");
+            int sourceKind = ResolveKillingBlowSourceKind(
+                npc,
+                damageOutcome,
+                damage);
+            if (sourceKind == 0)
+            {
+                return null;
+            }
+
+            int qualityTier;
+            float quality01;
+            if (!TryCalculateExecutionTargetQuality(
+                    npc,
+                    out qualityTier,
+                    out quality01))
+            {
+                qualityTier = 0;
+                quality01 = 0.0f;
+            }
+
+            ExecutionFinisherLifecycleState executionState =
+                _activeExecutionFinisher;
+            bool execution = executionState != null
+                && !executionState.Finished
+                && ReferenceEquals(executionState.Target, npc);
+            return new KillingBlowDeathState(
+                npc,
+                damage,
+                qualityTier,
+                quality01,
+                sourceKind,
+                execution,
+                execution ? executionState.Sequence : 0,
+                Time.unscaledTime);
+        }
+
+        private int ResolveKillingBlowSourceKind(
+            object npc,
+            object damageOutcome,
+            object damage)
+        {
+            if (IsHeroKillingBlow(damageOutcome, damage))
+            {
+                return KillingBlowApi.SourceHero;
+            }
+
+            object attacker = GetOptionalPropertyValue(
+                damageOutcome,
+                "AttackerPure")
+                ?? GetOptionalPropertyValue(damageOutcome, "Attacker");
+            object dealer = GetOptionalPropertyValue(damage, "DamageDealerPure")
+                ?? GetOptionalPropertyValue(damage, "DamageDealer");
+            object projectile = GetOptionalPropertyValue(damage, "Projectile");
+            object projectileOwner = GetOptionalPropertyValue(
+                projectile,
+                "Owner");
+            if (IsHeroSummonSource(attacker)
+                || IsHeroSummonSource(dealer)
+                || IsHeroSummonSource(projectileOwner))
+            {
+                return KillingBlowApi.SourceHeroSummon;
+            }
+
+            KillSourceMemory memory;
+            return TryGetRecentKillSourceMemory(
+                    npc,
+                    damageOutcome,
+                    damage,
+                    out memory)
+                ? KillingBlowApi.SourceHero
+                : 0;
+        }
+
+        private bool IsHeroSummonSource(object candidate)
+        {
+            if (candidate == null)
+            {
+                return false;
+            }
+            if (GetBoolProperty(candidate, "IsHeroSummon", false))
+            {
+                return true;
+            }
+
+            object parent = GetOptionalPropertyValue(candidate, "ParentModel")
+                ?? GetOptionalPropertyValue(candidate, "GenericParentModel")
+                ?? GetOptionalPropertyValue(candidate, "Owner");
+            return parent != null
+                && !ReferenceEquals(parent, candidate)
+                && GetBoolProperty(parent, "IsHeroSummon", false);
+        }
+
+        private void PublishPreparedKillingBlow(
+            KillingBlowDeathState state)
+        {
+            if (state == null || state.Target == null)
+            {
+                return;
+            }
+
+            float now = Time.unscaledTime;
+            List<object> expired = null;
+            foreach (KeyValuePair<object, float> pair in
+                _publishedKillingBlowTargets)
+            {
+                if (now - pair.Value <= 10.0f)
+                {
+                    continue;
+                }
+                if (expired == null)
+                {
+                    expired = new List<object>();
+                }
+                expired.Add(pair.Key);
+            }
+            if (expired != null)
+            {
+                for (int i = 0; i < expired.Count; i++)
+                {
+                    _publishedKillingBlowTargets.Remove(expired[i]);
+                }
+            }
+            if (_publishedKillingBlowTargets.ContainsKey(state.Target))
+            {
+                return;
+            }
+            _publishedKillingBlowTargets[state.Target] = now;
+
+            KillingBlowApi.Publish(
+                new KillingBlowSnapshot(
+                    state.Target,
+                    state.Damage,
+                    state.QualityTier,
+                    state.Quality01,
+                    state.SourceKind,
+                    state.Execution,
+                    state.ExecutionSequence,
+                    state.OccurredAtUnscaledTime));
+        }
+
+        private void OnNpcDeath(
+            object npc,
+            object damageOutcome,
+            KillingBlowDeathState killingBlowState)
         {
             ExecutionFinisherLifecycleState executionState =
                 _activeExecutionFinisher;
@@ -3725,6 +4379,8 @@ namespace KillingBlowMastery
                 executionState.ConfirmTargetDeath(Time.unscaledTime);
                 ClearDeadExecutionInteraction(executionState);
             }
+
+            PublishPreparedKillingBlow(killingBlowState);
 
             if (!_enabled.Value || npc == null || damageOutcome == null)
             {
@@ -4582,6 +5238,38 @@ namespace KillingBlowMastery
             public AudioClip Clip;
         }
 
+        private sealed class KillingBlowDeathState
+        {
+            internal readonly object Target;
+            internal readonly object Damage;
+            internal readonly int QualityTier;
+            internal readonly float Quality01;
+            internal readonly int SourceKind;
+            internal readonly bool Execution;
+            internal readonly int ExecutionSequence;
+            internal readonly float OccurredAtUnscaledTime;
+
+            internal KillingBlowDeathState(
+                object target,
+                object damage,
+                int qualityTier,
+                float quality01,
+                int sourceKind,
+                bool execution,
+                int executionSequence,
+                float occurredAtUnscaledTime)
+            {
+                Target = target;
+                Damage = damage;
+                QualityTier = qualityTier;
+                Quality01 = quality01;
+                SourceKind = sourceKind;
+                Execution = execution;
+                ExecutionSequence = executionSequence;
+                OccurredAtUnscaledTime = occurredAtUnscaledTime;
+            }
+        }
+
         private sealed class KillSourceMemory
         {
             public object HealthElement;
@@ -4717,8 +5405,7 @@ namespace KillingBlowMastery
         private bool TryGetRewardSfxChannelGroup(
             out FMOD.ChannelGroup channelGroup)
         {
-            if (_rewardSfxBusLocked
-                && _rewardSfxChannelGroup.hasHandle())
+            if (_rewardSfxChannelGroup.hasHandle())
             {
                 channelGroup = _rewardSfxChannelGroup;
                 return true;
@@ -4735,42 +5422,56 @@ namespace KillingBlowMastery
                 return false;
             }
 
-            FMOD.RESULT lockResult = sfxBus.lockChannelGroup();
-            if (lockResult != FMOD.RESULT.OK)
-            {
-                Log.LogWarning(
-                    "FMOD could not lock the game's SFX bus channel group for reward sound playback: "
-                    + lockResult
-                    + ".");
-                channelGroup = default(FMOD.ChannelGroup);
-                return false;
-            }
-
             FMOD.RESULT groupResult = sfxBus.getChannelGroup(
                 out channelGroup);
+            bool ownsLock = false;
             if (groupResult != FMOD.RESULT.OK
                 || !channelGroup.hasHandle())
             {
-                sfxBus.unlockChannelGroup();
-                Log.LogWarning(
-                    "FMOD could not access the game's SFX bus channel group for reward sound playback: "
-                    + groupResult
-                    + ".");
-                channelGroup = default(FMOD.ChannelGroup);
-                return false;
+                FMOD.RESULT lockResult = sfxBus.lockChannelGroup();
+                ownsLock = lockResult == FMOD.RESULT.OK;
+                if (!ownsLock
+                    && lockResult != FMOD.RESULT.ERR_ALREADY_LOCKED)
+                {
+                    Log.LogWarning(
+                        "FMOD could not make the game's SFX bus channel group available for reward sound playback: "
+                        + lockResult
+                        + ".");
+                    channelGroup = default(FMOD.ChannelGroup);
+                    return false;
+                }
+
+                groupResult = sfxBus.getChannelGroup(out channelGroup);
+                if (groupResult != FMOD.RESULT.OK
+                    || !channelGroup.hasHandle())
+                {
+                    if (ownsLock)
+                    {
+                        sfxBus.unlockChannelGroup();
+                    }
+                    Log.LogWarning(
+                        "FMOD could not access the game's SFX bus channel group for reward sound playback: "
+                        + groupResult
+                        + ".");
+                    channelGroup = default(FMOD.ChannelGroup);
+                    return false;
+                }
             }
 
             _rewardSfxBus = sfxBus;
             _rewardSfxChannelGroup = channelGroup;
-            _rewardSfxBusLocked = true;
-            LogDiagnostic("Reward sound playback connected to the game's SFX bus.");
+            _rewardOwnsSfxBusLock = ownsLock;
+            LogDiagnostic(
+                ownsLock
+                    ? "Reward sound playback locked and connected to the game's SFX bus."
+                    : "Reward sound playback connected to the game's available SFX bus channel group.");
             return true;
         }
 
         private void ReleaseRewardSfxBus()
         {
             _rewardSfxChannelGroup = default(FMOD.ChannelGroup);
-            if (_rewardSfxBusLocked
+            if (_rewardOwnsSfxBusLock
                 && _rewardSfxBus.isValid())
             {
                 FMOD.RESULT unlockResult = _rewardSfxBus.unlockChannelGroup();
@@ -4778,7 +5479,7 @@ namespace KillingBlowMastery
             }
 
             _rewardSfxBus = default(FMOD.Studio.Bus);
-            _rewardSfxBusLocked = false;
+            _rewardOwnsSfxBusLock = false;
         }
 
         private void EnsureRewardSoundLoadStarted()
@@ -6932,6 +7633,12 @@ namespace KillingBlowMastery
                         maximum = Mathf.Max(maximum, progress.Value);
                     }
                 }
+                float? liveProgress =
+                    plugin.GetLiveExecutionFinisherProgress(this);
+                if (liveProgress.HasValue)
+                {
+                    maximum = Mathf.Max(maximum, liveProgress.Value);
+                }
                 return Mathf.Clamp01(maximum);
             }
         }
@@ -7379,14 +8086,21 @@ namespace KillingBlowMastery
 
         private static class ExecutionAnimationConditionsPatch
         {
-            public static bool Prefix(ref bool __result)
+            public static bool Prefix(
+                object __instance,
+                object damageOutcome,
+                bool isValidationCheck,
+                ref bool __result)
             {
                 if (_activeExecutionEvaluation == null)
                 {
                     return true;
                 }
 
-                __result = true;
+                __result = CheckExecutionWeaponCompatibility(
+                    __instance,
+                    damageOutcome,
+                    isValidationCheck);
                 return false;
             }
         }
@@ -7435,11 +8149,29 @@ namespace KillingBlowMastery
 
         private static class NpcDeathPatch
         {
-            public static void Postfix(object __instance, object damageOutcome)
+            public static void Prefix(
+                object __instance,
+                object damageOutcome,
+                out KillingBlowDeathState __state)
+            {
+                __state = Instance == null
+                    ? null
+                    : Instance.PrepareKillingBlowDeath(
+                        __instance,
+                        damageOutcome);
+            }
+
+            public static void Postfix(
+                object __instance,
+                object damageOutcome,
+                KillingBlowDeathState __state)
             {
                 if (Instance != null)
                 {
-                    Instance.OnNpcDeath(__instance, damageOutcome);
+                    Instance.OnNpcDeath(
+                        __instance,
+                        damageOutcome,
+                        __state);
                 }
             }
         }

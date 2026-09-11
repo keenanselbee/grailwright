@@ -1,6 +1,12 @@
-TargetVersion=2.0.1
-BaselineVersion=1.9.9
+TargetVersion=2.0.7
+BaselineVersion=2.0.2
 
-Added brief exact-target grace for otherwise-valid Executions so ordinary combat-ray flicker no longer repeatedly interrupts the native prompt delay, without widening the targeting cone or range.
+Made finisher progress follow the hero's authoritative live animation when duplicate or stale native listeners remain fixed at zero, while retaining bounded target-confirmed completion and cancellation fallbacks.
 
-Added an off-by-default diagnostics control that allows otherwise eligible living targets to be executed at any health percentage for testing, while retaining proficiency, hostility, combat-state, weapon, animation, and target-safety requirements.
+Added a standalone corpse-quality calculation using the same tier, kill-XP, maximum-health, threat-class, and bounded relative-level inputs as Steel and Bone. Execution-visual API v2 now exposes both execution state and corpse quality as one required contract, allowing presentation mods to preview Meager, Worthy, Potent, and Prime results without Steel and Bone.
+
+Made Killing Blow Mastery the authoritative source for player and hero-owned summon killing blows, including corpse quality and exact target identity. Its included calculation now works identically with or without Steel and Bone, while the focused killing-blow API lets optional presentation mods consume the final result.
+
+Fixed finisher sounds competing for FMOD's SFX-bus lock. They now reuse an available mixer group or safely borrow an existing lock so other Grailwright sounds cannot silence them.
+
+ConfigSchemaVersion 19 remains unchanged.

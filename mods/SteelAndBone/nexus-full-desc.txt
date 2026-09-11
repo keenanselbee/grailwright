@@ -10,7 +10,7 @@ At its core, the material system gives bone, flesh, stone, spirit, armor, and ot
 
 Around that foundation, optional systems improve combat feedback, enemy pressure, projectiles, armor and shields, stamina, food and potions, and campaign-wide challenge. Together they reward preparation and strong builds without replacing enemy AI, rewriting encounters, or inflating health bars.
 
-[b]For the full experience, [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223]Dishonored Dynamic Crosshair[/url] is highly recommended.[/b] It carries Steel and Bone's combat feedback to the center of the screen with eight-state hit markers, weak-spot and critical overlays, damage-over-time feedback, and killing-blow corpse quality, even when floating damage numbers are disabled.
+[b]For the full experience, [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223]Dishonored Dynamic Crosshair[/url] and [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/234]Killing Blow Mastery[/url] are highly recommended.[/b] Dishonored carries Steel and Bone's effectiveness, weak-spot, critical, and damage-over-time feedback to the center of the screen, while Killing Blow Mastery adds corpse-quality killing blows and Executions to the same display.
 
 [line]
 
@@ -112,9 +112,9 @@ Built-in damage numbers make matchups easy to read: resisted hits appear smaller
 
 [b]Optional crosshair hit markers[/b]
 
-[url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223]Dishonored Dynamic Crosshair[/url] 3.6.2 or newer can present the same final result at the center of the screen through eight states ranging from immunity and resistance through neutral damage to weakness.
+[url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223]Dishonored Dynamic Crosshair[/url] 3.7.3 or newer can present the same final result at the center of the screen through eight states ranging from immunity and resistance through neutral damage to weakness.
 
-Independent weak-spot, critical, damage-over-time, and killing-blow corpse-quality overlays remain supported. Hit-feedback API v7 also exposes the same complete Meager-through-Prime result before death and attaches exact target identity to confirmed killing blows. Dishonored uses that state with Killing Blow Mastery to preview a white marker and corpse-quality skull during Execute, tint both toward dark red through the finisher, and hand off to the exact target's normal marker immediately when it dies. Dishonored can also distinguish the hero's direct attacks from damage dealt by hero-owned summons and optionally exclude the latter. Hit markers work without floating damage numbers and update immediately with each hit.
+Independent weak-spot, critical, and damage-over-time overlays remain supported. [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/234]Killing Blow Mastery[/url] 2.0.6 can add corpse-quality killing blows and Execute previews; with both mods installed, Dishonored combines the exact matching results into one marker. Dishonored can also distinguish the hero's direct attacks from damage dealt by hero-owned summons and optionally exclude the latter. Hit markers work without floating damage numbers and update immediately with each hit.
 
 [line]
 
@@ -160,7 +160,7 @@ Active blocking remains fully native and never receives the passive reduction tw
 
 Across the presets, incoming damage rises while outgoing damage falls. Higher presets also increase stamina and mana costs and reduce repeated stagger pressure, making defense and resource management more important.
 
-Positive mana regeneration during combat, added critical-damage bonuses above the native +0.45 baseline, and accumulated positive parry-window bonuses use x1.00 / x0.75 / x0.50 across Tempered, Hardened, and Crucible. Mana Shield proportionally relieves only Steel and Bone's added regeneration penalty, while the game's native Mana Shield reduction and post-hit lock remain active. Critical and parry scaling preserve the native x1.45 critical hit, the native 0.05-second parry base, and every non-positive bonus. Each system has a separate toggle and adjustable multiplier. Dash stamina cost separately uses x1.00 / x1.15 / x1.30 and stacks with the game's resolved dash and general stamina costs.
+Positive mana regeneration during combat, added critical-damage bonuses above the native +0.45 baseline, and accumulated positive parry-window bonuses use x1.00 / x0.75 / x0.50 across Tempered, Hardened, and Crucible. Mana Shield proportionally relieves only Steel and Bone's added regeneration penalty, while the game's native Mana Shield reduction and post-hit lock remain active. Critical and parry scaling preserve the native x1.45 critical hit, the native 0.05-second parry base, and every non-positive bonus. Parry King's current- and next-rank tooltips and the Parrying Dagger and Radiant Shield descriptions show their effective live bonuses. Each system has a separate toggle and adjustable multiplier. Dash stamina cost separately uses x1.00 / x1.15 / x1.30 and stacks with the game's resolved dash and general stamina costs.
 
 Stamina Depleted presentation defaults to one smooth eased fade instead of the native repeating flash and abrupt disappearance. Native and Off modes remain available, and the choice changes presentation only; exhaustion audio, penalties, restrictions, and timing remain intact.
 
@@ -185,11 +185,11 @@ Tenacity begins at 40% strength at hero level 1 and reaches full strength at lev
 
 Tempered, Hardened, and Crucible scale these values by x0.75, x1.00, and x1.25. The final general value cannot exceed 80%. Critters and player-owned summons do not receive Tenacity.
 
-[b]Summons in major fights[/b]
+[b]Summons and Host Resolve[/b]
 
-MiniBosses and Bosses adapt to nearby player-owned summons. Your first summon adds no extra Tenacity. Summons two through eight smoothly and evenly strengthen the enemy's existing Tenacity.
+Enemies adapt proportionately to nearby player-owned summons. Your first summon adds no extra Tenacity. Summons two through eight smoothly and evenly strengthen the enemy's existing Tenacity.
 
-Vanilla summons and Soul and Service servants both count when they are alive, active, in the same scene, and within 50 meters. At eight qualifying summons, this scaling reaches x1.50 against a MiniBoss or x1.75 against a Boss. Trash, Normal, and Elite enemies do not gain this summon-based scaling.
+Vanilla summons and Soul and Service servants both count when they are alive, active, in the same scene, and within 50 meters. At eight qualifying summons, this scaling reaches x1.25 against Trash, Normal, and Elite enemies, x1.50 against a MiniBoss, or x1.75 against a Boss.
 
 [b]What Tenacity resists[/b]
 
@@ -205,7 +205,7 @@ Player-owned summon attacks follow the same rules. Damage over time, environment
 
 Confirmed weaknesses and weak spots halve direct-hit Tenacity. Status vulnerabilities remain fully relevant, while critical hits and backstabs retain their normal value.
 
-Soul and Service servants participate naturally through their attacks, status buildup, and presence near major enemies. Soul Claim remains outside Tenacity. Blood Magic Expansion's direct Blood damage and Bleed buildup follow the appropriate damage and buildup rules without changing Blood Power progression.
+Soul and Service servants participate naturally through their attacks, status buildup, and presence near hostile enemies. Soul Claim remains outside Tenacity. Blood Magic Expansion's direct Blood damage and Bleed buildup follow the appropriate damage and buildup rules without changing Blood Power progression.
 
 [b]TenacityEnabled[/b] disables the complete system.
 
@@ -228,7 +228,7 @@ Food becomes sustained preparation instead of a rapid combat heal. Its native he
 [*]If you run out of stamina while food is active, its stamina recovery pauses, but Overexertion and Stamina Depleted last only half as long. Food stamina recovery resumes immediately when Overexertion ends, while health recovery and the food timer continue throughout.[/*]
 [*]Selecting Tempered allows combat food use, while Hardened and Crucible prevent it. The setting remains freely customizable afterward, and noncombat food use is always unrestricted. Blocked attempts are silent unless Grail Floating Text is installed, which shows a brief food-styled explanation.[/*]
 [*]Food effects cannot stack. Eating again keeps whichever active meal offers the greatest remaining health recovery, with remaining duration breaking a tie.[/*]
-[*]Health and stamina recovery appear as one coherent food effect, and item descriptions show the adjusted result without adding mod or preset labels.[/*]
+[*]Health and stamina recovery appear as one coherent food effect. Item and active-effect descriptions show the live stamina rate and note that recovery pauses while depleted, without adding mod or preset labels.[/*]
 [/list]
 
 
@@ -328,7 +328,7 @@ FoA Mod Manager places the Difficulty Preset selector immediately before three v
 [b]Grailwright mods[/b]
 
 [list]
-[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223]Dishonored Dynamic Crosshair[/url] supports eight-state hit markers, weak-spot and critical overlays, damage-over-time feedback, killing-blow corpse quality, direct-hero filtering, and the sensitivity controls described under Readable Combat Feedback.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223]Dishonored Dynamic Crosshair[/url] 3.7.3+ supports eight-state hit markers, weak-spot and critical overlays, damage-over-time feedback, direct-hero filtering, and the sensitivity controls described under Readable Combat Feedback. Add Killing Blow Mastery 2.0.6+ for corpse-quality killing blows and Execute previews.[/*]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247]Grail Floating Text[/url] can show compatibility conflicts, critical load errors, and useful debug info in-game when diagnostics are enabled.[/*]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/290]Soul and Service[/url] lets owned summons inherit 80% of Steel and Bone's added enemy awareness without reaching full enemy range. Its living, active hero-owned servants count toward summon-based Tenacity scaling near a MiniBoss or Boss, and their direct attacks and harmful buildup face the same Tenacity they provoke. Soul Rend gains the Necrotic matchups described above; Soul Claim remains outside that school.[/*]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/276]Versatile Weapons[/url] suspends passive shield protection while that shield is hidden by a two-handed grip and restores it when the hand becomes active.[/*]
@@ -363,6 +363,6 @@ Incompatible config updates create a backup, regenerate safe defaults, and autom
 
 [list]
 [*]Tainted Grail: The Fall of Avalon on the Mono branch.[/*]
-[*]BepInEx 5 for the Mono build.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description]BepInEx 5[/url] for the Mono build.[/*]
 [*]Supports Windows and Linux.[/*]
 [/list]

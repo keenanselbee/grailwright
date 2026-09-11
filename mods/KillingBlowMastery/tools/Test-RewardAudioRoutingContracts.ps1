@@ -10,6 +10,8 @@ $source = Get-Content -Raw -LiteralPath (Join-Path $modRoot "src\KillingBlowMast
 foreach ($required in @(
     'BusGroup.SFX.TryGetBus(out sfxBus)',
     'sfxBus.lockChannelGroup()',
+    'FMOD.RESULT.ERR_ALREADY_LOCKED',
+    'private bool _rewardOwnsSfxBusLock;',
     'sfxBus.getChannelGroup(',
     'RuntimeManager.CoreSystem.playSound(sound, channelGroup, true, out channel)',
     'private bool TryGetRewardSfxChannelGroup(',
@@ -26,6 +28,11 @@ foreach ($forbidden in @('getMasterChannelGroup(', 'AudioSource', 'PlayUnityRewa
     if ($source.IndexOf($forbidden, [StringComparison]::Ordinal) -ge 0) {
         throw "Reward audio must not bypass the game SFX bus: $forbidden"
     }
+}
+
+if ($source.IndexOf('sfxBus.getChannelGroup(', [StringComparison]::Ordinal) -gt
+    $source.IndexOf('sfxBus.lockChannelGroup()', [StringComparison]::Ordinal)) {
+    throw 'Reward audio must reuse an available SFX group before attempting to lock the bus.'
 }
 
 Write-Output 'Killing Blow Mastery reward audio routing contracts passed.'

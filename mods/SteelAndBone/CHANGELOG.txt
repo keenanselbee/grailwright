@@ -1,3 +1,29 @@
+Version 4.3.2
+Focused the hit-feedback API on Steel and Bone's resolved effectiveness,
+precision, damage-over-time, source, target, and lethal-hit results.
+Moved killing-blow classification and corpse quality fully to Killing Blow
+Mastery, removing Steel and Bone's duplicate quality implementation and events.
+Advanced the hit-feedback API to v8 for exact cross-mod correlation.
+Kept ConfigSchemaVersion at 31 because no setting, default, type, section, or
+meaning changed.
+
+Version 4.3.1
+Updated the Parrying Dagger and Radiant Shield descriptions to show their effective live parry-window bonuses after Steel and Bone's multiplier, including Custom values.
+Kept Radiant Shield's localized first-parry cooldown wording while replacing the Dagger's static duration claim with a concise localized Parry Window label and exact seconds.
+Made the Dagger description retain its native text if the game cannot supply a calculated value, and avoided allocating patch state for unrelated item descriptions.
+Made standard-food item and active-effect descriptions show the live configured stamina-per-second value and shortened their depletion note without exposing internal tick scheduling.
+Kept ConfigSchemaVersion at 31 because no setting, default, type, or meaning changed.
+
+Version 4.2.8
+Extended Host Resolve to Trash, Normal, and Elite enemies at half the MiniBoss bonus, scaling evenly from the second through eighth summon to x1.25.
+Retained the first-summon-free rule, x1.50 MiniBoss and x1.75 Boss endpoints, 50-meter qualification, campaign and preset scaling, Tenacity caps, and weakness counterplay.
+Kept ConfigSchemaVersion at 31 because no setting, default, type, or meaning changed.
+
+Version 4.2.7
+Updated Parry King's current- and next-rank tooltips to show the effective live parry-window bonus after Steel and Bone's multiplier, including Custom values and every supported game language.
+Kept native tooltip wording and token formatting by applying the same effective setting only during description resolution, with transactional restoration of the shared talent data afterward.
+Kept ConfigSchemaVersion at 31 because no setting, default, type, or meaning changed.
+
 Version 4.2.6
 Reworked Tempered, Hardened, and Crucible into applied templates that write 23 visible live balance settings across combat and materials, player pressure and recovery, and enemies and progression.
 Added Custom as the automatic state after any governed value is edited; selecting a named preset reapplies its complete template and refreshes FoA Mod Manager without requiring manager changes.

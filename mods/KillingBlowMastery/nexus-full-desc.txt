@@ -6,11 +6,11 @@
 
 [b]Killing Blow Mastery[/b] turns combat executions into a weapon-mastery system. At 25 proficiency, aiming at an eligible enemy at 10% health or lower shows an [b]Execute[/b] prompt. Press your normal Interact key or control to perform the execution. As proficiency with the selected weapon rises, the prompt becomes available at progressively higher health, reaching 25% at proficiency 100.
 
-It also gives a small extra combat proficiency reward to the skill that actually lands an enemy's killing blow.
+Every killing blow also grants a small proficiency reward to the skill that actually finished the enemy. This makes side weapons, shields, archery, and magic less painful to train without allowing last hits to replace normal combat practice: soften an enemy with your main setup, then finish them with the weapon or spell you want to improve.
 
-The goal is to make side weapons, shields, archery, and magic less painful to train without turning last-hitting into a replacement for normal combat practice. Soften an enemy with your main setup, swap to the weapon or spell you want to train, and earn a modest finishing bonus if that source lands the kill.
+Executions and ordinary killing blows are reinforced by a large library of weapon- and magic-specific finisher sounds. Blades, axes, blunt weapons, bows, shields, unarmed attacks, and distinct magic types each receive appropriate audio, including optional bloodless and non-corporeal variants. Sounds use the game's SFX mixer and support configurable volume, pitch variation, repetition control, and distance fade.
 
-It also adds optional finisher feedback: a shared [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247]Grail Floating Text[/url] reward message and category-based killing blow sounds for blades, axes, blunt weapons, bows, shields, unarmed attacks, and several magic types.
+[b]For the full experience, these companion mods are highly recommended:[/b] [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223]Dishonored Dynamic Crosshair[/url] and [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247]Grail Floating Text[/url]. Together, they give Killing Blows their own distinctive crosshair indicators and display weapon proficiency rewards on screen with matching icons.
 
 [line]
 
@@ -18,7 +18,7 @@ It also adds optional finisher feedback: a shared [url=https://www.nexusmods.com
 [list]
 [*][b]Weapon-mastery Executions:[/b] Unlock Execute at 25 proficiency with a 10% health window, then expand that window smoothly to 25% at proficiency 100.[/*]
 [*][b]Selected-weapon progression:[/b] Use the proficiency of the weapon that actually supplies the execution animation, including main hand, off hand, normal-finisher fallback, and Versatile Weapons grips.[/*]
-[*][b]Optional execution crosshair:[/b] With Steel and Bone and Dishonored Dynamic Crosshair, preview the target's actual corpse-quality skull over a white marker, tint both toward dark red through the real finisher progress, then hand off immediately when the exact target dies.[/*]
+[*][b]Optional execution crosshair:[/b] With Dishonored Dynamic Crosshair, preview the target's actual corpse-quality skull over a white marker, tint both toward dark red through the live finisher progress, then hand off after the exact target dies and the tint reaches its transition point.[/*]
 [*][b]Finishing-skill XP:[/b] Reward One-Handed, Two-Handed, Unarmed, Archery, Shield, or Magic when that skill lands the killing blow.[/*]
 [*][b]Controlled progression:[/b] Base the modest bonus on enemy XP with configurable minimum and cap values, including recent supported damage-over-time attribution.[/*]
 [*][b]Clear reward feedback:[/b] Show the exact skill and XP through optional [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247]Grail Floating Text[/url] messages. GFT 2.3.1+ adds specific sword, axe, blunt, dagger, and spear icons for recognized handed weapons; sickles use the One-Handed Axe icon.[/*]
@@ -104,13 +104,13 @@ Magic
 
 KBM follows the weapon the game actually selects. Main-hand, off-hand, and normal-finisher fallback animations use their own effective proficiency, and the Versatile Weapons integration respects the current One-Handed or Two-Handed grip. A high-level weapon in the other hand cannot authorize a low-level weapon's Execution.
 
-The game's normal distance, kill-prevention, and external-death safeguards remain active. KBM retains the exact otherwise-valid target for 0.18 seconds when the combat ray briefly loses its collider, allowing the native activation delay to survive ordinary aim flicker without widening the targeting cone or range. After those checks pass, KBM first selects from the equipped melee weapon's loaded execution animations, then falls back to its loaded normal finisher animations when the execution list has no playable hero animation. The game's situational direction, stagger, and random-chance filters do not block the prompt. Loaded animation assets and the native target-template restriction still apply. Executions use the existing finisher animation system and still count as killing blows for this mod's normal rewards.
+The game's normal distance, kill-prevention, and external-death safeguards remain active. KBM retains the exact otherwise-valid target for 0.18 seconds when the combat ray briefly loses its collider, allowing the native activation delay to survive ordinary aim flicker without widening the targeting cone or range. After those checks pass, KBM first selects from the equipped melee weapon's loaded execution animations, then falls back to its loaded normal finisher animations when the execution list has no playable hero animation. Required equipped-weapon and damaging-item templates remain enforced, preventing an animation authored for another hand or weapon from being selected. The game's situational direction, stagger, and random-chance filters do not block the prompt. Loaded animation assets and the native target-template restriction still apply. Executions use the existing finisher animation system and still count as killing blows for this mod's normal rewards.
 
 [b]ExpandedExecutionTargets[/b] is enabled by default, letting additional hostile enemy templates attempt the shipped humanoid execution animations after applying [b]ExpandedExecutionExcludedAbstracts[/b]. That editable exact-match list defaults to [b]Animal;Animal_Prey[/b], preventing wolves, bears, wildlife, and other animal-classified rigs from attempting badly aligned humanoid animations. Disable expanded targets for the native humanoid restriction, remove a family name to allow it, or clear the list to allow every expanded target. The setting description lists all known game abstract families for reference.
 
 KBM Executions suppress the selected execution asset's slow-motion flag only during their scoped start and restore its exact original value immediately afterward. KBM does not add visual or audio slow motion. Ordinary automatic kill cams remain untouched and retain the game's native slow motion and audio.
 
-With [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/241]Steel and Bone[/url] 4.0.1 and [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223]Dishonored Dynamic Crosshair[/url] 3.6.7, the Execute prompt can display the target's authoritative Meager, Worthy, Potent, or Prime skull over a white marker. Both follow the real normalized finisher progress toward dark red, then hand exact target-matched feedback to the normal layered killing-blow marker as soon as the target dies. A cancelled finisher never presents a false kill.
+With [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223]Dishonored Dynamic Crosshair[/url] 3.7.3, KBM's Meager, Worthy, Potent, or Prime quality appears on ordinary killing blows and as a white Execute preview. The preview follows live finisher progress toward dark red, then becomes a completed marker after the exact target dies and the tint reaches its transition point. [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/241]Steel and Bone[/url] can optionally add its effectiveness, weak-spot, and critical feedback to the same marker. A cancelled finisher never presents a false kill.
 
 KBM treats the native Finisher state listeners participating in one animation as one logical Execution. The exact dead target's Execute interaction is cleared immediately, and a bounded death-completion fallback closes the presentation lifecycle if the native animation omits its final OnExit callback.
 
@@ -299,7 +299,7 @@ BepInEx/config/ks.tgfoa.killing-blow-mastery.cfg
 [heading][color=#C94A4A][size=5]Requirements[/size][/color][/heading]
 [list]
 [*]Tainted Grail: The Fall of Avalon on the Mono branch.[/*]
-[*]BepInEx 5 for the Mono build.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description]BepInEx 5[/url] for the Mono build.[/*]
 [*]Supports Windows and Linux.[/*]
 [/list]
 

@@ -15,8 +15,8 @@ using UnityEngine.UI;
 [assembly: AssemblyDescription("Context-aware custom reticles for Tainted Grail: The Fall of Avalon")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Dishonored Dynamic Crosshair")]
-[assembly: AssemblyVersion("3.6.7.0")]
-[assembly: AssemblyFileVersion("3.6.7.0")]
+[assembly: AssemblyVersion("3.7.4.0")]
+[assembly: AssemblyFileVersion("3.7.4.0")]
 
 namespace DishonoredDynamicCrosshair
 {
@@ -139,8 +139,8 @@ namespace DishonoredDynamicCrosshair
     {
         public const string PluginGuid = "ks.tgfoa.dishonored-dynamic-crosshair";
         public const string PluginName = "Dishonored Dynamic Crosshair";
-        public const string PluginVersion = "3.6.7";
-        private const int ConfigSchemaVersion = 20;
+        public const string PluginVersion = "3.7.4";
+        private const int ConfigSchemaVersion = 21;
         private const float ReferenceScreenHeight = 1440f;
 
         private const int CoreSectionOrder = 0;
@@ -155,7 +155,12 @@ namespace DishonoredDynamicCrosshair
         private const int ConfigRecoveryBaselineSchema = 3;
         private static readonly Grailwright.Shared.ConfigRecoveryKeepCurrentDefaultRule[]
             ConfigRecoveryKeepCurrentDefaultRules =
-                new Grailwright.Shared.ConfigRecoveryKeepCurrentDefaultRule[0];
+                new[]
+                {
+                    new Grailwright.Shared.ConfigRecoveryKeepCurrentDefaultRule(
+                        21, "Steel and Bone Hit Markers", "KillingBlowSizeMultiplier",
+                        "Killing-blow size now multiplies the shared corpse-quality curve.")
+                };
         private static readonly ConfigDefinition[] ConfigRecoveryPermanentExclusions =
             new ConfigDefinition[0];
         private const string BloodMagicExpansionPluginGuid =
@@ -174,6 +179,8 @@ namespace DishonoredDynamicCrosshair
             "ks.tgfoa.killing-blow-mastery";
         private const string KillingBlowMasteryExecutionVisualApiTypeName =
             "KillingBlowMastery.ExecutionVisualApi";
+        private const string KillingBlowMasteryKillingBlowApiTypeName =
+            "KillingBlowMastery.KillingBlowApi";
         private const string AmbushIntegrityPluginGuid =
             "ks.tgfoa.ambush-integrity";
         private const string AmbushIntegrityApiTypeName =
@@ -188,6 +195,9 @@ namespace DishonoredDynamicCrosshair
         private const int ExecutionPhaseActive = 2;
         private const int ExecutionPhaseCompleted = 3;
         private const float ExecutionTintCompleteProgress = 0.90f;
+        private const float ExecutionHandoffProgress = 0.90f;
+        private const float StandaloneExecutionCompletionDurationSeconds = 0.85f;
+        private const float KillingBlowCorrelationSeconds = 0.25f;
         private const float BackstabUnderlyingOpacityMultiplier = 0.5f;
         private const float DefaultSummonCommandPulseSeconds = 0.675f;
         private const float SummonCommandPreviewHandoffMaximumSeconds = 0.25f;
@@ -358,10 +368,10 @@ namespace DishonoredDynamicCrosshair
         private Type _interactionKeyIconType;
         private EventInfo _steelAndBoneHitResolvedEvent;
         private Delegate _steelAndBoneHitResolvedHandler;
-        private EventInfo _steelAndBoneTargetedKillingBlowResolvedEvent;
-        private Delegate _steelAndBoneTargetedKillingBlowResolvedHandler;
-        private MethodInfo _steelAndBoneTryGetKillingBlowQualityMethod;
+        private EventInfo _killingBlowMasteryResolvedEvent;
+        private Delegate _killingBlowMasteryResolvedHandler;
         private MethodInfo _killingBlowMasteryTryGetExecutionVisualStateMethod;
+        private MethodInfo _killingBlowMasteryTryGetExecutionQualityMethod;
         private MethodInfo _ambushIntegrityGetBackstabStateMethod;
         private Func<bool> _versatileWeaponsIsMainHandSuppressed;
         private Func<bool> _versatileWeaponsIsOffHandSuppressed;
@@ -491,6 +501,7 @@ namespace DishonoredDynamicCrosshair
         private bool _activeHitMarkerDamageOverTime;
         private bool _activeHitMarkerPlayerAttack;
         private int _activeKillingBlowTier;
+        private float _activeKillingBlowQuality01;
         private Color _activeHitMarkerColor = Color.white;
         private float _activeHitMarkerStartedAt;
         private float _activeHitMarkerEndsAt;
@@ -499,11 +510,17 @@ namespace DishonoredDynamicCrosshair
         private int _executionPreviewPhase;
         private object _executionPreviewTarget;
         private int _executionPreviewTier;
+        private float _executionPreviewQuality01;
         private float _executionPreviewProgress01;
         private bool _executionPreviewDeathConfirmed;
         private bool _executionHandoffStarted;
         private int _lastCompletedExecutionSequence;
         private PendingKillingBlowFeedback _pendingExecutionKillingBlow;
+        private PendingKillingBlowFeedback _pendingLethalHitFeedback;
+        private object _pendingLethalHitDamage;
+        private float _pendingLethalHitExpiresAt;
+        private PendingKillingBlowFeedback _pendingKillingBlowFeedback;
+        private float _pendingKillingBlowExpiresAt;
         private bool _lastHeroMounted;
         private bool _hasLastHeroMounted;
         private readonly HashSet<string> _invalidColorsLogged =
@@ -593,7 +610,7 @@ namespace DishonoredDynamicCrosshair
                 "UseCorpseQualityScale",
                 true,
                 ConfigUi(
-                    "Scale the Blood Magic corpse reticle from Blood Magic Expansion's reported corpse quality.",
+                    "Scale Blood Magic, Soul and Service, and Killing Blow visuals from their reported corpse quality.",
                     "Blood Magic", "Use Corpse Quality Scale", BloodMagicSectionOrder, 30));
             _bloodMagicQualityCrosshairsEnabled = Config.Bind(
                 "Blood Magic",
@@ -607,7 +624,7 @@ namespace DishonoredDynamicCrosshair
                 "MaximumQualityScale",
                 2f,
                 ConfigUi(
-                    "Reticle scale multiplier for a high-quality usable corpse. Low-quality, blocked, and spent corpses stay at 1x.",
+                    "Shared maximum quality multiplier for Blood Magic, Soul and Service, and Killing Blow visuals. With default scales and an 80px base, 2x reaches 160px at 1440p. Blocked and spent corpses stay at 1x.",
                     "Blood Magic", "Maximum Quality Scale", BloodMagicSectionOrder, 40,
                     new AcceptableValueRange<float>(0.1f, 5f)));
             _bloodMagicUsableCorpseColor = Config.Bind(
@@ -666,29 +683,29 @@ namespace DishonoredDynamicCrosshair
                 "Enabled",
                 true,
                 ConfigUi(
-                    "Temporarily replace the current reticle with Steel and Bone hit feedback when Steel and Bone is installed.",
-                    "Steel and Bone Hit Markers", "Enabled", HitMarkersSectionOrder, 0));
+                    "Show optional hit and killing-blow feedback from Steel and Bone and Killing Blow Mastery.",
+                    "Hit Markers", "Enabled", HitMarkersSectionOrder, 0));
             _includeSummonAttacks = Config.Bind(
                 "Steel and Bone Hit Markers",
                 "IncludeSummonAttacks",
                 false,
                 ConfigUi(
                     "Show hit markers for hero-owned summon attacks at lower priority than the hero's own attacks.",
-                    "Steel and Bone Hit Markers", "Include Summon Attacks", HitMarkersSectionOrder, 10));
+                    "Hit Markers", "Include Summon Attacks", HitMarkersSectionOrder, 10));
             _killingBlowOverlaysEnabled = Config.Bind(
                 "Steel and Bone Hit Markers",
                 "KillingBlowOverlaysEnabled",
                 true,
                 ConfigUi(
-                    "Show the tier-specific Steel and Bone killing-blow overlay when its PNG asset is available.",
-                    "Steel and Bone Hit Markers", "Killing Blow Overlays Enabled", HitMarkersSectionOrder, 20));
+                    "Show Killing Blow Mastery's tier-specific killing-blow overlay when its PNG asset is available.",
+                    "Hit Markers", "Killing Blow Overlays Enabled", HitMarkersSectionOrder, 20));
             _hitMarkerSizeMultiplier = Config.Bind(
                 "Steel and Bone Hit Markers",
                 "SizeMultiplier",
                 1.15f,
                 ConfigUi(
                     "Hit-marker size relative to ReticleSizePixels. Bow, Magic, Blood Magic, and corpse-quality scales do not affect it.",
-                    "Steel and Bone Hit Markers", "Size Multiplier", HitMarkersSectionOrder, 30,
+                    "Hit Markers", "Size Multiplier", HitMarkersSectionOrder, 30,
                     new AcceptableValueRange<float>(0.5f, 3f)));
             _hitMarkerDamageOverTimeSizeMultiplier = Config.Bind(
                 "Steel and Bone Hit Markers",
@@ -696,23 +713,23 @@ namespace DishonoredDynamicCrosshair
                 1.1f,
                 ConfigUi(
                     "Damage-over-time hit-marker size relative to ReticleSizePixels. This replaces SizeMultiplier for Bleed, Poison, Burn, and Breath ticks.",
-                    "Steel and Bone Hit Markers", "Damage Over Time Size Multiplier", HitMarkersSectionOrder, 40,
+                    "Hit Markers", "Damage Over Time Size Multiplier", HitMarkersSectionOrder, 40,
                     new AcceptableValueRange<float>(0.5f, 3f)));
             _killingBlowSizeMultiplier = Config.Bind(
                 "Steel and Bone Hit Markers",
                 "KillingBlowSizeMultiplier",
-                1.3f,
+                1f,
                 ConfigUi(
-                    "Killing-blow hit-marker size relative to ReticleSizePixels. This replaces SizeMultiplier for the complete killing-blow marker composition.",
-                    "Steel and Bone Hit Markers", "Killing Blow Size Multiplier", HitMarkersSectionOrder, 50,
+                    "Optional multiplier over the shared corpse-quality size for killing blows and execution previews. At 1x they match Blood Magic and Soul and Service at the same quality.",
+                    "Hit Markers", "Killing Blow Size Multiplier", HitMarkersSectionOrder, 50,
                     new AcceptableValueRange<float>(0.5f, 3f)));
             _hitMarkerDurationMultiplier = Config.Bind(
                 "Steel and Bone Hit Markers",
                 "DurationMultiplier",
                 1f,
                 ConfigUi(
-                    "Multiplier applied to Steel and Bone's final damage-number duration for each hit marker.",
-                    "Steel and Bone Hit Markers", "Duration Multiplier", HitMarkersSectionOrder, 60,
+                    "Multiplier applied to Steel and Bone's reported duration or Dishonored's built-in Killing Blow Mastery duration.",
+                    "Hit Markers", "Duration Multiplier", HitMarkersSectionOrder, 60,
                     new AcceptableValueRange<float>(0.1f, 2f)));
             _killingBlowDurationMultiplier = Config.Bind(
                 "Steel and Bone Hit Markers",
@@ -720,7 +737,7 @@ namespace DishonoredDynamicCrosshair
                 1.5f,
                 ConfigUi(
                     "Additional multiplier applied to the normal hit-marker duration for killing blows.",
-                    "Steel and Bone Hit Markers", "Killing Blow Duration Multiplier", HitMarkersSectionOrder, 70,
+                    "Hit Markers", "Killing Blow Duration Multiplier", HitMarkersSectionOrder, 70,
                     new AcceptableValueRange<float>(0.1f, 3f)));
 
             _ambushIntegrityBackstabOverlayEnabled = Config.Bind(
@@ -2730,9 +2747,6 @@ namespace DishonoredDynamicCrosshair
 
             if (context == ReticleContext.BloodMagic)
             {
-                magicScale = ContextScale(_magic);
-                scale *= magicScale;
-
                 contextScale = ContextScale(settings);
                 scale *= contextScale;
 
@@ -3152,7 +3166,7 @@ namespace DishonoredDynamicCrosshair
                 return false;
             }
 
-            Color color = Color.white;
+            Color color = _reticleImage == null ? Color.white : _reticleImage.color;
             color.a = Mathf.Clamp01(reticleOpacity)
                 * Mathf.Clamp01(_crouchIndicatorOpacityMultiplier.Value);
 
@@ -4039,6 +4053,19 @@ namespace DishonoredDynamicCrosshair
                 return 1f;
             }
 
+            return GetQualityVisualScale(_currentSoulSalvageTargetActive
+                ? _lastSoulSalvageQuality01
+                : _lastBloodMagicCorpseQuality01);
+        }
+
+        private float GetQualityVisualScale(float quality01)
+        {
+            if (float.IsNaN(quality01) || float.IsInfinity(quality01))
+                quality01 = 0f;
+            if (_bloodMagicUseQualityScale == null || !_bloodMagicUseQualityScale.Value)
+            {
+                return 1f;
+            }
             float min = 1f;
             float max = _bloodMagicMaximumQualityScale == null
                 ? 2f
@@ -4048,7 +4075,8 @@ namespace DishonoredDynamicCrosshair
                 max = min;
             }
 
-            return Mathf.Lerp(min, max, GetBloodMagicQualityVisualT());
+            float normalized = Mathf.Clamp01((quality01 - 0.20f) / 0.80f);
+            return Mathf.Lerp(min, max, Mathf.Pow(normalized, 1.8f));
         }
 
         private float GetBloodMagicQualityVisualT()
@@ -4319,10 +4347,7 @@ namespace DishonoredDynamicCrosshair
         private bool ResolveSteelAndBoneHitFeedbackApi()
         {
             if (_steelAndBoneHitResolvedEvent != null
-                && _steelAndBoneHitResolvedHandler != null
-                && _steelAndBoneTargetedKillingBlowResolvedEvent != null
-                && _steelAndBoneTargetedKillingBlowResolvedHandler != null
-                && _steelAndBoneTryGetKillingBlowQualityMethod != null)
+                && _steelAndBoneHitResolvedHandler != null)
             {
                 return true;
             }
@@ -4366,11 +4391,11 @@ namespace DishonoredDynamicCrosshair
                     "ApiVersion",
                     BindingFlags.Public | BindingFlags.Static);
             if (apiVersionField == null
-                || !object.Equals(apiVersionField.GetRawConstantValue(), 7))
+                || !object.Equals(apiVersionField.GetRawConstantValue(), 8))
             {
                 _steelAndBoneApiUnavailableForSession = true;
                 LogSteelAndBoneApiFailure(
-                    "Steel and Bone is loaded, but hit-feedback API v7 is unavailable.");
+                    "Steel and Bone is loaded, but hit-feedback API v8 is unavailable.");
                 return false;
             }
 
@@ -4387,22 +4412,6 @@ namespace DishonoredDynamicCrosshair
                 return false;
             }
 
-            EventInfo killingBlowResolvedEvent = apiType.GetEvent(
-                "TargetedKillingBlowResolved",
-                BindingFlags.Public | BindingFlags.Static);
-            MethodInfo tryGetKillingBlowQualityMethod = apiType.GetMethod(
-                "TryGetKillingBlowQuality",
-                BindingFlags.Public | BindingFlags.Static);
-            if (killingBlowResolvedEvent == null
-                || killingBlowResolvedEvent.EventHandlerType == null
-                || tryGetKillingBlowQualityMethod == null)
-            {
-                _steelAndBoneApiUnavailableForSession = true;
-                LogSteelAndBoneApiFailure(
-                    "Steel and Bone is loaded, but its killing-blow event is unavailable.");
-                return false;
-            }
-
             try
             {
                 MethodInfo handlerMethod = GetType().GetMethod(
@@ -4412,27 +4421,11 @@ namespace DishonoredDynamicCrosshair
                     hitResolvedEvent.EventHandlerType,
                     this,
                     handlerMethod);
-                MethodInfo killingBlowHandlerMethod = GetType().GetMethod(
-                    nameof(OnSteelAndBoneTargetedKillingBlowResolved),
-                    BindingFlags.Instance | BindingFlags.NonPublic);
-                Delegate killingBlowHandler = Delegate.CreateDelegate(
-                    killingBlowResolvedEvent.EventHandlerType,
-                    this,
-                    killingBlowHandlerMethod);
                 hitResolvedEvent.AddEventHandler(null, handler);
                 _steelAndBoneHitResolvedEvent = hitResolvedEvent;
                 _steelAndBoneHitResolvedHandler = handler;
-                killingBlowResolvedEvent.AddEventHandler(
-                    null,
-                    killingBlowHandler);
-                _steelAndBoneTargetedKillingBlowResolvedEvent =
-                    killingBlowResolvedEvent;
-                _steelAndBoneTargetedKillingBlowResolvedHandler =
-                    killingBlowHandler;
-                _steelAndBoneTryGetKillingBlowQualityMethod =
-                    tryGetKillingBlowQualityMethod;
                 Logger.LogInfo(
-                    "Steel and Bone hit-marker and killing-blow integration is active.");
+                    "Steel and Bone target-aware hit-marker integration is active.");
                 return true;
             }
             catch (Exception exception)
@@ -4448,7 +4441,10 @@ namespace DishonoredDynamicCrosshair
 
         private bool ResolveKillingBlowMasteryExecutionVisualApi()
         {
-            if (_killingBlowMasteryTryGetExecutionVisualStateMethod != null)
+            if (_killingBlowMasteryTryGetExecutionVisualStateMethod != null
+                && _killingBlowMasteryTryGetExecutionQualityMethod != null
+                && _killingBlowMasteryResolvedEvent != null
+                && _killingBlowMasteryResolvedHandler != null)
             {
                 return true;
             }
@@ -4494,21 +4490,70 @@ namespace DishonoredDynamicCrosshair
                 : apiType.GetMethod(
                     "TryGetState",
                     BindingFlags.Public | BindingFlags.Static);
+            MethodInfo tryGetQualityMethod = apiType == null
+                ? null
+                : apiType.GetMethod(
+                    "TryGetExecutionCorpseQuality",
+                    BindingFlags.Public | BindingFlags.Static);
+            Type killingBlowApiType = plugin.GetType().Assembly.GetType(
+                KillingBlowMasteryKillingBlowApiTypeName,
+                false);
+            FieldInfo killingBlowApiVersionField = killingBlowApiType == null
+                ? null
+                : killingBlowApiType.GetField(
+                    "ApiVersion",
+                    BindingFlags.Public | BindingFlags.Static);
+            EventInfo killingBlowResolvedEvent = killingBlowApiType == null
+                ? null
+                : killingBlowApiType.GetEvent(
+                    "Resolved",
+                    BindingFlags.Public | BindingFlags.Static);
             if (apiVersionField == null
-                || !object.Equals(apiVersionField.GetRawConstantValue(), 1)
-                || tryGetStateMethod == null)
+                || !object.Equals(apiVersionField.GetRawConstantValue(), 2)
+                || tryGetStateMethod == null
+                || tryGetQualityMethod == null
+                || killingBlowApiVersionField == null
+                || !object.Equals(
+                    killingBlowApiVersionField.GetRawConstantValue(),
+                    1)
+                || killingBlowResolvedEvent == null
+                || killingBlowResolvedEvent.EventHandlerType == null)
             {
                 _killingBlowMasteryApiUnavailableForSession = true;
                 LogKillingBlowMasteryApiFailure(
-                    "Killing Blow Mastery is loaded, but execution-visual API v1 is unavailable.");
+                    "Killing Blow Mastery is loaded, but execution-visual API v2 or killing-blow API v1 is unavailable.");
                 return false;
             }
 
-            _killingBlowMasteryTryGetExecutionVisualStateMethod =
-                tryGetStateMethod;
-            Logger.LogInfo(
-                "Killing Blow Mastery execution-preview integration is active.");
-            return true;
+            try
+            {
+                MethodInfo handlerMethod = GetType().GetMethod(
+                    nameof(OnKillingBlowMasteryResolved),
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                Delegate handler = Delegate.CreateDelegate(
+                    killingBlowResolvedEvent.EventHandlerType,
+                    this,
+                    handlerMethod);
+                killingBlowResolvedEvent.AddEventHandler(null, handler);
+                _killingBlowMasteryResolvedEvent = killingBlowResolvedEvent;
+                _killingBlowMasteryResolvedHandler = handler;
+                _killingBlowMasteryTryGetExecutionVisualStateMethod =
+                    tryGetStateMethod;
+                _killingBlowMasteryTryGetExecutionQualityMethod =
+                    tryGetQualityMethod;
+                Logger.LogInfo(
+                    "Killing Blow Mastery killing-blow and execution-preview integration is active.");
+                return true;
+            }
+            catch (Exception exception)
+            {
+                UnsubscribeKillingBlowMastery();
+                _killingBlowMasteryApiUnavailableForSession = true;
+                LogKillingBlowMasteryApiFailure(
+                    "Could not subscribe to Killing Blow Mastery feedback: "
+                    + exception.Message);
+                return false;
+            }
         }
 
         private bool TryReadExecutionVisualState(
@@ -4557,7 +4602,7 @@ namespace DishonoredDynamicCrosshair
             catch (Exception exception)
             {
                 _killingBlowMasteryApiUnavailableForSession = true;
-                _killingBlowMasteryTryGetExecutionVisualStateMethod = null;
+                UnsubscribeKillingBlowMastery();
                 LogKillingBlowMasteryApiFailure(
                     "Could not read Killing Blow Mastery execution state: "
                     + exception.Message);
@@ -4567,35 +4612,41 @@ namespace DishonoredDynamicCrosshair
 
         private bool TryGetExecutionKillingBlowTier(
             object target,
-            out int tier)
+            out int tier,
+            out float quality01)
         {
             tier = 0;
-            if (!ResolveSteelAndBoneHitFeedbackApi()
-                || _steelAndBoneTryGetKillingBlowQualityMethod == null)
+            quality01 = 0f;
+            if (!ResolveKillingBlowMasteryExecutionVisualApi())
             {
                 return false;
             }
 
-            object[] arguments = { target, 0, 0.0f };
+            object[] qualityArguments = { target, 0, 0.0f };
             try
             {
-                object result = _steelAndBoneTryGetKillingBlowQualityMethod.Invoke(
-                    null,
-                    arguments);
-                if (!(result is bool) || !(bool)result)
+                object qualityResult =
+                    _killingBlowMasteryTryGetExecutionQualityMethod.Invoke(
+                        null,
+                        qualityArguments);
+                if (!(qualityResult is bool) || !(bool)qualityResult)
                 {
                     return false;
                 }
 
                 tier = Mathf.Clamp(Convert.ToInt32(
-                    arguments[1],
+                    qualityArguments[1],
                     CultureInfo.InvariantCulture), 1, 4);
+                quality01 = Mathf.Clamp01(Convert.ToSingle(
+                    qualityArguments[2], CultureInfo.InvariantCulture));
                 return true;
             }
             catch (Exception exception)
             {
-                LogSteelAndBoneApiFailure(
-                    "Could not resolve execution target corpse quality: "
+                _killingBlowMasteryApiUnavailableForSession = true;
+                UnsubscribeKillingBlowMastery();
+                LogKillingBlowMasteryApiFailure(
+                    "Could not read Killing Blow Mastery's execution corpse quality: "
                     + exception.Message);
                 return false;
             }
@@ -4603,7 +4654,9 @@ namespace DishonoredDynamicCrosshair
 
         private void UpdateExecutionPresentation()
         {
-            if (_killingBlowOverlaysEnabled == null
+            if (_steelAndBoneHitMarkersEnabled == null
+                || !_steelAndBoneHitMarkersEnabled.Value
+                || _killingBlowOverlaysEnabled == null
                 || !_killingBlowOverlaysEnabled.Value)
             {
                 ClearExecutionPreview();
@@ -4639,7 +4692,7 @@ namespace DishonoredDynamicCrosshair
             if (changedExecution)
             {
                 int tier;
-                if (!TryGetExecutionKillingBlowTier(target, out tier))
+                if (!TryGetExecutionKillingBlowTier(target, out tier, out float quality01))
                 {
                     ClearExecutionPreview();
                     return;
@@ -4648,6 +4701,7 @@ namespace DishonoredDynamicCrosshair
                 _executionPreviewActive = true;
                 _executionPreviewTarget = target;
                 _executionPreviewTier = tier;
+                _executionPreviewQuality01 = quality01;
                 _executionPreviewSequence = sequence;
                 _executionHandoffStarted = false;
                 _pendingExecutionKillingBlow = null;
@@ -4668,20 +4722,21 @@ namespace DishonoredDynamicCrosshair
 
             if (phase == ExecutionPhaseActive
                 && targetDeathConfirmed
-                && !_executionHandoffStarted
-                && _pendingExecutionKillingBlow != null)
+                && progress01 >= ExecutionHandoffProgress
+                && !_executionHandoffStarted)
             {
                 _executionHandoffStarted = true;
-                StartKillingBlowHitMarker(_pendingExecutionKillingBlow);
+                StartExecutionCompletionHitMarker(
+                    _pendingExecutionKillingBlow);
             }
 
             if (phase == ExecutionPhaseCompleted)
             {
                 if (targetDeathConfirmed
-                    && !_executionHandoffStarted
-                    && _pendingExecutionKillingBlow != null)
+                    && !_executionHandoffStarted)
                 {
-                    StartKillingBlowHitMarker(_pendingExecutionKillingBlow);
+                    StartExecutionCompletionHitMarker(
+                        _pendingExecutionKillingBlow);
                 }
                 _lastCompletedExecutionSequence = sequence;
                 ClearExecutionPreview();
@@ -4729,6 +4784,7 @@ namespace DishonoredDynamicCrosshair
                 GetCanvasScaleFactor());
             float size = Mathf.Clamp(_baseSizePixels.Value, 4f, 256f)
                 * Mathf.Clamp(_killingBlowSizeMultiplier.Value, 0.5f, 3f)
+                * GetQualityVisualScale(_executionPreviewQuality01)
                 * unitConversion;
             ReticleAsset baseAsset;
             _hitMarkerAssets.TryGetValue(
@@ -4785,72 +4841,192 @@ namespace DishonoredDynamicCrosshair
             Logger.LogWarning(message);
         }
 
-        private void OnSteelAndBoneHitResolved(
-            float effectivenessMultiplier,
-            float visualEffectivenessMultiplier,
-            bool immune,
-            bool critical,
-            bool weakSpot,
-            bool damageOverTime,
-            bool playerAttack,
-            string color,
-            float damageNumberDurationSeconds)
+        private static object ReadApiSnapshotMember(
+            object snapshot,
+            string memberName)
         {
+            if (snapshot == null || string.IsNullOrEmpty(memberName))
+            {
+                return null;
+            }
+
+            const BindingFlags flags = BindingFlags.Instance
+                | BindingFlags.Public;
+            PropertyInfo property = snapshot.GetType().GetProperty(
+                memberName,
+                flags);
+            if (property != null && property.CanRead)
+            {
+                return property.GetValue(snapshot, null);
+            }
+            FieldInfo field = snapshot.GetType().GetField(
+                memberName,
+                flags);
+            return field == null ? null : field.GetValue(snapshot);
+        }
+
+        private static bool ReadApiSnapshotBool(
+            object snapshot,
+            string memberName,
+            bool fallback)
+        {
+            try
+            {
+                object value = ReadApiSnapshotMember(snapshot, memberName);
+                return value == null
+                    ? fallback
+                    : Convert.ToBoolean(value, CultureInfo.InvariantCulture);
+            }
+            catch
+            {
+                return fallback;
+            }
+        }
+
+        private static int ReadApiSnapshotInt(
+            object snapshot,
+            string memberName,
+            int fallback)
+        {
+            try
+            {
+                object value = ReadApiSnapshotMember(snapshot, memberName);
+                return value == null
+                    ? fallback
+                    : Convert.ToInt32(value, CultureInfo.InvariantCulture);
+            }
+            catch
+            {
+                return fallback;
+            }
+        }
+
+        private static float ReadApiSnapshotFloat(
+            object snapshot,
+            string memberName,
+            float fallback)
+        {
+            try
+            {
+                object value = ReadApiSnapshotMember(snapshot, memberName);
+                float converted = value == null
+                    ? fallback
+                    : Convert.ToSingle(value, CultureInfo.InvariantCulture);
+                return float.IsNaN(converted) || float.IsInfinity(converted)
+                    ? fallback
+                    : converted;
+            }
+            catch
+            {
+                return fallback;
+            }
+        }
+
+        private void OnSteelAndBoneHitResolved(object snapshot)
+        {
+            object target = ReadApiSnapshotMember(snapshot, "Target");
+            object damage = ReadApiSnapshotMember(snapshot, "Damage");
+            bool playerAttack = ReadApiSnapshotBool(
+                snapshot,
+                "PlayerAttack",
+                false);
             if (_enabled == null
                 || !_enabled.Value
                 || _steelAndBoneHitMarkersEnabled == null
                 || !_steelAndBoneHitMarkersEnabled.Value
-                || (playerAttack
-                    && _executionPreviewActive
-                    && (_executionPreviewPhase == ExecutionPhaseActive
-                        || _executionPreviewPhase == ExecutionPhaseCompleted))
                 || !ShouldAcceptHitMarker(playerAttack))
             {
                 return;
             }
 
-            float durationMultiplier = Mathf.Clamp(
-                _hitMarkerDurationMultiplier.Value,
-                0.1f,
-                2f);
-            float duration = Mathf.Clamp(
-                damageNumberDurationSeconds,
-                0.05f,
-                10f)
-                * durationMultiplier;
+            PendingKillingBlowFeedback feedback =
+                new PendingKillingBlowFeedback
+                {
+                    Target = target,
+                    Damage = damage,
+                    VisualEffectiveness = ReadApiSnapshotFloat(
+                        snapshot,
+                        "VisualEffectivenessMultiplier",
+                        1.0f),
+                    Immune = ReadApiSnapshotBool(
+                        snapshot,
+                        "Immune",
+                        false),
+                    Critical = ReadApiSnapshotBool(
+                        snapshot,
+                        "Critical",
+                        false),
+                    WeakSpot = ReadApiSnapshotBool(
+                        snapshot,
+                        "WeakSpot",
+                        false),
+                    DamageOverTime = ReadApiSnapshotBool(
+                        snapshot,
+                        "DamageOverTime",
+                        false),
+                    PlayerAttack = playerAttack,
+                    SteelAndBone = true,
+                    Color = Convert.ToString(
+                        ReadApiSnapshotMember(snapshot, "Color"),
+                        CultureInfo.InvariantCulture),
+                    Duration = ReadApiSnapshotFloat(
+                        snapshot,
+                        "DurationSeconds",
+                        StandaloneExecutionCompletionDurationSeconds)
+                };
+            bool targetHealthDepleted = ReadApiSnapshotBool(
+                snapshot,
+                "TargetHealthDepleted",
+                false);
+            if (targetHealthDepleted
+                && ResolveKillingBlowMasteryExecutionVisualApi())
+            {
+                PendingKillingBlowFeedback killingBlow =
+                    ConsumePendingKillingBlowFeedback(target, damage);
+                if (killingBlow != null)
+                {
+                    feedback.Tier = killingBlow.Tier;
+                    feedback.Quality01 = killingBlow.Quality01;
+                    feedback.PlayerAttack = killingBlow.PlayerAttack;
+                    HandleKillingBlowFeedback(feedback);
+                    return;
+                }
 
-            _activeHitMarkerFrame = ResolveHitMarkerFrame(
-                visualEffectivenessMultiplier,
-                immune);
-            _activeHitMarkerCritical = critical;
-            _activeHitMarkerWeakSpot = weakSpot;
-            _activeHitMarkerDamageOverTime = damageOverTime;
-            _activeHitMarkerPlayerAttack = playerAttack;
-            _activeKillingBlowTier = 0;
-            _activeHitMarkerColor = ParseColor(color);
-            _activeHitMarkerStartedAt = Time.unscaledTime;
-            _activeHitMarkerEndsAt = _activeHitMarkerStartedAt + duration;
-            _hitMarkerActive = true;
-            ApplyReticleState();
+                _pendingLethalHitFeedback = feedback;
+                _pendingLethalHitDamage = damage;
+                _pendingLethalHitExpiresAt = Time.unscaledTime
+                    + KillingBlowCorrelationSeconds;
+                return;
+            }
+
+            if (playerAttack
+                && _executionPreviewActive
+                && (_executionPreviewPhase == ExecutionPhaseActive
+                    || _executionPreviewPhase == ExecutionPhaseCompleted))
+            {
+                return;
+            }
+
+            StartResolvedHitMarker(feedback);
         }
 
-        private void OnSteelAndBoneTargetedKillingBlowResolved(
-            object target,
-            int tier,
-            float quality01,
-            float visualEffectiveness,
-            bool immune,
-            bool critical,
-            bool weakSpot,
-            bool damageOverTime,
-            bool playerAttack,
-            string color,
-            float duration)
+        private void OnKillingBlowMasteryResolved(object snapshot)
         {
+            object target = ReadApiSnapshotMember(snapshot, "Target");
+            object damage = ReadApiSnapshotMember(snapshot, "Damage");
+            int tier = Mathf.Clamp(
+                ReadApiSnapshotInt(snapshot, "QualityTier", 0),
+                0,
+                4);
+            int sourceKind = ReadApiSnapshotInt(snapshot, "SourceKind", 0);
+            bool playerAttack = sourceKind == 1;
             if (_enabled == null
                 || !_enabled.Value
                 || _steelAndBoneHitMarkersEnabled == null
                 || !_steelAndBoneHitMarkersEnabled.Value
+                || _killingBlowOverlaysEnabled == null
+                || !_killingBlowOverlaysEnabled.Value
+                || (sourceKind != 1 && sourceKind != 2)
                 || !ShouldAcceptHitMarker(playerAttack))
             {
                 return;
@@ -4858,35 +5034,214 @@ namespace DishonoredDynamicCrosshair
 
             UpdateExecutionPresentation();
             PendingKillingBlowFeedback feedback =
-                new PendingKillingBlowFeedback
+                ConsumePendingLethalHitFeedback(target, damage);
+            bool enrichedBySteelAndBone = feedback != null;
+            if (feedback == null)
+            {
+                feedback = new PendingKillingBlowFeedback
                 {
                     Target = target,
-                    Tier = tier,
-                    VisualEffectiveness = visualEffectiveness,
-                    Immune = immune,
-                    Critical = critical,
-                    WeakSpot = weakSpot,
-                    DamageOverTime = damageOverTime,
+                    Damage = damage,
+                    VisualEffectiveness = 1.0f,
                     PlayerAttack = playerAttack,
-                    Color = color,
-                    Duration = duration
+                    Color = "#8C0003FF",
+                    Duration = StandaloneExecutionCompletionDurationSeconds
                 };
+            }
+            feedback.Target = target;
+            feedback.Damage = damage;
+            feedback.Tier = tier;
+            feedback.Quality01 = Mathf.Clamp01(
+                ReadApiSnapshotFloat(snapshot, "Quality01", 0f));
+            feedback.PlayerAttack = playerAttack;
+            if (!enrichedBySteelAndBone
+                && _steelAndBoneHitResolvedEvent != null
+                && _steelAndBoneHitResolvedHandler != null)
+            {
+                _pendingKillingBlowFeedback = feedback;
+                _pendingKillingBlowExpiresAt = Time.unscaledTime
+                    + KillingBlowCorrelationSeconds;
+                return;
+            }
+
+            HandleKillingBlowFeedback(feedback);
+        }
+
+        private void HandleKillingBlowFeedback(
+            PendingKillingBlowFeedback feedback)
+        {
+            object target = feedback.Target;
             if (_executionPreviewActive
                 && ReferenceEquals(target, _executionPreviewTarget)
                 && (_executionPreviewPhase == ExecutionPhaseActive
                     || _executionPreviewPhase == ExecutionPhaseCompleted))
             {
                 _pendingExecutionKillingBlow = feedback;
+                if (_executionHandoffStarted)
+                {
+                    if (feedback.SteelAndBone)
+                    {
+                        StartKillingBlowHitMarker(feedback);
+                    }
+                    return;
+                }
                 if (_executionPreviewDeathConfirmed
+                    && _executionPreviewProgress01
+                        >= ExecutionHandoffProgress
                     && !_executionHandoffStarted)
                 {
                     _executionHandoffStarted = true;
-                    StartKillingBlowHitMarker(feedback);
+                    StartExecutionCompletionHitMarker(feedback);
                 }
                 return;
             }
 
             StartKillingBlowHitMarker(feedback);
+        }
+
+        private PendingKillingBlowFeedback ConsumePendingKillingBlowFeedback(
+            object target,
+            object damage)
+        {
+            PendingKillingBlowFeedback feedback =
+                _pendingKillingBlowFeedback;
+            if (feedback == null
+                || Time.unscaledTime > _pendingKillingBlowExpiresAt
+                || (damage != null
+                    && feedback.Damage != null
+                    && !ReferenceEquals(damage, feedback.Damage))
+                || ((damage == null || feedback.Damage == null)
+                    && !ReferenceEquals(target, feedback.Target)))
+            {
+                return null;
+            }
+
+            ClearPendingKillingBlowFeedback();
+            return feedback;
+        }
+
+        private PendingKillingBlowFeedback ConsumePendingLethalHitFeedback(
+            object target,
+            object damage)
+        {
+            PendingKillingBlowFeedback feedback =
+                _pendingLethalHitFeedback;
+            if (feedback == null
+                || Time.unscaledTime > _pendingLethalHitExpiresAt
+                || (damage != null
+                    && _pendingLethalHitDamage != null
+                    && !ReferenceEquals(damage, _pendingLethalHitDamage))
+                || ((damage == null || _pendingLethalHitDamage == null)
+                    && !ReferenceEquals(target, feedback.Target)))
+            {
+                return null;
+            }
+
+            ClearPendingLethalHitFeedback();
+            return feedback;
+        }
+
+        private void FlushPendingLethalHitFeedback()
+        {
+            if (_pendingLethalHitFeedback == null
+                || Time.unscaledTime < _pendingLethalHitExpiresAt)
+            {
+                return;
+            }
+
+            PendingKillingBlowFeedback feedback =
+                _pendingLethalHitFeedback;
+            ClearPendingLethalHitFeedback();
+            if (_enabled != null
+                && _enabled.Value
+                && ShouldAcceptHitMarker(feedback.PlayerAttack))
+            {
+                StartResolvedHitMarker(feedback);
+            }
+        }
+
+        private void FlushPendingKillingBlowFeedback()
+        {
+            if (_pendingKillingBlowFeedback == null
+                || Time.unscaledTime < _pendingKillingBlowExpiresAt)
+            {
+                return;
+            }
+
+            PendingKillingBlowFeedback feedback =
+                _pendingKillingBlowFeedback;
+            ClearPendingKillingBlowFeedback();
+            if (_enabled != null
+                && _enabled.Value
+                && _steelAndBoneHitMarkersEnabled != null
+                && _steelAndBoneHitMarkersEnabled.Value
+                && ShouldAcceptHitMarker(feedback.PlayerAttack))
+            {
+                HandleKillingBlowFeedback(feedback);
+            }
+        }
+
+        private void ClearPendingLethalHitFeedback()
+        {
+            _pendingLethalHitFeedback = null;
+            _pendingLethalHitDamage = null;
+            _pendingLethalHitExpiresAt = 0.0f;
+        }
+
+        private void ClearPendingKillingBlowFeedback()
+        {
+            _pendingKillingBlowFeedback = null;
+            _pendingKillingBlowExpiresAt = 0.0f;
+        }
+
+        private void StartResolvedHitMarker(
+            PendingKillingBlowFeedback feedback)
+        {
+            float durationMultiplier = Mathf.Clamp(
+                _hitMarkerDurationMultiplier.Value,
+                0.1f,
+                2f);
+            float duration = Mathf.Clamp(
+                feedback.Duration,
+                0.05f,
+                10f)
+                * durationMultiplier;
+
+            _activeHitMarkerFrame = ResolveHitMarkerFrame(
+                feedback.VisualEffectiveness,
+                feedback.Immune);
+            _activeHitMarkerCritical = feedback.Critical;
+            _activeHitMarkerWeakSpot = feedback.WeakSpot;
+            _activeHitMarkerDamageOverTime = feedback.DamageOverTime;
+            _activeHitMarkerPlayerAttack = feedback.PlayerAttack;
+            _activeKillingBlowTier = 0;
+            _activeHitMarkerColor = ParseColor(feedback.Color);
+            _activeHitMarkerStartedAt = Time.unscaledTime;
+            _activeHitMarkerEndsAt = _activeHitMarkerStartedAt + duration;
+            _hitMarkerActive = true;
+            ApplyReticleState();
+        }
+
+        private void StartExecutionCompletionHitMarker(
+            PendingKillingBlowFeedback feedback)
+        {
+            if (feedback != null)
+            {
+                StartKillingBlowHitMarker(feedback);
+                return;
+            }
+
+            StartKillingBlowHitMarker(
+                new PendingKillingBlowFeedback
+                {
+                    Target = _executionPreviewTarget,
+                    Tier = _executionPreviewTier,
+                    Quality01 = _executionPreviewQuality01,
+                    VisualEffectiveness = 1.0f,
+                    PlayerAttack = true,
+                    Color = "#8C0003FF",
+                    Duration = StandaloneExecutionCompletionDurationSeconds
+                });
         }
 
         private void StartKillingBlowHitMarker(
@@ -4908,6 +5263,7 @@ namespace DishonoredDynamicCrosshair
             _activeHitMarkerDamageOverTime = feedback.DamageOverTime;
             _activeHitMarkerPlayerAttack = feedback.PlayerAttack;
             _activeKillingBlowTier = Mathf.Clamp(feedback.Tier, 0, 4);
+            _activeKillingBlowQuality01 = feedback.Quality01;
             _activeHitMarkerColor = new Color32(0x8C, 0x00, 0x03, 0xFF);
             _activeHitMarkerStartedAt = Time.unscaledTime;
             _activeHitMarkerEndsAt = _activeHitMarkerStartedAt
@@ -5084,6 +5440,8 @@ namespace DishonoredDynamicCrosshair
                 GetCanvasScaleFactor());
             float size = Mathf.Clamp(_baseSizePixels.Value, 4f, 256f)
                 * Mathf.Clamp(sizeMultiplier, 0.5f, 3f)
+                * (_activeKillingBlowTier >= 1
+                    ? GetQualityVisualScale(_activeKillingBlowQuality01) : 1f)
                 * unitConversion;
             _hitMarkerRootRect.sizeDelta = new Vector2(size, size);
             _hitMarkerRootRect.anchoredPosition = Vector2.zero;
@@ -5154,6 +5512,12 @@ namespace DishonoredDynamicCrosshair
 
             float settle = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(progress / 0.2f));
             float scale = Mathf.Lerp(HitMarkerInitialScale, 1f, settle);
+            if (_activeKillingBlowTier >= 1)
+            {
+                scale = Mathf.Min(scale,
+                    GetQualityVisualScale(1f)
+                        / GetQualityVisualScale(_activeKillingBlowQuality01));
+            }
             if (_hitMarkerRootRect != null)
             {
                 _hitMarkerRootRect.localScale = new Vector3(scale, scale, 1f);
@@ -5206,8 +5570,7 @@ namespace DishonoredDynamicCrosshair
 
         private void UnsubscribeSteelAndBoneHitFeedback()
         {
-            if (_steelAndBoneHitResolvedEvent == null
-                && _steelAndBoneTargetedKillingBlowResolvedEvent == null)
+            if (_steelAndBoneHitResolvedEvent == null)
             {
                 return;
             }
@@ -5221,13 +5584,6 @@ namespace DishonoredDynamicCrosshair
                         null,
                         _steelAndBoneHitResolvedHandler);
                 }
-                if (_steelAndBoneTargetedKillingBlowResolvedEvent != null
-                    && _steelAndBoneTargetedKillingBlowResolvedHandler != null)
-                {
-                    _steelAndBoneTargetedKillingBlowResolvedEvent.RemoveEventHandler(
-                        null,
-                        _steelAndBoneTargetedKillingBlowResolvedHandler);
-                }
             }
             catch (Exception exception)
             {
@@ -5238,9 +5594,35 @@ namespace DishonoredDynamicCrosshair
 
             _steelAndBoneHitResolvedEvent = null;
             _steelAndBoneHitResolvedHandler = null;
-            _steelAndBoneTargetedKillingBlowResolvedEvent = null;
-            _steelAndBoneTargetedKillingBlowResolvedHandler = null;
-            _steelAndBoneTryGetKillingBlowQualityMethod = null;
+            ClearPendingLethalHitFeedback();
+            FlushPendingKillingBlowFeedback();
+        }
+
+        private void UnsubscribeKillingBlowMastery()
+        {
+            if (_killingBlowMasteryResolvedEvent != null
+                && _killingBlowMasteryResolvedHandler != null)
+            {
+                try
+                {
+                    _killingBlowMasteryResolvedEvent.RemoveEventHandler(
+                        null,
+                        _killingBlowMasteryResolvedHandler);
+                }
+                catch (Exception exception)
+                {
+                    LogKillingBlowMasteryApiFailure(
+                        "Could not unsubscribe from Killing Blow Mastery feedback: "
+                        + exception.Message);
+                }
+            }
+
+            _killingBlowMasteryResolvedEvent = null;
+            _killingBlowMasteryResolvedHandler = null;
+            _killingBlowMasteryTryGetExecutionVisualStateMethod = null;
+            _killingBlowMasteryTryGetExecutionQualityMethod = null;
+            _pendingExecutionKillingBlow = null;
+            ClearPendingKillingBlowFeedback();
         }
 
         private Color ParseColor(string colorText)
@@ -6362,6 +6744,8 @@ namespace DishonoredDynamicCrosshair
 
             ResolveSteelAndBoneHitFeedbackApi();
             UpdateExecutionPresentation();
+            FlushPendingLethalHitFeedback();
+            FlushPendingKillingBlowFeedback();
             bool backstabReady = ReadAmbushIntegrityBackstabReady();
             if (backstabReady != _currentBackstabReady)
             {
@@ -6566,12 +6950,16 @@ namespace DishonoredDynamicCrosshair
                 _hitMarkerActive = false;
                 ClearExecutionPreview();
                 UnsubscribeSteelAndBoneHitFeedback();
+                UnsubscribeKillingBlowMastery();
             }
             else
             {
                 _steelAndBoneApiUnavailableForSession = false;
                 _nextSteelAndBoneApiResolveTime = 0f;
                 ResolveSteelAndBoneHitFeedbackApi();
+                _killingBlowMasteryApiUnavailableForSession = false;
+                _nextKillingBlowMasteryApiResolveTime = 0f;
+                ResolveKillingBlowMasteryExecutionVisualApi();
             }
 
             ApplyReticleState();
@@ -6733,6 +7121,7 @@ namespace DishonoredDynamicCrosshair
         {
             UnregisterSettingHandlers();
             UnsubscribeSteelAndBoneHitFeedback();
+            UnsubscribeKillingBlowMastery();
             RestoreTargetDetectionRange();
 
             if (_harmony != null)
@@ -6928,13 +7317,16 @@ namespace DishonoredDynamicCrosshair
         private sealed class PendingKillingBlowFeedback
         {
             internal object Target;
+            internal object Damage;
             internal int Tier;
+            internal float Quality01;
             internal float VisualEffectiveness;
             internal bool Immune;
             internal bool Critical;
             internal bool WeakSpot;
             internal bool DamageOverTime;
             internal bool PlayerAttack;
+            internal bool SteelAndBone;
             internal string Color;
             internal float Duration;
         }

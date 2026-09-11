@@ -5,7 +5,7 @@ Version 1.3.5
 
 Platforms: Windows and Linux through Proton.
 
-No Player Light is a standalone BepInEx 5 Mono plugin for Tainted Grail: The
+No Player Light is a standalone [BepInEx 5 Mono](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description) plugin for Tainted Grail: The
 Fall of Avalon.
 
 Short Description

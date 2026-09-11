@@ -177,7 +177,7 @@ FoA Mod Manager's final [b]Import Previous Settings[/b] tab shows the current an
 [heading][color=#C94A4A][size=5]Requirements[/size][/color][/heading]
 [list]
 [*][b]Tainted Grail: The Fall of Avalon[/b] on the Mono branch.[/*]
-[*][b]BepInEx 5 for the Mono build[/b].[/*]
+[*][b][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description]BepInEx 5[/url] for the Mono build[/b].[/*]
 [*]Supports Windows and Linux.[/*]
 [/list]
 

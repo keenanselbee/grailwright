@@ -93,7 +93,7 @@ Manager while keeping the existing ks.tgfoa.wyrd-sight-addon.cfg config path.
 It uses ConfigSchemaVersion 4. Older configs are backed up and a fresh
 default config is regenerated when the schema changes.
 
-Requires BepInEx 5 Mono and Wyrd Sight 1.2.0. Quest-giver highlighting is
+Requires [BepInEx 5 Mono](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description) and Wyrd Sight 1.2.0. Quest-giver highlighting is
 standalone inside WyrdSightAddon.dll; AvalonUntold.dll is not required or shipped.
 
 PREVIOUS SETTINGS

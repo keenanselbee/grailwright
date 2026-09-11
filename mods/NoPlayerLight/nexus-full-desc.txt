@@ -34,7 +34,7 @@ BepInEx/plugins/NoPlayerLight/NoPlayerLight.dll[/code]
 [heading][color=#C94A4A][size=5]Requirements[/size][/color][/heading]
 [list]
 [*]Tainted Grail: The Fall of Avalon on the Mono branch.[/*]
-[*]BepInEx 5 for the Mono build.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description]BepInEx 5[/url] for the Mono build.[/*]
 [*]Supports Windows and Linux.[/*]
 [/list]
 

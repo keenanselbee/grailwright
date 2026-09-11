@@ -20,7 +20,7 @@ Requirements
 ------------
 
   Tainted Grail: The Fall of Avalon Mono branch
-  BepInEx 5 Mono
+  [BepInEx 5 Mono](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description)
   Global Illumination 1.0.0 or compatible
 
 Default profiles

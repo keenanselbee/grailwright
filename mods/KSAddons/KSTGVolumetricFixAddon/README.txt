@@ -25,7 +25,7 @@ Requirements
 ------------
 
   Tainted Grail: The Fall of Avalon Mono branch
-  BepInEx 5 Mono
+  [BepInEx 5 Mono](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description)
   Better Volumetric Fog 1.0.2-mono or compatible
 
 Default behavior

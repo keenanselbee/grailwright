@@ -15,7 +15,7 @@ Current addon folders:
 
 Original mod targets:
 
-- Better Movement Addon 0.2.2: for Better Movement 1.3.0. It adds
+- Better Movement Addon 0.2.4: for Better Movement 1.3.0. It adds
   terrain-aware positional slide audio, including continuing downhill slides,
   live surface transitions, and edited terrain Foley, plus optional one-second
   combat blending plus progressive options to halve or suppress speed bonuses,

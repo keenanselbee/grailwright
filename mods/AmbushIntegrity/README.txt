@@ -61,7 +61,7 @@ and BepInEx diagnostics continue to work.
 Compatibility
 -------------
 
-- BepInEx 5 Mono is required.
+- [BepInEx 5 Mono](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description) is required.
 - Dishonored Dynamic Crosshair can show the optional backstab-ready dagger overlay without duplicating stealth rules.
 - Steel and Bone composes deterministically: Ambush Integrity scales normal footstep strength by armor while Steel and Bone independently scales hearing range by difficulty. On their shared damage hook, Ambush Integrity adds any preserved sneak bonus first, then Steel and Bone applies its final player-damage and material multipliers regardless of plugin load order.
 - Mods that patch the same health, backstab, or NPC alert methods may need load-order testing.

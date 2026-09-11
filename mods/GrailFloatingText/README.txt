@@ -3,7 +3,7 @@ Version 2.6.3
 
 Platforms: Windows and Linux through Proton.
 
-Grail Floating Text is a shared BepInEx 5 Mono floating text overlay any
+Grail Floating Text is a shared [BepInEx 5 Mono](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description) floating text overlay any
 Tainted Grail: The Fall of Avalon mod author can use.
 
 It stacks active messages instead of letting multiple mod messages draw on top

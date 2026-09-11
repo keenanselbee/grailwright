@@ -16,16 +16,16 @@ page when one is known; addon rows also include the parent Nexus mod they patch.
 | --- | --- | --- |
 | [Ambush Integrity - Stealth Overhaul](mods/AmbushIntegrity) | 0.1.8 | Unpublished |
 | [Glorious UI](mods/GloriousUI) | 1.7.6 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/248) |
-| [Blood Magic Expansion](mods/BloodMagicExpansion) | 3.2.8 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/224) |
+| [Blood Magic Expansion](mods/BloodMagicExpansion) | 3.2.9 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/224) |
 | [Deeds of Avalon - Character Statistics](mods/DeedsOfAvalon) | 1.9.4 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/277) |
-| [Dishonored Dynamic Crosshair](mods/DishonoredDynamicCrosshair) | 3.6.7 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223) |
+| [Dishonored Dynamic Crosshair](mods/DishonoredDynamicCrosshair) | 3.7.4 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223) |
 | [Enemy Respawn Control](mods/EnemyRespawnControl) | 2.2.2 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/240) |
-| [Eyes in the Dark - Wyrdnight Overhaul](mods/EyesInTheDark) | 1.4.0 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/254) |
-| [First Person Arms Adjuster](mods/FirstPersonArmsAdjuster) | 0.9.2 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/263) |
+| [Eyes in the Dark - Wyrdnight Overhaul](mods/EyesInTheDark) | 1.4.4 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/254) |
+| [First Person Arms Adjuster](mods/FirstPersonArmsAdjuster) | 1.0.4 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/263) |
 | [Grail Floating Text](mods/GrailFloatingText) | 2.6.3 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247) |
-| [Killing Blow Mastery](mods/KillingBlowMastery) | 2.0.1 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/234) |
-| [King's Elegy - Main Menu Music](mods/KingsElegyMainMenuMusic) | 2.2.3 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/230) |
-| [KS Better Movement Addon](mods/KSAddons/KSBetterMovementAddon) | 0.2.2 | [KS Addons](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/225); targets [Better Movement](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/102) |
+| [Killing Blow Mastery](mods/KillingBlowMastery) | 2.0.7 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/234) |
+| [King's Elegy - Main Menu Music](mods/KingsElegyMainMenuMusic) | 2.2.6 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/230) |
+| [KS Better Movement Addon](mods/KSAddons/KSBetterMovementAddon) | 0.2.4 | [KS Addons](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/225); targets [Better Movement](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/102) |
 | [KS Better Volumetric Fog Addon](mods/KSAddons/KSTGVolumetricFixAddon) | 0.1.3 | [KS Addons](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/225); targets [Better Volumetric Fog](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/145) |
 | [KS Persistent Corpses Addon](mods/KSAddons/KSPersistentCorpsesAddon) | 1.1.1 | [KS Addons](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/225); targets [Persistent Corpses](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/228) |
 | [KS All Lights Cast Shadows Addon](mods/KSAddons/KSTGAllLightsCastShadowsAddon) | 2.1.2 | [KS Addons](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/225); targets [All Lights Cast Shadows](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/133) |
@@ -33,9 +33,10 @@ page when one is known; addon rows also include the parent Nexus mod they patch.
 | [KS Global Illumination Addon](mods/KSAddons/KSTGGlobalIlluminationAddon) | 0.1.9 | [KS Addons](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/225); targets [Global Illumination](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/134) |
 | [KS Wyrd Sight Addon](mods/KSAddons/KSWyrdSightAddon) | 1.2.8 | [KS Addons](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/225); targets [Wyrd Sight](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/94) |
 | [No Player Light](mods/NoPlayerLight) | 1.3.5 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/238) |
-| [Battlecry Voice Tuner](mods/BattlecryVoiceTuner) | 1.4.3 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/252) |
-| [Soul and Service - Summon Overhaul](mods/SoulAndService) | 3.3.7 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/290) |
-| [Steel and Bone - Expanded Combat and Difficulty](mods/SteelAndBone) | 4.2.6 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/241) |
+| [Battlecry Voice Tuner](mods/BattlecryVoiceTuner) | 1.4.6 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/252) |
+| [Reference Creature Spawner](mods/ReferenceCreatureSpawner) | 0.2.8 | Local diagnostic utility; source under `tools/reference-creature-spawner` |
+| [Soul and Service - Summon Overhaul](mods/SoulAndService) | 3.7.3 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/290) |
+| [Steel and Bone - Expanded Combat and Difficulty](mods/SteelAndBone) | 4.3.2 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/241) |
 | [Torchlight Rekindled](mods/TorchlightRekindled) | 0.4.4 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/272) |
 | [Ultrawide Fixes](mods/UltrawideFixes) | 1.1.1 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/239) |
 | [Versatile Weapons - Dynamic Grip](mods/VersatileWeapons) | 0.9.2 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/276) |
@@ -150,16 +151,22 @@ running a mod compile script:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Build-Mod.ps1 -Mod NoPlayerLight -SkipCompile
 ```
 
-This creates a readable archive and staged Vortex variant such as
-`Blood Magic Expansion 2.0.7.zip` and
-`%APPDATA%\Vortex\taintedgrailthefallofavalon\mods\Blood Magic Expansion 2.0.7`.
-The payload inside both remains the compact plugin folder, such as
-`BloodMagicExpansion`. If the mod is already enabled, the Vortex extension
-disables its older variant, enables the newly staged version, and deploys it.
-A fully disabled mod stays disabled. If Vortex is unavailable, the fresh
-activation request remains queued and the build reports that activation is
-pending. If that exact version folder already exists, the script stops instead
-of overwriting it.
+This creates a readable archive such as `Blood Magic Expansion 2.0.7.zip` and
+submits its verified payload to Vortex Development Bridge. VDB registers an
+immutable staging variant identified by project, package, and content hash; the
+payload remains the compact `BloodMagicExpansion` plugin folder. Ordinary builds
+are explicitly stage-only and never change the active variant or deploy. Distinct
+same-version development payloads can coexist without overwriting one another.
+If Vortex is unavailable, the expiring request remains queued and the build
+reports it as pending. The build-to-stage mapping is retained under the ignored
+`.vdb\stage-receipts` directory, not scratch storage, so later publication can
+still bind the exact staged bytes after `.codex-temp` cleanup.
+
+Configure the ignored `vdb.local.json` with the Vortex Development Bridge checkout,
+or set `VORTEX_DEVELOPMENT_BRIDGE_ROOT`. The versioned client comes from the
+bridge's latest verified build. The tracked `vdb.json` catalogs every authored
+package, its explicit default BepInEx plugin type, stage-only policy, and public
+Nexus page/file-group identity when applicable.
 
 For a Desktop-only zip, request the exception explicitly:
 
@@ -183,7 +190,19 @@ Chrome profile under `.codex-temp\nexus-browser-profile-chrome`. Chrome is the
 only supported browser path; run it with `-LoginOnly` when the profile needs a
 fresh Nexus login, then rerun with `-Save`.
 
-Nexus updates are serialized by a global `.codex-temp\locks\nexus.lock`.
+The browser editor, Chrome session management, API transport, and journaled uploader
+now live in the separate `@keenan/nexus-automation` package. Install its locked
+dependencies with `npm ci --ignore-scripts --no-audit --no-fund`, then configure this
+repository's ignored `nexus-automation.local.json` with an absolute `toolRoot`, or set
+`NEXUS_AUTOMATION_ROOT`. Node.js 22+ and installed Chrome are required. Existing
+commands and parameters remain; setup, recovery, and qualification are documented
+in that package's README. Sovereign can point to the same package without depending
+on Grailwright. Both consumers must share the package's `.local` state directory, or
+the same explicit `NEXUS_AUTOMATION_STATE_ROOT`, for cross-repository coordination.
+
+Nexus updates retain the repository `.codex-temp\locks\nexus.lock`. The shared
+package additionally locks the canonical remote page and Chrome profile across
+consumers, verifies browser ownership, and refuses occupied unowned debugging ports.
 `Publish-NexusMod.ps1` builds the archive before taking the global lock, then
 rereads the mod manifest, changelog, and Nexus metadata while it owns the lock
 before uploading. `Update-NexusDescription.ps1` takes the same lock before
@@ -192,6 +211,15 @@ reading description files or launching browser automation. The same
 waiting or stale-lock recovery. Publisher-built archives default to
 `.codex-temp\builds`; pass `-DestinationDirectory` only when a different output
 location is intentional.
+
+Upload attempts also retain `.nexus-automation/uploads/*.json` journals. Duplicate
+target labels (including archived uploads), source/archive drift, and uncertain
+POST outcomes block a fresh upload. The changelog baseline excludes inactive files;
+an explicit predecessor must be active. Grailwright records its immutable receipt
+at the shared engine's pre-changelog checkpoint, then resumes that journal to post
+the changelog. Never delete a journal to permit a retry. Shared CLI resume can finish
+a known safe remote stage but does not refresh Grailwright's local receipt/cache or
+Vortex promotion; reconcile those separately from the recorded immutable identity.
 
 Verified remote observations are recorded in the ignored
 `nexus-live-state.local.json` file. The snapshot keeps shared Nexus pages
@@ -221,57 +249,90 @@ they are separate from the freshness-oriented live-state audit cache. Keep the
 store available when cleaning `.codex-temp`, and do not hand-edit Vortex's own
 state database from it.
 
-Every ordinary Vortex stage queues local grouping metadata for the optional
-Grailwright Nexus Metadata extension. Separate version folders remain available
-for rollback, while their stable logical filename and configured Nexus page ID
-let Vortex display them under one mod row. Unpublished builds remain truthfully
-marked `grailwright-local` and never borrow a Nexus file ID. If an older variant
-is enabled when Vortex discovers a newly staged version, the extension disables
-the older variant, enables the new version, and performs one normal deployment.
-A fully disabled mod stays disabled. While Vortex is open, the extension also
-registers the new staging folder through Vortex's supported mod-creation event,
-so ordinary staging does not require a Vortex restart or manual refresh.
-When several versions are waiting, activation is collapsed to the highest semantic
-version in each enabled mod group and the settled batch is deployed once.
+Every ordinary Vortex stage goes through Vortex Development Bridge. Separate
+immutable builds remain available for rollback, while each package's canonical
+`logicalFileName` and configured Nexus page ID let Vortex group development,
+test, and published versions together. VDB continues to own records through the
+separate `vdbProjectId`, `vdbPackageId`, and `vdbBuildId` attributes; the visible
+logical filename is never sufficient proof of ownership. Local bytes are marked
+with VDB publication state `local` and never borrow a Nexus file ID.
+Activation, deployment, rollback, and batch deployment remain available as
+explicit VDB operations with an already-active profile; builds do not invoke them.
 
-Live version uploads then promote the exact staged release. The publisher
-compares every staged file with the uploaded archive before queuing it. The
-extension imports or reuses that archive through Vortex, verifies its Nexus
+Live version uploads then promote the exact staged release. The publisher binds
+the immutable Grailwright release receipt to the exact VDB build receipt. VDB
+compares every staged file with the uploaded archive, imports or reuses that
+archive through Vortex, verifies its Nexus
 lookup, links it to the existing staged version, and records the real page ID,
 numeric file ID, version, MD5, size, logical filename, and Nexus source through
 supported Vortex actions.
 
-Build and install the extension, then restart Vortex once:
+Promotion is queued only after the exact stage has completed. Temporary active-game
+or Nexus metadata-indexing conditions remain retryable inside VDB. To retry the
+receipt-backed handoff explicitly without uploading anything, run:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Build-VortexNexusMetadataExtension.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Install-VortexNexusMetadataExtension.ps1 -UpdateExisting
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Promote-VortexRelease.ps1 -Mod BattlecryVoiceTuner -Version 1.4.6
 ```
 
-Queue grouping metadata for existing staged versions, then check the active
-profile before creating or updating a collection:
+Build Vortex Development Bridge in its own checkout, install its verified ZIP,
+then restart Vortex once. Register Grailwright's catalog with the compatibility
+entry point:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Update-VortexStagedModGrouping.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Update-VortexStagedModGrouping.ps1 -Mod BattlecryVoiceTuner -Repair
+```
+
+Historical Grailwright stages, legacy metadata queues, and receipts are retained
+and are not renamed, deleted, or automatically adopted. The guarded `-Repair`
+workflow reconciles grouping only on exact VDB-owned project/package records.
+Exclusive switching may include a legacy Nexus version or a retained
+`grailwright-local` stage only when its game, canonical logical filename, recognized
+source, and configured Nexus page ID all match; ambiguous same-name records stop the
+operation and remain untouched. Disable the
+old Grailwright Nexus Metadata queue consumer before using VDB for new stages so
+both extensions never process the same build.
+
+Retained `grailwright-local` versions that were already published but missed their
+old promotion acknowledgement use a separate receipt-backed migration. Preview one
+exact version first; `-Apply` repeats the full live preflight before changing only
+its Nexus metadata and archive link:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Migrate-VortexLegacyReleases.ps1 -Mod SoulAndService -Version 3.7.3
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Migrate-VortexLegacyReleases.ps1 -Mod SoulAndService -Version 3.7.3 -Apply
+```
+
+After reviewing a complete dry run, `-Apply -AllVerified` may process every exact
+unacknowledged candidate. The migration requires the live staging folder, retained
+archive, immutable Nexus receipt, current legacy attributes, and complete payload
+inventory to agree. A wholly unattributed live record is eligible only when the old
+workflow created that exact staged folder before its grouping request was consumed;
+all four identity attributes must be absent and every remaining receipt, ID, path,
+archive filename, and payload check must agree. Vortex must also return either the
+exact Nexus metadata or exactly one matching MD5-and-size archive with no source,
+page ID, file ID, or filename; only the signed receipt supplies those missing fields.
+Partial, conflicting, or ambiguous metadata still fails closed. The migration never manufactures VDB
+ownership, enables, disables, deploys, unstages, deletes, or reinstalls a mod;
+ambiguous history remains untouched.
+
+The one-time legacy migration was live-qualified on 2026-09-11: 20 remaining exact
+records were migrated, Soul and Service 3.7.3 was retained as already migrated, and
+a second full 21-record dry run was entirely idempotent with zero layout differences.
+Every staged version and the Test profile's enabled set remained in place; 44
+ambiguous historical records were excluded and unchanged.
+
+Check the active profile before creating or updating a collection:
+
+```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Test-VortexCollectionReadiness.ps1
 ```
 
-The extension reconciles every catalogued staging record before refreshing the
-readiness snapshot. To explicitly requeue versions whose older acknowledgements
-already exist, add `-Repair` to `Update-VortexStagedModGrouping.ps1`; this does
-not remove or reinstall any staged version. A newly created staging folder
-always invalidates any acknowledgement from an earlier copy of that same
-version, so restaging cannot silently reuse an obsolete activation result.
-
-The bridge queue lives under
-`%APPDATA%\Vortex\grailwright-nexus-metadata`. Local grouping requests use a
-separate queue so an older installed extension cannot consume them. If Vortex is
-closed or another game is active, requests remain pending until the updated
-extension can process them. After the extension itself has been installed or
-updated and Vortex restarted once, mods staged while Vortex is open are
-registered automatically with their grouping identity and verified before the
-request is acknowledged. Repeated pending messages are rate-limited to one per
-request and reason every five minutes.
+The bridge queue and durable build/operation receipts live under
+`%APPDATA%\Vortex\vortex-development-bridge`. Requests identify the registered
+project/package configuration, expire instead of replaying indefinitely, and
+record interrupted or partial operations for explicit recovery.
 `-SkipVortexMetadataPromotion` disables only the
 post-upload promotion step for an exceptional publish.
 

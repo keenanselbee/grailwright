@@ -5,7 +5,7 @@ Version 0.4.4
 
 Platforms: Windows and Linux.
 
-Torchlight Rekindled is a standalone BepInEx 5 Mono plugin for Tainted Grail:
+Torchlight Rekindled is a standalone [BepInEx 5 Mono](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description) plugin for Tainted Grail:
 The Fall of Avalon. It expands the held torch's useful light, gives the visible
 flame separate HDR brightness and bloom controls, and adds a spatial looping
 fire sound.

@@ -151,7 +151,7 @@ Actual restores normal behavior.
 Requirements
 
 - Tainted Grail: The Fall of Avalon on the Mono branch.
-- BepInEx 5 for the Mono build.
+- [BepInEx 5](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description) for the Mono build.
 
 Compatibility
 

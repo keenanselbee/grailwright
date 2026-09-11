@@ -1,0 +1,178 @@
+Version 0.2.8
+Preserved saved non-diagnostic source corpses when spawning replacement test subjects.
+Stopped replacement spawning when the current hidden source refuses despawning, retaining its tracking.
+
+Version 0.2.7
+Separated forced-hostile lifecycle testing from the diagnostic eligibility bypass.
+Added saved production-path sources and a saved ordinary-icon lifecycle action,
+with persistent tracking that explicitly records whether the bridge is allowed.
+Removed rooted Barnaclator, nonhostile Kingie, and deferred Ghost in Painting
+from the photo roster. Advanced schema to 6 for the removed selector values and
+new Beholder default; back up old config and recover compatible custom settings.
+
+0.2.6
+-----
+
+- Added a separate 25-subject Icon References roster for controlled portrait
+  photography without changing the 15-subject miniboss validation cohort.
+- Added a dedicated SpawnSelectedIconReference action whose subjects are always
+  temporary and never enter the diagnostic reanimation or persistence bridge.
+- Added ordinary creature families, equipment-specific undead, Foredweller,
+  cultist, poisoned-warrior, and human combat roles that still need references.
+- Kept ConfigSchemaVersion 5 because only a new setting and action were added.
+
+0.2.5
+-----
+
+- Bound every stretch-cohort selector to its expected NPC-template GUID as well
+  as its reviewed LocationTemplate GUID.
+- Refuse mismatched or stale LocationTemplates before spawning and record the
+  verified NPC-template GUID in the diagnostic spawn log.
+- Updated the instructions for the Soul and Service 3.6.5 validation build.
+- Kept ConfigSchemaVersion 5 because no setting identity or default changed.
+
+0.2.4
+-----
+
+- Fixed second-clone testing after a production-path service cycle: replacing a
+  non-diagnostic reference now releases any source promoted into saved Gameplay
+  ownership instead of discarding its visible restored corpse.
+- Kept ConfigSchemaVersion 5 because no setting identity or default changed.
+
+0.2.3
+-----
+
+- Clarified that each family needs a fresh disposable baseline branch because
+  the one-source entitlement is intentionally permanent.
+- Clarified that the clean and story-bearing Stronger Rootambusher templates
+  must be validated on separate branches, then used together to prove rejection.
+- Updated the instructions for the final Soul and Service 3.6.3 test build.
+- Kept ConfigSchemaVersion 5 because only instructions and package version
+  changed.
+
+0.2.2
+-----
+
+- Replaced the completed Blood Abomination, Rootambusher, and representative
+  boss tests with the 15 unresolved Soul and Service stretch subjects.
+- Added separate clean and story-bearing Stronger Rootambusher templates so the
+  callback-isolation path can be distinguished from the ordinary model path.
+- Documented production-path, save/load, six-cycle, and second-clone entitlement
+  testing for every candidate.
+- Incremented ConfigSchemaVersion to 5 because the Test Subject enum and its
+  default were replaced by the new focused roster.
+
+0.2.1
+-----
+
+- Added Blood Abomination and Rootambusher as non-diagnostic managed
+  runtime-source tests for Soul and Service.
+- Released a test subject instead of deleting it during scene change or plugin
+  shutdown after Soul and Service promotes that source into native saved
+  ownership.
+- Protected hidden saved source corpses from manual replacement or despawning
+  while their servants are active.
+- Kept ConfigSchemaVersion 4 because the Test Subject enum only gained
+  compatible values and its stored default did not change.
+
+0.2.0
+-----
+
+- Removed all elemental trial golems after the remaining reanimation candidate
+  was deliberately excluded. The focused roster now contains only two clean
+  boss-corpse Soul Rend tests.
+- Incremented ConfigSchemaVersion to 4 because the Test Subject enum and its
+  default were replaced again; recovery remains anchored to schema 2.
+
+0.1.9
+-----
+
+- Kept config recovery anchored to schema 2 while schema 3 replaces the focused
+  Test Subject enum, preserving the original recovery compatibility boundary.
+
+0.1.8
+-----
+
+- Rebuilt the selector around the four unresolved elemental trial golems and
+  removed every completed, protected, fade-away, or unsafe prior subject.
+- Added Ancient Beholder and Skeleton Archmage as representative boss-corpse
+  Soul Rend tests; these entries are harvest-only and do not make bosses
+  reanimatable.
+- Diagnostic tests now override neutral subjects to a verified hostile enemy
+  faction, allowing the Lightning Trial Golem's damage and corpse path to be
+  tested reliably.
+- Added AuditCurrentTestSubject with exact template/type, hostility, corpse,
+  save, attachment, story, initializer, interactability, and domain evidence.
+- Incremented ConfigSchemaVersion to 3 because the Test Subject enum and its
+  default were replaced by the new focused roster.
+
+0.1.7
+-----
+
+- Added a guarded ForgetMissingPersistentSubject action for clearing stale
+  diagnostic ID/template tracking after a failed or obsolete persistence test.
+- The action refuses while the exact tracked subject is loaded and clears no
+  game model, allowing a fresh test subject to be spawned without weakening
+  normal replacement and hidden-source protections.
+- Kept ConfigSchemaVersion 2 because no durable setting identity changed.
+
+0.1.6
+-----
+
+- Narrowed the dropdown to miniboss and special-enemy subjects whose corpse,
+  eligibility, or persistence behavior still needs controlled testing.
+- Added an opt-in saved diagnostic subject with stable ID and template tracking,
+  plus an AuditTrackedTestSubject action for before/after reload evidence.
+- Persistent diagnostic subjects now remain available across scene changes and
+  plugin shutdown and can exercise Soul and Service's real surrogate persistence
+  path. Temporary diagnostic subjects retain their unsaved behavior.
+- Incremented ConfigSchemaVersion to 2 because the old broad Creature enum and
+  custom-template setting were replaced by the focused TestSubject selector.
+
+0.1.5
+-----
+
+- Added an AuditLoadedEnemyCounts action that records actual loaded living, corpse,
+  dummy, hostile, saved, and unsaved counts by NPC template for icon prioritization.
+
+0.1.4
+-----
+
+- Added an opt-in Diagnostic Reanimation Test marker consumed through Soul and
+  Service's exact temporary-plugin bridge.
+- Test targets remain hostile but may be frozen, while their source and raised
+  copy stay unsaved and cannot persist across reloads or scene changes.
+- Refused manual replacement or despawning while a marked source is hidden by
+  an active diagnostic servant.
+
+0.1.3
+-----
+
+- Added the Horns, Cuanacht, and elite Cuanacht Ogre references.
+- Added the four statically verified minibosses newly supported by Soul and
+  Service: Archspire Blood Abomination, Ice Weaver's Champion, Lost in Luminal
+  Wight, and Cairnguard.
+- Added Weak Reefback and the lightning, ice-statue, fire, and ice trial enemies
+  for controlled screenshots and comparison with authentic encounter audits.
+
+0.1.2
+-----
+
+- Added an AuditLoadedMinibosses action that records the authentic loaded
+  miniboss template, initializer, save state, reusable attachment, corpse state,
+  and typed lifecycle protections needed by the Soul and Service support audit.
+
+0.1.1
+-----
+
+- Applied the friendly faction immediately after NPC attachment initialization
+  and derived readable interaction names for custom template GUIDs.
+
+0.1.0
+-----
+
+- Added curated exact-template spawning for the uncertain Foredweller and
+  miniboss icon references.
+- Added a validated custom repetitive-NPC LocationTemplate GUID option.
+- Added non-hostile faction override, frozen AI, unsaved lifetime, automatic
+  scene cleanup, readable name interaction, and 45-degree turntable actions.

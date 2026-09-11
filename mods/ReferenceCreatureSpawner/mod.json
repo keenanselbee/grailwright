@@ -1,0 +1,21 @@
+{
+  "id": "ReferenceCreatureSpawner",
+  "displayName": "Reference Creature Spawner",
+  "packageName": "ReferenceCreatureSpawner",
+  "version": "0.2.8",
+  "pluginGuid": "ks.tgfoa.reference-creature-spawner",
+  "dll": "ReferenceCreatureSpawner.dll",
+  "sourceFiles": [
+    "../../tools/reference-creature-spawner/ReferenceCreatureSpawner.cs",
+    "../../tools/shared/ConfigPreviousSettingsRecovery.cs"
+  ],
+  "references": [
+    "%GAME%/Fall of Avalon_Data/Managed/netstandard.dll",
+    "%BEPINEX%/BepInEx/core/BepInEx.dll",
+    "%GAME%/Fall of Avalon_Data/Managed/UnityEngine.dll",
+    "%GAME%/Fall of Avalon_Data/Managed/UnityEngine.CoreModule.dll",
+    "%GAME%/Fall of Avalon_Data/Managed/UnityEngine.PhysicsModule.dll",
+    "%GAME%/Fall of Avalon_Data/Managed/Awaken.Utility.dll",
+    "%GAME%/Fall of Avalon_Data/Managed/TG.Main.dll"
+  ]
+}

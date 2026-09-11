@@ -1,3 +1,348 @@
+Version 3.7.3
+Prevented Ancient Cave Mistbearer Mimic boss-fight clones from being Claimed or reanimated. Ordinary Mistbearers remain eligible.
+
+Version 3.7.2
+Updated summon icon artwork.
+
+Version 3.7.1
+Removed five unused summon icons for excluded enemies and superseded generic families from the package.
+
+Version 3.7.0
+Protected saved managed-runtime miniboss corpses from native cleanup while hero or faction initialization is incomplete during loading.
+
+Version 3.6.9
+Assigned reference-reviewed existing portraits to six ordinary NPC templates:
+Dark Priestess, two-handed Poisoned Warrior, two Archivists, Bee Swarm, and
+Deranged Battlemage. Eligibility rules and existing artwork remain unchanged.
+Added diagnostic-only miniboss discard traces with source identity, active-source
+ownership, corpse state, domain-unload distinction, and the native call stack.
+
+Version 3.6.8
+Start the restored corpse's minimum settling window after native initialization
+completes, so asset-loading time cannot consume its active ragdoll simulation.
+
+Version 3.6.7
+Added default-on Persistent Miniboss Corpses without requiring either corpse mod.
+Retained eligible unclaimed runtime bodies in their scene's saved state while
+preserving canonical first-bind/harvest entitlement and finite soul portions.
+Protected unspent and active source corpses at both native replacement entry
+points, including direct addon retention and bonfire cleanup calls.
+Concealed restored miniboss bodies during bounded native ragdoll settling and
+resumed valid native rigs on source return without replaying death stories.
+Kept native death animations and original loot when no usable ragdoll exists.
+
+Version 3.6.6
+-----
+- Excluded rooted Barnaclator / Wyrdstump variants from Soul Claim and
+  reanimation while retaining corpse harvesting.
+- Removed the unused Wyrdstump summon portrait and clarified that the Beholder
+  portrait covers ordinary Beholders, not the Ancient Beholder boss.
+- Kept ConfigSchemaVersion 30; no setting or default changed.
+
+Version 3.6.5
+-----
+- Added separate Forlorn and Stronger Rootambusher summon portraits after the
+  game-asset census confirmed three distinct visual prefabs. The ordinary form
+  keeps its moss-green icon; the Forlorn form uses its exact frost-pale,
+  cyan-emissive material palette; and the Stronger form uses its exact
+  slate-violet, blood-streaked material palette.
+- Kept exact shared visual prefabs consolidated: both Scion minibosses and both
+  Blood Abominations still share their respective family portrait intentionally.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; no existing setting
+  identity or public API changed.
+
+Version 3.6.4
+-----
+- Added provisional source-safe service support for 14 more miniboss families:
+  Cuanacht Elite Ogre, HoS Eldritch Reaver, Change of Heart Fae Monster,
+  Forlorn and Stronger Rootambushers, Tibby, four non-trial Merlin golems, both
+  Drowned Knight minibosses, Herald of Fear, and The Beast's Bastard.
+- Added a persistent one-canonical-source entitlement for these story-bearing,
+  group-spawned, hide-spawned, scaling, cooldown, and repeatable families. The
+  first successful bind or high-soul drain owns the family for that playthrough;
+  later clones cannot yield another pool or servant. Failed promotion, drain,
+  or terminal-remains transactions roll back a new reservation.
+- Promoted a reanimatable canonical source into saved Gameplay ownership before
+  its first light-harvest drain as well as before service, so a partially drained
+  runtime corpse can survive saving and loading instead of losing the sole source.
+- Rejected later same-family clones explicitly from both living Claim and corpse
+  harvesting before the ordinary current-session corpse fallback can award Soul
+  Vigor, with a diagnostic reason identifying the existing canonical owner.
+- Generalized native death-callback isolation to the three explicitly reviewed
+  story encounters while retaining every unique, presence, dialogue, merchant,
+  ally, guard, temporary-death, kill-prevention, boss, and Trial protection.
+- Added exact portrait mappings for every stretch family, including a new
+  dedicated Tibby grave-construct icon; confirmed shared models continue to
+  share one icon intentionally.
+- Rebuilt Reference Creature Spawner around the 15 unresolved production
+  tests, including both Stronger Rootambusher LocationTemplates and deliberate
+  second-clone rejection.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; no existing setting
+  identity or public API changed.
+
+Version 3.6.1
+-----
+- Fixed the managed Blood Abomination path being rejected before Claim because
+  its exact reusable runtime template carries a native story-on-death callback.
+  The exception is limited to the two managed runtime families and still
+  requires the exact repetitive template with no unique, presence, dialogue,
+  merchant, ally, guard, temporary-death, kill-prevention, or trial protection.
+- Allowed the original managed source to complete its native death callback
+  once, then removed that callback from the restricted servant copy so servant
+  deaths and save/reload reconstruction cannot replay encounter story logic.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; no existing setting
+  identity or public API changed.
+
+Version 3.5.9
+-----
+- Added a narrowly allowlisted managed runtime-source lifecycle for Blood
+  Abomination and Rootambusher. Their exact-template runtime corpses can now be
+  promoted into saved Gameplay ownership and use the existing six-cycle
+  persistence, corpse-restoration, inventory, and terminal-remains contracts.
+- Kept story, unique, Trial, boss, and every other runtime-spawned template
+  protected. The new path does not use the diagnostic eligibility bridge.
+- Expanded Reference Creature Spawner 0.2.1 with non-diagnostic Blood
+  Abomination and Rootambusher lifecycle tests.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; no existing setting
+  identity or public API changed.
+
+Version 3.5.8
+-----
+- Regenerated the Ice Weaver's Champion portrait against the in-game
+  Frostbound Consort reference. Its narrow skull-like frozen mask and irregular
+  radial ice-spike crown now replace the inaccurate bulky sword-bearing knight
+  design.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; no existing setting
+  identity or public API changed.
+
+Version 3.5.7
+-----
+- Permanently excluded Lightning, Fire, Ice, and Poison Trial Golems from Soul
+  Claim and reanimation, joining the already excluded Trial Ice Statue. Their
+  neutral, story-driven, skill-created, transforming, or repeatable-spawner
+  lifecycles do not justify unsafe special-case service support.
+- Reduced Reference Creature Spawner 0.2.0 to Ancient Beholder and Skeleton
+  Archmage boss-corpse harvest tests. No unresolved miniboss candidate remains.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; no existing setting
+  identity or public API changed.
+
+Version 3.5.6
+-----
+- Added Weak Reefback to the source-safe miniboss allowlist after its full
+  diagnostic corpse, reanimation, portrait, save/reload, and restored-corpse
+  lifecycle succeeded.
+- Removed Foredweller Weaver and Weaver Mage from miniboss reanimation support
+  after both live tests faded to black without leaving a corpse.
+- Hard-blocked Trial Ice Statue from authentic and diagnostic Claim/reanimation;
+  its transforming encounter lifecycle cannot preserve the canonical corpse.
+- Fixed finite miniboss and boss soul pools using the reward-scaled award to
+  infer depletion. Pool state now tracks its true unscaled remainder, so balance
+  reward multipliers cannot delay or prevent final remains conversion.
+- Updated the temporary Reference Creature Spawner to a focused 0.1.8 roster
+  with forced diagnostic hostility, four remaining trial-golem probes, two
+  boss-corpse harvest probes, and richer current-subject audit output.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; no existing setting
+  identity or public API changed.
+
+Version 3.5.5
+-----
+- Clarified raised-servant diagnostics by reporting the native spawn portrait
+  separately from the final HUD portrait. Custom mappings identify their exact
+  PNG filename, avoiding false generic-fallback reports after the asynchronous
+  HUD replacement.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; no existing setting
+  identity or public API changed.
+
+Version 3.5.4
+-----
+- Fixed persistent Reference Creature Spawner miniboss servants being rejected
+  during reload because their valid saved runtime sources do not carry the base
+  game's authored-scene discard marker. The exception remains limited to an
+  exact persistent diagnostic target and retains template, corpse, High Soul,
+  service-cycle, and Gameplay-domain validation.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; no existing setting
+  identity or public API changed.
+
+Version 3.5.3
+-----
+- Added a Diagnostics-gated 10x light Soul Rend damage option for disposable
+  reanimation tests. It changes only the damage packet; Claim preparation,
+  thresholds, protections, rewards, and heavy casts remain unchanged.
+- Extended the Reference Creature Spawner bridge so explicitly persistent test
+  subjects use the real raised-servant surrogate save/reload path while normal
+  diagnostic subjects remain temporary and excluded from persistence.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; no existing setting
+  identity or public API changed.
+
+Version 3.5.2
+-----
+- Expanded raised-servant portrait coverage from a small initial allowlist to
+  232 exact NPC-template mappings across common humanoid, undead, beast,
+  Foredweller, Wyrd, and other recurring enemy families, with conservative
+  canonical-name fallbacks only for unambiguous shared models.
+- Added a dedicated Frostbound Consort portrait for Ice Weaver's Champion. All
+  currently supported miniboss templates now have exact portrait mappings;
+  confirmed identical visual models deliberately share one icon.
+- Updated the temporary Reference Creature Spawner to 0.1.5 with an Audit
+  Loaded Enemy Counts action that logs template-level living, corpse, hostility,
+  persistence, and diagnostic-clone totals for representative-area frequency
+  audits.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; no setting identity or
+  public API changed.
+
+Version 3.5.1
+-----
+- Corrected the packaged miniboss-service documentation to match the eligible
+  living Soul Claim path introduced in 3.5.0.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; no setting identity or
+  public API changed.
+
+Version 3.5.0
+-----
+- Rebalanced living Soul Claim into an increasingly demanding five-step
+  preparation curve. Meager, Worthy, Potent, Prime, and eligible miniboss souls
+  gain 4%/3%/2%/1.5%/1% per qualifying light hit, reaching the shared +12% cap
+  after 3/4/6/8/12 hits.
+- Required a surviving light Soul Rend hit to deal actual post-mitigation Health
+  damage before it adds Claim preparation. Light damage itself remains available
+  against every hostile non-summon and continues through Steel and Bone's native
+  Necrotic material rules.
+- Shifted Power-25/50/75/100/150/200 base Claim thresholds down to
+  3%/8%/13%/18%/23%/28%, retained ordinary 0%/3%/6%/9% tier resistance, and
+  gave eligible minibosses 18% resistance, twice Prime. Winning the living
+  threshold remains the binding victory, without a second corpse-binding roll.
+- Made Claim hover percentages show whole numbers normally and one decimal only
+  when the exact shared calculation produces a fractional threshold.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; no setting identity or
+  public API changed.
+
+Version 3.4.9
+-----
+- Added mipmapped trilinear sampling for the original 512x512 raised-servant
+  portraits, improving clarity when the summon HUD minifies them without
+  resizing or modifying the source PNGs.
+- Kept validated diagnostic miniboss source corpses in the Gameplay domain
+  during service, allowing Cairnguard and other temporary spawner tests to
+  restore their canonical corpse and consume the intended soul portion when
+  service ends.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; no setting or public API
+  changed.
+
+Version 3.4.8
+-----
+- Made Soul Rend audio cooperate with every Grailwright custom-audio mod by
+  reusing an available SFX channel group before requesting a bus lock and by
+  borrowing an already-locked group without taking ownership of its cleanup.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; no setting or public API
+  changed.
+
+Version 3.4.7
+-----
+- Separated light Soul Rend damage from Soul Claim eligibility. Light casts now
+  damage any living hostile non-summon, including bosses, minibosses, and
+  otherwise protected identities, while remaining ordinary hero-attributed
+  Necrotic packets subject to Steel and Bone's material rules.
+- Allowed deterministic Soul Claim against only the same strictly safe,
+  allowlisted minibosses that can be reanimated. They retain Prime soul
+  resistance and must be reduced below the final Health threshold; a successful
+  Claim then uses miniboss capacity, price, and greater-soul service lifecycle.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; only the existing
+  living-target setting description changed.
+
+Version 3.4.6
+-----
+- Added a narrowly scoped diagnostic bridge for the temporary Reference Creature
+  Spawner. Only the one explicitly marked spawned target can bypass scene-source
+  and allowlist checks; miniboss type, hostile corpse, repetitive-template,
+  story, uniqueness, merchant, dialogue, guard, and kill-protection checks still
+  apply.
+- Forced diagnostic raised servants and their source corpses to remain unsaved
+  and excluded them from every persistent-servant snapshot, while retaining the
+  normal binding, combat, portrait, Recall, and service-ending behavior for
+  disposable-save testing.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; no durable setting or
+  public API changed.
+
+Version 3.4.4
+-----
+- Added source-safe reanimation support for the clean scene-authored Archspire
+  Blood Abomination, Ice Weaver's Champion, Lost in Luminal Wight, and
+  Cairnguard miniboss templates. Every corpse must still pass the existing exact
+  repetitive, saved, nonunique, story-free, and durable-source checks.
+- Added exact NPC-template portrait selection for raised servants. Distinct
+  visual models use authored 512x512 icons, while ordinary and Elite Cuanacht
+  Ogres, the two Blood Abominations, and other identical visual variants
+  deliberately share one PNG. Native portraits and the vanilla skeleton remain
+  the respective secondary and final fallbacks.
+- Added a Cairnguard icon derived from its authoritative journal appearance and
+  retained separate normal, Cuanacht, and crystalline Forlorn Ogre art.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; no durable setting or
+  public API changed.
+
+Version 3.4.3
+-----
+- Fixed reanimated Lost Knights remaining frozen in their passive statue pose by
+  resolving their native combat controller from the shared location instead of
+  incorrectly searching beneath the sibling NPC element. The correction applies
+  both after raising and whenever native combat exit reapplies the statue state.
+- Added a Diagnostics-gated transition summary when Soul and Service removes a
+  Lost Knight's native hidden statue state, including its before-and-after
+  movement state without per-frame logging.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; no durable setting or
+  public API changed.
+
+Version 3.4.2
+-----
+- Rebalanced summon combat progression into a symmetrical curve: owned summons
+  now deal x0.75/x1.00/x1.25 damage and take x1.25/x1.00/x0.75 damage at Power
+  0/100/200 before behavior, Soulforged, and Empower multipliers.
+- Restored Grave Pact's actual upkeep baseline from x0.75 to x1.00, matching its
+  visible baseline and the documented three-servant lifetimes of about 3/20/50
+  minutes at Power 0/50/90. Soul Famine, Grave Pact, and Dominion now produce
+  actual x1.20/x1.00/x0.80 upkeep.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; no durable setting or
+  public API changed.
+
+Version 3.4.1
+-----
+- Added a 10-second gameplay-time rearm after a successful Swarm order. While
+  cooling down, the hostile-target prompt and issued command become ordinary
+  Attack and cannot refresh the five-second movement or first-hit bonus. An
+  order with no eligible servants does not consume the cooldown.
+- Softened peak servant defense: the damage-taken curve still reaches x0.75 at
+  Power 100 but now ends at x0.65 instead of x0.50 at Power 200. Behavior,
+  Soulforged, and Empower multipliers continue to compose normally.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; no durable setting or
+  public API changed.
+
+Version 3.4.0
+-----
+- Restored Invocations of Might and Mana-Infused Blood on active and
+  persistently restored servants that missed their native summon-spawn status.
+  The delayed reconciliation adds only a missing Health, Strength, or Health
+  Regen effect, removes owned fallbacks when native effects appear or talents
+  are refunded, and never replays the general summon-spawn event.
+- Matched native Invocations semantics: its Health contribution adds 5% of base
+  Health per Spirituality on top of raised quality, its damage contribution
+  scales Strength, and fallback changes preserve current Health percentage.
+- Let raised servants process positive live Health Regen so Mana-Infused Blood
+  heals correctly, while continuing to suppress the game's separate free
+  out-of-combat percentage healing. Expanded the one-shot diagnostic to report
+  native versus fallback effects, Strength, corrected expected Health, and both
+  regeneration drivers.
+- Kept ConfigSchemaVersion 30 and SoulAndServiceApi 10; no durable setting or
+  public API changed.
+
+Version 3.3.8
+-----
+- Added a read-only one-shot Diagnostics action for current summons. Its
+  LogOutput.log report verifies learned Invocations of Might and Mana-Infused
+  Blood talents, native status counts, expected and live stat values, and the
+  Health-regeneration update driver needed for Mana-Infused Blood to heal.
+- Kept the test observational: it does not damage, heal, respawn, or alter a
+  summon and resets itself to None after each run. ConfigSchemaVersion remains
+  30 and SoulAndServiceApi remains 10; no durable setting or API changed.
+
 Version 3.3.7
 -----
 - Made the four visible balance values relative to Grave Pact so its settings

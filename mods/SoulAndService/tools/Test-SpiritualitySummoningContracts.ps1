@@ -10,9 +10,9 @@ $nexus = Get-Content -LiteralPath (Join-Path $modRoot 'nexus-full-desc.txt') -Ra
 $matrix = Get-Content -LiteralPath (Join-Path $modRoot 'docs\TEST-MATRIX.md') -Raw
 
 foreach ($required in @(
-    'AssemblyInformationalVersion("3.3.7")',
-    'public const string PluginVersion = "3.3.7"',
-    '"version": "3.3.7"')) {
+    'AssemblyInformationalVersion("3.6.5")',
+    'public const string PluginVersion = "3.6.5"',
+    '"version": "3.6.5"')) {
     if (!$plugin.Contains($required) -and !$manifest.Contains($required)) {
         throw "Spirituality integration release metadata is missing: $required"
     }
@@ -28,15 +28,37 @@ if ($summons.Contains('INpcSummon.Events.SummonSpawned') -or
     throw 'Soul and Service must not replay the native summon-spawned event and double-apply talent effects.'
 }
 
-if (($summons -notmatch '(?s)BeforeAddLimitedLocation\(.*?SynchronizeSummonRegistryCapacity\(__instance\);.*?if \(!plugin\.RepairInvocationScaling\.Value\).*?emptyCount != 0.*?oldestIndex.*?RepairInvocationScaling\(') -or
+if (($summons -notmatch '(?s)BeforeAddLimitedLocation\(.*?SynchronizeSummonRegistryCapacity\(__instance\);') -or
+    ($summons -match 'RepairInvocationScaling\(') -or
     ($summons -notmatch 'InvocationsOfMightTalentGuid\s*=\s*\r?\n?\s*"a3c1f159efbec4647ace8fafcba7da14"') -or
-    ($summons -notmatch '(?s)RepairInvocationScaling\(.*?HasLearnedInvocationsOfMight\(hero\).*?1\.0f \+ spirituality \* 0\.05f') -or
-    ($summons -notmatch '(?s)HasLearnedInvocationsOfMight\(Hero hero\).*?hero\.Talents\.Elements<TalentTable>\(\).*?talent\.Level > 0.*?talent\.Template\.GUID.*?InvocationsOfMightTalentGuid') -or
-    ($summons -match '(?s)RepairInvocationScaling\(.*?GetReanimatedHealthMultiplier\(outgoing\).*?private static bool HasExpectedMultiplier') -or
-    ($summons -notmatch '(?s)AddMissingInvocationMultiplier\(.*?HasExpectedMultiplier\(stat, invocationMultiplier\).*?HasExpectedMultiplier\(stat, composedMultiplier\).*?StatTweak\.Multi\(\s*stat,\s*invocationMultiplier') -or
-    ($summons -notmatch '(?s)float healthFraction =.*?target\.Health\.Percentage.*?tweaks\.Health.*?target\.Health\.SetToFull\(\).*?1\.0f - healthFraction') -or
+    ($summons -notmatch '(?s)HasLearnedInvocationsOfMight\(Hero hero\).*?HasLearnedTalent\(hero, InvocationsOfMightTalentGuid\)') -or
+    ($summons -notmatch '(?s)HasLearnedTalent\(Hero hero, string talentGuid\).*?hero\.Talents\.Elements<TalentTable>\(\).*?talent\.Level > 0.*?talent\.Template\.GUID.*?talentGuid') -or
+    ($summons -notmatch '(?s)UpdateSummoningTalentSupport\(.*?_nextSummoningTalentSynchronizationTime.*?SynchronizeSummoningTalentFallbacks\(.*?ApplyRaisedServantHealthRegeneration\(summons, Time\.deltaTime\)') -or
+    ($summons -notmatch '(?s)SynchronizeSummoningTalentFallbacks\(.*?HasLearnedInvocationsOfMight\(hero\).*?RepairInvocationScaling\.Value.*?HasLearnedTalent\(.*?ManaInfusedBloodTalentGuid.*?SummoningTalentFallbackDelaySeconds.*?SynchronizeSummoningTalentFallback\(') -or
+    ($summons -notmatch '(?s)needsHealthFallback.*?CountStatuses\(npc, InvocationHealthStatusGuid\) == 0.*?needsStrengthFallback.*?CountStatuses\(npc, InvocationDamageStatusGuid\) == 0.*?needsManaFallback.*?CountStatuses\(npc, ManaInfusedBloodStatusGuid\) == 0') -or
+    ($summons -notmatch '(?s)SynchronizeInvocationHealthFallback\(.*?MaxHealth\.BaseValue\s*\r?\n?\s*\* spiritualityBonus.*?SynchronizeTalentTweak\(.*?ref tweaks\.Health.*?RestoreHealthPercentage') -or
+    ($summons -notmatch '(?s)SynchronizeTalentTweak\(\s*npc\.CharacterStats\.Strength.*?ref tweaks\.Strength.*?1\.0f \+ spiritualityBonus.*?true\)') -or
+    ($summons -notmatch '(?s)SynchronizeTalentTweak\(\s*npc\.AliveStats\.HealthRegen.*?ref tweaks\.HealthRegen.*?manaHealthRegen.*?false\)') -or
+    ($summons -notmatch '(?s)GetManaInfusedBloodHealthRegen\(.*?ManaRegen\.ModifiedValue.*?MaxMana\.ModifiedValue.*?ManaRegenPercentage\.ModifiedValue.*?\* 0\.10f') -or
+    ($summons -notmatch '(?s)ApplyRaisedServantHealthRegeneration\(.*?IsReanimatedServant\(summon\).*?TryGetElement<NpcHealthRegeneration>\(\) != null.*?HealthRegen\.ModifiedValue.*?npc\.Health\.IncreaseBy\(healthRegen \* deltaTime\)') -or
+    ($summons -notmatch '(?s)ClearSummoningTalentFallbacks\(\).*?DiscardScalingTweaks\(tweaks, true\).*?SummoningTalentFallbackTweaks\.Clear\(\)') -or
     ($salvage -notmatch '(?s)GetReanimatedHealthMultiplier\(.*?record\.IsMiniboss\s*\? 0\.50f\s*:\s*SoulProgressionRuntime\.GetQualityHealthMultiplier')) {
-    throw 'Replacement-only Invocations of Might repair no longer verifies learned talent ownership, composes, or preserves raised-servant Health correctly.'
+    throw 'Status-aware Invocations of Might and Mana-Infused Blood reconciliation no longer matches native stat semantics or raised-servant regeneration.'
+}
+
+if (($plugin -notmatch 'InspectCurrentSummoningTalents') -or
+    ($plugin -notmatch '(?s)OnInspectCurrentSummoningTalentsChanged\(.*?InspectCurrentSummoningTalents\(\).*?Logger\.LogInfo.*?SummoningTalentDiagnosticAction\.None.*?Config\.Save\(\).*?_foaModManagerRefreshPending = true') -or
+    ($plugin -notmatch 'new ConfigDefinition\("Diagnostics", "InspectCurrentSummoningTalents"\)') -or
+    ($summons -notmatch 'ManaInfusedBloodTalentGuid\s*=\s*\r?\n?\s*"0dc3c0d1a46b412438d2bc2cc2969cd2"') -or
+    ($summons -notmatch 'InvocationHealthStatusGuid\s*=\s*\r?\n?\s*"84b0670251297b04c9d9ca95c6f19902"') -or
+    ($summons -notmatch 'InvocationDamageStatusGuid\s*=\s*\r?\n?\s*"9ae2291fb167a0b45b3b3a182fb610d7"') -or
+    ($summons -notmatch 'ManaInfusedBloodStatusGuid\s*=\s*\r?\n?\s*"47963824b0b5a0543b741ebb96b92cbc"') -or
+    ($summons -notmatch '(?s)InspectCurrentSummoningTalents\(\).*?GetFormationHost\(hero\).*?CountStatuses\(.*?InvocationHealthStatusGuid.*?CountStatuses\(.*?InvocationDamageStatusGuid.*?CountStatuses\(.*?ManaInfusedBloodStatusGuid.*?invocationHealthFallback.*?invocationStrengthFallback.*?manaInfusedFallback.*?CharacterStats\.Strength.*?healthRegenDriver=\{native=.*?soulAndService=.*?verdict=') -or
+    ($summons -notmatch '(?s)rawManaRegen = flatManaRegen.*?maximumMana \* percentageManaRegen.*?rawManaRegen \* 0\.10f') -or
+    ($summons -notmatch '(?s)expectedHealthMultiplier = raisedHealthMultiplier\s*\r?\n?\s*\+ \(invocationLearned \? spirituality \* 0\.05f : 0\.0f\)') -or
+    !$readme.Contains('Inspect Current Summoning Talents') -or
+    !$matrix.Contains('reports native statuses and owned fallbacks separately')) {
+    throw 'Read-only current-summon diagnostics no longer cover the native Invocation and Mana-Infused Blood status, formula, and regeneration-driver paths.'
 }
 
 if (($summons -notmatch '(?s)GetEffectiveSummonLimit\(int nativeLimit\).*?Math\.Max\(0, nativeLimit\).*?GetProgressionSummonLimitBonus\(\).*?plugin\.SummonLimitBonus\.Value') -or
@@ -93,7 +115,7 @@ foreach ($required in @(
     'replacement servant',
     'administrative cleanup',
     'SAS-SMOKE-53',
-    'Version under test: 3.3.7')) {
+    'Version under test: 3.6.5')) {
     if (!$matrix.Contains($required)) {
         throw "Spirituality integration smoke coverage is missing: $required"
     }

@@ -13,9 +13,9 @@ using HarmonyLib;
 [assembly: AssemblyDescription("A focused overhaul of hero summons and Soul Rend")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Soul and Service - Summon Overhaul")]
-[assembly: AssemblyVersion("3.3.7.0")]
-[assembly: AssemblyFileVersion("3.3.7.0")]
-[assembly: AssemblyInformationalVersion("3.3.7")]
+[assembly: AssemblyVersion("3.7.3.0")]
+[assembly: AssemblyFileVersion("3.7.3.0")]
+[assembly: AssemblyInformationalVersion("3.7.3")]
 
 namespace SoulAndService
 {
@@ -147,6 +147,12 @@ namespace SoulAndService
         XVII = 17
     }
 
+    public enum SummoningTalentDiagnosticAction
+    {
+        None = 0,
+        InspectCurrentSummons = 1
+    }
+
     [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
     [BepInDependency(
         "ks.tgfoa.grail-floating-text",
@@ -176,11 +182,11 @@ namespace SoulAndService
     {
         public const string PluginGuid = "ks.tgfoa.soul-and-service";
         public const string PluginName = "Soul and Service";
-        public const string PluginVersion = "3.3.7";
+        public const string PluginVersion = "3.7.3";
 
         private const int ConfigSchemaVersion = 30;
         private const float GravePactSoulVigorRewardBaseline = 1.25f;
-        private const float GravePactServantUpkeepBaseline = 0.75f;
+        private const float GravePactServantUpkeepBaseline = 1.00f;
         private const int ConfigRecoveryBaselineSchema = 1;
         private static readonly Grailwright.Shared.ConfigRecoveryKeepCurrentDefaultRule[]
             ConfigRecoveryKeepCurrentDefaultRules =
@@ -217,8 +223,10 @@ namespace SoulAndService
             {
                 new ConfigDefinition("Diagnostics", "OverrideSoulVigor"),
                 new ConfigDefinition("Diagnostics", "SoulVigorOverrideValue"),
+                new ConfigDefinition("Diagnostics", "TenfoldSoulRendDamage"),
                 new ConfigDefinition("Diagnostics", "OverrideSoulforgedRank"),
-                new ConfigDefinition("Diagnostics", "PromoteActiveSummonsToRealRank")
+                new ConfigDefinition("Diagnostics", "PromoteActiveSummonsToRealRank"),
+                new ConfigDefinition("Diagnostics", "InspectCurrentSummoningTalents")
             };
 
         internal static SoulAndServicePlugin Instance { get; private set; }
@@ -231,6 +239,7 @@ namespace SoulAndService
         private bool _applyingBalancePreset;
         private bool _foaModManagerRefreshPending;
         private bool _resettingSoulforgedPromotionAction;
+        private bool _resettingSummoningTalentDiagnosticAction;
 
         internal ConfigEntry<bool> FeatureEnabled;
         internal ConfigEntry<BalanceProfile> BalanceProfileSetting;
@@ -267,6 +276,7 @@ namespace SoulAndService
         internal ConfigEntry<bool> SummonPassThrough;
         internal ConfigEntry<PlayerAttackPassThroughMode> PlayerAttackPassThrough;
         internal ConfigEntry<bool> PersistentServants;
+        internal ConfigEntry<bool> PersistentMinibossCorpses;
         internal ConfigEntry<RestHostBehavior> RestBehavior;
         internal ConfigEntry<int> SummonLimitBonus;
         internal ConfigEntry<bool> RepairInvocationScaling;
@@ -315,8 +325,11 @@ namespace SoulAndService
         internal ConfigEntry<bool> ShowGrailFloatingTextDiagnostics;
         internal ConfigEntry<bool> OverrideSoulVigor;
         internal ConfigEntry<float> SoulVigorOverrideValue;
+        internal ConfigEntry<bool> TenfoldSoulRendDamage;
         internal ConfigEntry<SoulforgedRankOverride> OverrideSoulforgedRank;
         internal ConfigEntry<SoulforgedPromotionTarget> PromoteActiveSummonsToRealRank;
+        internal ConfigEntry<SummoningTalentDiagnosticAction>
+            InspectCurrentSummoningTalents;
 
         private Harmony _harmony;
 
@@ -406,6 +419,7 @@ namespace SoulAndService
                 _harmony = new Harmony(PluginGuid);
                 SummonRuntime.Patch(_harmony);
                 SoulSalvageRuntime.Patch(_harmony);
+                RaisedServantPortraitRuntime.Patch(_harmony);
                 Logger.LogInfo(
                     PluginName + " " + PluginVersion
                     + " loaded. Player collision pass-through="
@@ -447,6 +461,7 @@ namespace SoulAndService
         {
             UnbindBalancePresetEvents();
             SoulSalvageRuntime.Shutdown();
+            RaisedServantPortraitRuntime.Shutdown();
             SoulforgedRuntime.Shutdown();
             SoulRendInnerLightRuntime.Shutdown();
             SummonRuntime.Shutdown();
@@ -902,6 +917,12 @@ namespace SoulAndService
                 RestHostBehavior.Sustain,
                 "Sustain keeps servants through rest but applies severe Power-scaled Health attrition for the actual hours rested. Dismiss uses the native safe dismissal and remains lifecycle.",
                 "Rest Host Behavior");
+            PersistentMinibossCorpses = BindOrdered(
+                "Persistence",
+                "PersistentMinibossCorpses",
+                true,
+                "Retain eligible miniboss source corpses while soul portions remain, independently of Persistent Corpses and its addon. Disabling allows normal cleanup of inactive bodies; active servant sources remain protected until safely returned. Exhausted sources still become loot-preserving remains.",
+                "Persistent Miniboss Corpses");
             SummonLimitBonus = BindOrdered(
                 "Persistence",
                 "SummonLimitBonus",
@@ -914,7 +935,7 @@ namespace SoulAndService
                 "Balance",
                 "RepairInvocationOfMightScaling",
                 true,
-                "Repair replacement-summon Invocations of Might scaling only when the hero has learned the native talent. Raised-servant quality scaling composes normally, and already-scaled stats are left unchanged.");
+                "Repair missing Invocations of Might Health and Strength effects on active, restored, and replacement summons only when the hero has learned the native talent. Native status effects remain authoritative, raised-servant quality Health composes additively, and current Health percentage is preserved.");
             IdleSoundVolumePercent = BindOrdered(
                 "Balance",
                 "IdleSoundVolumePercent",
@@ -1056,7 +1077,7 @@ namespace SoulAndService
                 "Soul Salvage",
                 "EnableLivingTargetSoulSalvage",
                 true,
-                "Let light cast deal Necrotic damage to eligible living hostiles. Each surviving hit raises that enemy's Soul Claim threshold by 2%, up to 10%; heavy cast claims at or below the final threshold. Protected NPCs and Soul Vigor awards remain unchanged.",
+                "Let light cast deal Necrotic damage to living non-summon hostiles through the native damage pipeline. Claim-eligible survivors gain +4%/+3%/+2%/+1.5%/+1% threshold per Health-damaging hit for Meager/Worthy/Potent/Prime/miniboss souls, up to +12%; heavy cast claims at or below the final threshold. Protected Soul Claim targets and Soul Vigor awards remain unchanged.",
                 "Enable Living-Target Soul Rend");
             SoulRendInnerLightEnabled = BindOrdered(
                 "Soul Rend Inner Light",
@@ -1279,6 +1300,12 @@ namespace SoulAndService
                 new ConfigDescription(
                     "Temporary effective Soul Vigor used only while OverrideSoulVigor is enabled. Command checkpoints are 65, 133, 206, 826, and 1,000 Soul Vigor for 10, 20, 30, 90, and 100 Necromantic Power; maximum Power 200 is reached at 5,000 and remains capped above it.",
                     new AcceptableValueRange<float>(0.0f, 10000.0f)));
+            TenfoldSoulRendDamage = BindOrdered(
+                "Diagnostics",
+                "TenfoldSoulRendDamage",
+                false,
+                "While Diagnostics is also enabled, multiply light-cast Soul Rend Health damage by 10 for disposable reanimation and corpse-persistence testing. Soul Claim preparation, thresholds, protections, rewards, and heavy-cast behavior are unchanged.",
+                "10x Soul Rend Damage");
             OverrideSoulforgedRank = BindOrdered(
                 "Diagnostics",
                 "OverrideSoulforgedRank",
@@ -1296,6 +1323,18 @@ namespace SoulAndService
             {
                 PromoteActiveSummonsToRealRank.Value =
                     SoulforgedPromotionTarget.None;
+            }
+            InspectCurrentSummoningTalents = BindOrdered(
+                "Diagnostics",
+                "InspectCurrentSummoningTalents",
+                SummoningTalentDiagnosticAction.None,
+                "Read-only one-shot test for Invocations of Might and Mana-Infused Blood on every currently active owned summon. Selecting InspectCurrentSummons writes learned talents, native status counts, expected and live stat values, and the Health-regeneration driver state to LogOutput.log, then returns to None. It does not damage, heal, respawn, or alter a summon.",
+                "Inspect Current Summoning Talents");
+            if (InspectCurrentSummoningTalents.Value
+                != SummoningTalentDiagnosticAction.None)
+            {
+                InspectCurrentSummoningTalents.Value =
+                    SummoningTalentDiagnosticAction.None;
             }
 
             RestorePreservedConfigValues();
@@ -1321,6 +1360,8 @@ namespace SoulAndService
             CustomSoulClaimThresholdAdjustment.SettingChanged += OnBalanceValueChanged;
             PromoteActiveSummonsToRealRank.SettingChanged +=
                 OnPromoteActiveSummonsToRealRankChanged;
+            InspectCurrentSummoningTalents.SettingChanged +=
+                OnInspectCurrentSummoningTalentsChanged;
         }
 
         private void UnbindBalancePresetEvents()
@@ -1349,6 +1390,54 @@ namespace SoulAndService
             {
                 PromoteActiveSummonsToRealRank.SettingChanged -=
                     OnPromoteActiveSummonsToRealRankChanged;
+            }
+            if (InspectCurrentSummoningTalents != null)
+            {
+                InspectCurrentSummoningTalents.SettingChanged -=
+                    OnInspectCurrentSummoningTalentsChanged;
+            }
+        }
+
+        private void OnInspectCurrentSummoningTalentsChanged(
+            object sender,
+            EventArgs eventArgs)
+        {
+            if (_resettingSummoningTalentDiagnosticAction
+                || InspectCurrentSummoningTalents == null
+                || InspectCurrentSummoningTalents.Value
+                    == SummoningTalentDiagnosticAction.None)
+            {
+                return;
+            }
+
+            try
+            {
+                foreach (string line
+                    in SummonRuntime.InspectCurrentSummoningTalents())
+                {
+                    Logger.LogInfo(line);
+                }
+            }
+            catch (Exception exception)
+            {
+                Logger.LogError(
+                    "Current summoning talent inspection failed: "
+                    + exception);
+            }
+            finally
+            {
+                _resettingSummoningTalentDiagnosticAction = true;
+                try
+                {
+                    InspectCurrentSummoningTalents.Value =
+                        SummoningTalentDiagnosticAction.None;
+                }
+                finally
+                {
+                    _resettingSummoningTalentDiagnosticAction = false;
+                }
+                Config.Save();
+                _foaModManagerRefreshPending = true;
             }
         }
 
@@ -1609,6 +1698,7 @@ namespace SoulAndService
             CapturePreservedValue<bool>(profile, "Collision", "Summon Pass-Through");
             CapturePreservedValue<PlayerAttackPassThroughMode>(profile, "Collision", "Player Attack Pass-Through");
             CapturePreservedValue<bool>(profile, "Persistence", "PersistentServants");
+            CapturePreservedValue<bool>(profile, "Persistence", "PersistentMinibossCorpses");
             CapturePreservedValue<RestHostBehavior>(profile, "Persistence", "RestHostBehavior");
             CapturePreservedValue<int>(profile, "Persistence", "SummonLimitBonus");
             CapturePreservedValue<bool>(profile, "Balance", "RepairInvocationOfMightScaling");
@@ -1714,6 +1804,7 @@ namespace SoulAndService
             RestorePreservedValue(SummonPassThrough, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(PlayerAttackPassThrough, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(PersistentServants, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(PersistentMinibossCorpses, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(RestBehavior, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(SummonLimitBonus, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(RepairInvocationScaling, ref restored, ref clamped, ref invalid);

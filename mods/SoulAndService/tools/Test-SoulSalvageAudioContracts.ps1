@@ -80,6 +80,8 @@ foreach ($required in @(
     'SoundsByPath[path] = sound;',
     'BusGroup.SFX.TryGetBus(out sfxBus)',
     'sfxBus.lockChannelGroup()',
+    'FMOD.RESULT.ERR_ALREADY_LOCKED',
+    'private static bool _ownsSfxBusLock;',
     'sfxBus.getChannelGroup(out sfxChannelGroup)',
     'ReleaseSfxBus();',
     'RuntimeManager.CoreSystem.playSound(',
@@ -91,6 +93,10 @@ foreach ($required in @(
 }
 if ($audioSource.Contains('getMasterChannelGroup(')) {
     throw "Soul Rend audio must not bypass the game's SFX mixer through the Core master channel group."
+}
+if ($audioSource.IndexOf('sfxBus.getChannelGroup(', [StringComparison]::Ordinal) -gt
+    $audioSource.IndexOf('sfxBus.lockChannelGroup()', [StringComparison]::Ordinal)) {
+    throw "Soul Rend audio must reuse an available SFX group before attempting to lock the bus."
 }
 foreach ($required in @(
     'private const int MaximumPendingEchoes = 24;',

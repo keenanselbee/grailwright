@@ -21,7 +21,7 @@ Everything serves one necromancer fantasy: every death is a choice, every harves
 [list]
 [*][b]Soul Salvage becomes Soul Rend:[/b] One spell can harvest, damage, claim, bind, unbind, or Empower according to its target and cast type.[/*]
 [*][b]Every corpse has value:[/b] Meager, Worthy, Potent, and Prime enemies offer different Soul Vigor rewards, binding resistance, raised health, and ritual presence.[/*]
-[*][b]Drain or command greater souls:[/b] Genuine miniboss and boss corpses carry restrained six-part Soul Vigor pools, while selected safe scene-authored minibosses can enter service at a steep, rising price.[/*]
+[*][b]Drain or command greater souls:[/b] Genuine miniboss and boss corpses carry restrained six-part Soul Vigor pools, while selected safe minibosses can enter service at a steep, rising price.[/*]
 [*][b]Soul Vigor defines progression and price:[/b] Harvested souls become Necromantic Power, while summoning and Empowering spend Vigor according to spell tier or soul value.[/*]
 [*][b]Choose your covenant with death:[/b] Soul Famine, Grave Pact, and Dominion presets move from ruthless scarcity to abundant power, while Custom preserves any personal mix of the four visible balance controls.[/*]
 [*][b]Command a disciplined host:[/b] Attack, Hold, Follow, Recall, and formations control one servant or the whole host, while three distinct tactical behaviors shape them into Guard bodyguards, a Bulwark screen, or Hunt scouts.[/*]
@@ -117,8 +117,8 @@ These are command milestones, not sudden power jumps. Damage, resistance, raised
 | Soul Vigor | Power | Summon damage | Damage taken | Raised starting health |
 |------------|-------|---------------|--------------|------------------------|
 | 0          | 0     | x0.75         | x1.25        | Random 40-60%          |
-| 1,000      | 100   | x1.25         | x0.75        | Random 70-80%          |
-| 5,000      | 200   | x1.50         | x0.50        | 100%                   |[/code]
+| 1,000      | 100   | x1.00         | x1.00        | Random 70-80%          |
+| 5,000      | 200   | x1.25         | x0.75        | 100%                   |[/code]
 
 Damage and resistance apply to every hero-owned summon, including ordinary summons from native spells. These progression values are multiplied by the active unlocked behavior: Guard adds 5% damage and 5% mitigation, Bulwark adds 15% mitigation, and Hunt adds 10% damage plus 10% pursuit/combat speed. Raised starting health applies only to enemies brought back through Soul Rend.
 
@@ -171,7 +171,7 @@ Every command uses remappable game actions and works without a crosshair mod. Sp
 
 Individual Hold and Follow remain quick taps by default. Enable [b]Hold Individual Formation Commands[/b] to require a deliberate 0.45-second Interact hold instead; releasing early cancels, while all other command inputs stay unchanged.
 
-[b]Attack[/b] unlocks at Power 10 and sends the eligible host after one visible enemy across the configured Targeting Range. The order remains authoritative until the target is lost, replaced, or cancelled by Recall. At Power 90 it becomes [b]Swarm[/b]: for five seconds servants close up to 1.25x faster, and each deals 1.25x damage on its first successful hit. Repeated orders refresh rather than stack the bonus.
+[b]Attack[/b] unlocks at Power 10 and sends the eligible host after one visible enemy across the configured Targeting Range. The order remains authoritative until the target is lost, replaced, or cancelled by Recall. At Power 90 a ready order becomes [b]Swarm[/b]: for five seconds servants close up to 1.25x faster, and each deals 1.25x damage on its first successful hit. A successful Swarm then takes 10 seconds of gameplay time to rearm. During that cooldown the prompt and issued order become ordinary Attack and cannot refresh the Swarm bonus; an order with no eligible servants does not consume the cooldown.
 
 [b]Hold and Follow[/b] unlock for individual servants at Power 20 and the whole formation at Power 30. A held servant guards its position within an 8-meter leash; an explicit Attack temporarily releases it, after which it returns. Hold All and Follow All use the shorter Sprint + Take All release, while continuing the same hold to 1.5 seconds issues Recall once unlocked.
 
@@ -203,11 +203,11 @@ With [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/254]Eyes in
 
 Every summon also costs Soul Vigor. Power-100 tier-one through tier-six spells cost 3/6/9/12/15/18. Power 0 doubles those costs and Power 200 halves them, rounded up, while corpse reanimation follows the same curve against that corpse's stable soul value. Tooltips and interactions always show the effective price.
 
-Against a living hostile, Soul Rend deals a normal hero-attributed magical hit at 50%/100%/200% of a comparable tier-one light spell at Power 0/100/200. Each hit the enemy survives raises that enemy's Soul Claim threshold by 2% for as long as it remains present, up to five hits and +10%. With Steel and Bone installed, the hit becomes Necrotic, making flesh, spirits, flora, and fungi vulnerable while corrupted, undead, skeletal, and constructed bodies increasingly resist it. Claim ignores those damage resistances, and living-target Soul Rend grants no Soul Vigor.
+Against any living hostile non-summon, including bosses, minibosses, and otherwise protected identities, Soul Rend deals a normal hero-attributed magical hit at 50%/100%/200% of a comparable tier-one light spell at Power 0/100/200. With Steel and Bone installed, the hit becomes Necrotic, making flesh, spirits, flora, and fungi vulnerable while corrupted, undead, skeletal, and constructed bodies increasingly resist it. Only a surviving hit that deals actual post-mitigation Health damage prepares an otherwise Claim-eligible soul. Meager, Worthy, Potent, Prime, and eligible miniboss targets gain +4%/+3%/+2%/+1.5%/+1% per hit and reach the shared +12% cap after 3/4/6/8/12 hits. Claim remains limited to eligible ordinary enemies and strictly safe allowlisted minibosses, ignores ordinary damage resistance, and grants no Soul Vigor. Bosses and other protected souls remain unclaimable.
 
 [b]Greater soul pools[/b]
 
-Genuine saved scene-authored miniboss and boss corpses hold six equal, deterministic Soul Vigor portions. Runtime-spawned, summoned, respawned, temporary-death, kill-protected, and reward-free copies cannot create a pool. With Soul Rend equipped, the corpse's normal Search line shows only its remaining value, such as [b]54 Soul Vigor[/b]. Holding heavy cast replaces that line entirely with its reanimation price or a stable unbindable-spirit message.
+Genuine saved scene-authored miniboss and boss corpses hold six equal, deterministic Soul Vigor portions. Allowlisted managed runtime miniboss sources can also enter saved Gameplay ownership. Risky group, hide, scaling, cooldown, and repeatable families grant that privilege only to the first successfully bound or drained source in a playthrough; later clones cannot create another pool or servant. Non-allowlisted runtime-spawned, summoned, respawned, temporary-death, kill-protected, and reward-free copies remain ineligible. With Soul Rend equipped, the corpse's normal Search line shows only its remaining value, such as [b]54 Soul Vigor[/b]. Holding heavy cast replaces that line entirely with its reanimation price or a stable unbindable-spirit message.
 
 [code]
 | Native tier | Miniboss portion / total | Boss portion / total |
@@ -220,7 +220,7 @@ Genuine saved scene-authored miniboss and boss corpses hold six equal, determini
 | 6           | 9 / 54                   | 11 / 66              |
 | 7           | 10 / 60                  | 12 / 72              |[/code]
 
-Each light cast removes and awards one portion without restoring Mana. The final drain simplifies a structurally safe repetitive body through the normal one-copy, loot-preserving remains transaction. Protected unique, story, presence, dialogue, and merchant bodies stay intact at [b]0 Soul Vigor[/b] and can never be bound.
+Each light cast removes and awards one portion without restoring Mana. The final drain simplifies a structurally safe repetitive body through the normal one-copy, loot-preserving remains transaction. Protected unique, presence, dialogue, merchant, and non-managed story bodies stay intact at [b]0 Soul Vigor[/b] and can never be bound.
 
 [b]Heavy cast - Bind or Claim[/b]
 
@@ -228,7 +228,18 @@ Heavy casting costs 30 base mana and challenges an eligible hostile corpse's bin
 
 If the crosshair rests on nearby ground or harmless clutter, heavy Soul Rend can assist to an eligible corpse within 0.4 meters without selecting through walls or floors.
 
-Living enemies can instead be [b]Claimed[/b] deterministically when their Health reaches the final threshold. Base thresholds are 5%/10%/15%/20%/25%/30% at Power 25/50/75/100/150/200. Meager, Worthy, Potent, and Prime souls resist by 0%/3%/6%/9%; every surviving light hit adds 2% up to +10%; and the active preset adds -5%/+0%/+5%. The result is clamped to 1-40%.
+Living enemies can instead be [b]Claimed[/b] deterministically when their Health reaches the final threshold. Base thresholds are 3%/8%/13%/18%/23%/28% at Power 25/50/75/100/150/200. Preparation and resistance scale by soul strength:
+
+[code]
+| Soul              | Per damaging hit | Hits for +12% | Resistance |
+|-------------------|------------------|---------------|------------|
+| Meager            | +4%              | 3             | 0%         |
+| Worthy            | +3%              | 4             | 3%         |
+| Potent            | +2%              | 6             | 6%         |
+| Prime             | +1.5%            | 8             | 9%         |
+| Eligible miniboss | +1%              | 12            | 18%        |[/code]
+
+Only surviving hits that remove Health count. The active preset adds -5%/+0%/+5%, and the result is clamped to 1-40%. The hover keeps whole thresholds clean and shows one decimal only when the exact shared calculation produces a fractional threshold.
 
 Success executes the enemy, immediately raises it through the normal protected corpse lifecycle, and gives the new servant the same starting Health it would receive from ordinary corpse reanimation.
 
@@ -256,6 +267,8 @@ Guard, Close Guard, and Hunt ignore brief player movements, follow smoothly once
 
 [b]Persistent Servants[/b] is enabled by default, keeping ordinary summons plus each raised servant's source identity, quality, Health, Empowerment investment, and Soulforged progress through saves, reloads, and game restarts. Generated raised copies never enter the native save graph. If persistence is disabled or one servant cannot be reconstructed safely, its protected source is restored from the same all-or-nothing recovery snapshot instead.
 
+[b]Persistent Miniboss Corpses[/b] is also enabled by default and requires neither Persistent Corpses nor its addon. Eligible full miniboss sources remain available while soul portions remain, including before their first binding. Restored bodies use a bounded native settling window; exact ragdoll poses are not saved. Exhausted sources still become loot-preserving remains. Disabling this option allows normal cleanup of inactive miniboss bodies without abandoning active servant sources.
+
 Ordinary summons remain on the game's native save path. Soul Rend-raised copies are instead rebuilt from one versioned host snapshot after the main scene is ready, keeping their Health, Empowerment, Soulforged progress, investment, and protected source relationship without placing the generated NPC tree in the native save graph. If a raised record cannot be trusted or reconstructed safely, its source is restored and trustworthy committed Soul Vigor is refunded.
 
 [b]Spirituality Summoning tree[/b]
@@ -265,7 +278,7 @@ Ordinary summons, fresh raised servants, persistently restored servants, and rep
 [list]
 [*][b]Astral Bonds[/b] establishes the native summon limit before Soul and Service adds Summon Capacity and the configured bonus.[/*]
 [*][b]Summoner's Battery[/b] and [b]Power Conduit[/b] count every living servant.[/*]
-[*][b]Invocations of Might[/b] and [b]Mana-Infused Blood[/b] use the native summon-spawn lifecycle. The narrow replacement repair explicitly verifies that the hero has learned Invocations; it composes with raised quality Health, preserves current Health percentage, and never reapplies an already-present multiplier.[/*]
+[*][b]Invocations of Might[/b] and [b]Mana-Infused Blood[/b] use the native summon-spawn lifecycle. A delayed status-aware fallback restores only a missing Health, Strength, or Health Regen contribution on active, restored, and replacement servants without replaying the general spawn event. Invocations composes its flat base-Health bonus additively with raised quality, preserves current Health percentage, and removes its fallback when the native status appears or the talent is refunded. Raised servants process positive Health Regen without regaining the game's separate free out-of-combat percentage healing.[/*]
 [*][b]Feeding Frenzy[/b] affects the living host after a hero kill.[/*]
 [*][b]Worthy Sacrifice[/b] and [b]Hold The Line[/b] respond to genuine servant death.[/*]
 [*][b]Prepared Rituals[/b] reduces mana reserved by ordinary summon spells. Reanimation spends Soul Vigor rather than reserving mana, so it receives no invented Vigor discount.[/*]
@@ -301,11 +314,13 @@ Persistent reanimation additionally requires one canonical reusable NPC spawn te
 
 [b]Miniboss service[/b]
 
-Selected minibosses have no Power gate, but must pass a stricter identity check: the exact non-scalable NPC template must be allowlisted, and that individual corpse must be a saved, full, repetitive, nonunique, unprotected scene body backed by one durable LocationTemplate. The initial allowlist covers Foredweller Weaver and Weaver Mage, Blood Abomination, Rootambusher, Forlorn Ogre, and Sleepwalker templates. An encounter using one of those families is still rejected if any typed safety condition fails. Bosses, scalable Drowned Knights, Tibby, and the Lancelot-crypt Eldritch Reaver remain unbindable.
+Selected minibosses have no Power gate, but must pass a stricter identity check: the exact NPC template must be allowlisted, and that individual corpse must be full, repetitive, nonunique, unprotected, and backed by one durable LocationTemplate. The established families cover both Blood Abominations, ordinary Rootambusher, Forlorn Ogre, Sleepwalker, Ice Weaver's Champion, Lost in Luminal Wight, Cairnguard, and Weak Reefback. A provisional stretch cohort adds Cuanacht Elite Ogre, the Lancelot-crypt Eldritch Reaver, Change of Heart Fae Monster, Forlorn and Stronger Rootambushers, Tibby, the four non-trial Merlin golems, both Drowned Knight minibosses, Herald of Fear, and The Beast's Bastard. Runtime corpses are promoted into saved Gameplay ownership, while a persistent one-source entitlement allows only the first successfully bound or harvested body of each risky family to become its canonical soul; later cooldown or repeatable-spawner clones cannot provide another pool or servant. Reviewed original death callbacks may complete once, but every servant copy has that callback removed so later servant deaths cannot replay encounter story logic. Every other typed safety condition still applies. True bosses remain harvest-only. Foredweller Weaver and Weaver Mage are excluded because they fade without a corpse. Trial Ice Statue and all four elemental Trial Golems remain hard-blocked because their specialized encounter lifecycles cannot preserve one safe canonical service source.
 
 Binding has 340 base resistance, twice Prime, and each service cycle begins a fresh deterministic attempt ledger. The base reanimation price is 120 Soul Vigor through the ordinary Power curve, rising by 10% after each completed service. At Power 100, the six prices are 120/132/144/156/168/180. The soul pool is not spent when service begins: combat death, upkeep, rest, dismissal, execution, or light unbinding consumes one portion without awarding it, while failed initialization, saving, loading, scene travel, and Recall do not.
 
-A miniboss occupies two Summon Capacity slots and only one may serve at once. It begins with a full bar at 50% native maximum Health, deals 60% damage before ordinary Power, behavior, and Soulforged scaling, receives half normal Soul Rend healing, and cannot be Claimed, Raised All, Empowered, Blood-drained, or harvested for refunds. Its Soulforged progress lasts for that service only.
+An eligible miniboss can be Soul Claimed only after overcoming its 18-point double-Prime threshold resistance. Passing the displayed Health threshold is the binding victory: the execution enters the greater-soul service lifecycle without a second 340-resistance corpse-binding attempt.
+
+A miniboss occupies two Summon Capacity slots and only one may serve at once. It begins with a full bar at 50% native maximum Health, deals 60% damage before ordinary Power, behavior, and Soulforged scaling, receives half normal Soul Rend healing, and cannot be Raised All, Empowered, Blood-drained, or harvested for refunds. Its Soulforged progress lasts for that service only.
 
 The original full corpse and its native Search inventory remain the only saved inventory owner. Before service, that same corpse is promoted to the game's native saved runtime form while preserving any authored prefab override, its authored scene ID is permanently retired, and it moves hidden into Gameplay; the reward-free combat copy owns no loot. When service ends, the full corpse returns to the current scene at the servant's last safe position and stays there across saves until it is bound or drained again. Deferred recovery keeps it hidden until a main scene is ready and its runtime source identity validates. The retired scene ID cannot spawn another copy. On the sixth service end, only that canonical source becomes normal simplified remains with native empty-container cleanup. If terminal conversion fails, the last portion is restored and the full corpse remains available for retry.
 
@@ -331,7 +346,7 @@ A lower-biased 1.2x-1.5x combat roll improves both damage and resistance, while 
 
 Reanimation and Recall use the Forgotten Cemetery necromancer's green-dark summoning effect. Raised servants carry configurable dark-green arcs, a corpse-green core, and deep body-bound smoke; ordinary summons gain the treatment when they become Soulforged. Rank and Empowerment interpolate from the default 5 [b]Base Brightness[/b] to 20 [b]Full Potential Brightness[/b] while drawing all three colors toward saturated emerald by default. [b]Use Custom Full Potential Color[/b] can instead blend them toward a configurable endpoint, including the original white presentation.
 
-Every servant retains its native NPC portrait, with the vanilla skeleton-summon portrait as a fallback, so the summon HUD always has a valid image. Soul Rend hands emit a configurable no-shadow green light. Forty quality-matched ritual sounds give stronger souls greater weight, while separate light and heavy impact sounds make every valid Soul Rend contact feel immediate. Every custom clip follows the game's SFX mixer, including its Master and SFX volume controls and mute states.
+Every servant uses an exact template-matched raised-servant portrait when authored art is available, retains its native NPC portrait otherwise, and falls back to the vanilla skeleton-summon portrait only when neither exists, so the summon HUD always has a valid image. Ordinary, Forlorn, and Stronger Rootambushers use separate mesh- or material-matched portraits, while exact shared visual prefabs continue sharing one icon. Soul Rend hands emit a configurable no-shadow green light. Forty quality-matched ritual sounds give stronger souls greater weight, while separate light and heavy impact sounds make every valid Soul Rend contact feel immediate. Every custom clip follows the game's SFX mixer, including its Master and SFX volume controls and mute states.
 
 [line]
 
@@ -399,7 +414,7 @@ When a config update is incompatible, Soul and Service backs up the old file, cr
 
 [list]
 [*]Tainted Grail: The Fall of Avalon on the Mono branch.[/*]
-[*]BepInEx 5 for the Mono build.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description]BepInEx 5[/url] for the Mono build.[/*]
 [/list]
 
 No other mod is required. Every Grailwright integration listed above is optional.

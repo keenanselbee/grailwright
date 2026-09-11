@@ -189,6 +189,8 @@ foreach ($required in @(
     'Mathf.Clamp(necromanticPower, 0.0f, 100.0f)',
     'Math.Min(8.0f, activeServants + 1.0f) / 4.0f',
     'SoulProgressionRuntime.GetNecromanticPower()',
+    'SwarmRearmCooldownSeconds = 10.0f',
+    'CanIssueSwarmCommand()',
     'SwarmFirstHitMultiplier',
     'receiverEmpowerment.CombatMultiplier',
     'dealerEmpowerment.CombatMultiplier')) {

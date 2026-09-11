@@ -31,7 +31,7 @@ Assert-Contains $plugin 'case BalanceProfile\.GravePact:\s*return new SoulBalanc
 Assert-Contains $plugin 'case BalanceProfile\.Dominion:\s*return new SoulBalanceTuning\(1\.20f, 0\.80f, 1\.15f, 5\.00f\);' 'Dominion relative tuning changed unexpectedly.'
 Assert-Contains $plugin 'case BalanceProfile\.SoulFamine:\s*default:\s*return new SoulBalanceTuning\(0\.80f, 1\.20f, 0\.85f, -5\.00f\);' 'Soul Famine relative tuning changed unexpectedly.'
 Assert-Contains $plugin 'GravePactSoulVigorRewardBaseline = 1\.25f' 'Grave Pact reward baseline must remain x1.25.'
-Assert-Contains $plugin 'GravePactServantUpkeepBaseline = 0\.75f' 'Grave Pact upkeep baseline must remain x0.75.'
+Assert-Contains $plugin 'GravePactServantUpkeepBaseline = 1\.00f' 'Grave Pact upkeep baseline must match its documented x1.00 value.'
 Assert-Contains $plugin '"SoulVigorRewardMultiplier",\s*1\.00f,' 'Grave Pact reward modifier must be stored as x1.00.'
 Assert-Contains $plugin '"ServantUpkeepMultiplier",\s*1\.00f,' 'Grave Pact upkeep modifier must be stored as x1.00.'
 Assert-Contains $plugin '"RaisedStartingHealthMultiplier",\s*1\.00f,' 'Grave Pact starting Health must be the stored custom default.'

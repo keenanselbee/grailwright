@@ -5,6 +5,28 @@ $pluginSource = Get-Content -LiteralPath (
     Join-Path $modRoot "src\SoulAndService.cs") -Raw
 $runtimeSource = Get-Content -LiteralPath (
     Join-Path $modRoot "src\SoulSalvageRuntime.cs") -Raw
+foreach ($rootedTemplate in @(
+    'a2cc73c7f27a0a14cb73f1db77b3efa4',
+    '16a076a993222724fb3b41b123f6608a',
+    '044cadeae751ba347905922da594cefe')) {
+    if ($runtimeSource -notmatch ('(?s)ImmobileReanimationTemplateGuids\s*=.*?' + $rootedTemplate + '.*?};')) {
+        throw "Missing rooted-creature service exclusion: $rootedTemplate"
+    }
+}
+$serviceExclusionMatch = [regex]::Match(
+    $runtimeSource,
+    '(?s)ImmobileReanimationTemplateGuids\s*=.*?\{(?<body>.*?)\};')
+if (!$serviceExclusionMatch.Success -or
+    $serviceExclusionMatch.Groups['body'].Value -notmatch '906ab1c3ccb9cf54ba2af8aa38ddafb0' -or
+    $serviceExclusionMatch.Groups['body'].Value -match '1c9dd772331d84849a54f861d9b68f67' -or
+    $runtimeSource -notmatch '(?s)TryResolveEligibleSoulTargetIdentity\(.*?ImmobileReanimationTemplateGuids\.Contains\(npcTemplate\.GUID\).*?case NpcType\.Critter' -or
+    $runtimeSource -notmatch '(?s)TryValidateEligibleLivingTarget\(.*?TryResolveEligibleSoulTargetIdentity\(.*?needsSpawnTemplate' -or
+    $runtimeSource -notmatch '(?s)TryValidateEligibleCorpse\(.*?TryResolveEligibleSoulTargetIdentity\(.*?needsSpawnTemplate') {
+    throw 'The Critter-typed Ancient Cave Mistbearer Mimic must be excluded from both Claim and reanimation without excluding ordinary Mistbearers.'
+}
+if ($runtimeSource -notmatch 'needsSpawnTemplate\s*&&\s*ImmobileReanimationTemplateGuids.Contains\(npcTemplate.GUID\)') {
+    throw 'Rooted-creature exclusion must apply to service without excluding harvesting.'
+}
 $glyphSource = Get-Content -LiteralPath (
     Join-Path $modRoot "src\ReanimationGlyphRuntime.cs") -Raw
 $summonRuntimeSource = Get-Content -LiteralPath (
@@ -19,6 +41,10 @@ $nexus = Get-Content -LiteralPath (
     Join-Path $modRoot "nexus-full-desc.txt") -Raw
 $matrix = Get-Content -LiteralPath (
     Join-Path $modRoot "docs\TEST-MATRIX.md") -Raw
+$minibossAudit = Get-Content -LiteralPath (
+    Join-Path $modRoot "docs\MINIBOSS-SUPPORT-AUDIT.md") -Raw
+$minibossValidation = Get-Content -LiteralPath (
+    Join-Path $modRoot "docs\MINIBOSS-VALIDATION-RESULTS.md") -Raw
 foreach ($required in @(
     'ConfigSchemaVersion = 30',
     '"ks.tgfoa.versatile-weapons"',
@@ -240,7 +266,7 @@ if ($summonRuntimeSource -notmatch '(?s)internal static bool IsEmpoweredSummon\(
 foreach ($required in @(
     'Corpses: Harvest quality-based Mana and Soul Vigor.',
     'Servants: Strip Empowerment, then two Soulforged ranks per cast; unbind at rank 0 for quality-based rewards.',
-    "Enemies: Deal Necrotic damage. Each surviving hit raises that enemy's Soul Claim threshold by 2%, up to 10%.",
+    "Enemies: Deal Necrotic damage. Claim-eligible survivors gain +4%/+3%/+2%/+1.5%/+1% Claim threshold per Health-damaging hit (Meager/Worthy/Potent/Prime/miniboss), up to +12%.",
     'Corpses: Bind and reanimate; cost scales with soul quality.',
     'Wounded enemies: Claim at or below their Power- and soul-quality threshold.',
     'Servants: Restore Health; at 95%, Empower at 1,000 Soul Vigor for twice base soul value.')) {
@@ -259,29 +285,76 @@ foreach ($required in @(
     'SoulRendPowerZeroMultiplier = 0.50f',
     'SoulRendPowerNormalMultiplier = 1.00f',
     'SoulRendPowerMaximumMultiplier = 2.00f',
-    'SoulClaimMaximumPreparationHits = 5',
-    'SoulClaimThresholdBonusPerHit = 0.02f',
+    'SoulClaimMaximumPreparationBonus = 0.12f',
+    'MeagerSoulClaimBonusPerHit = 0.04f',
+    'WorthySoulClaimBonusPerHit = 0.03f',
+    'PotentSoulClaimBonusPerHit = 0.02f',
+    'PrimeSoulClaimBonusPerHit = 0.015f',
+    'MinibossSoulClaimBonusPerHit = 0.01f',
+    'MinibossSoulClaimResistance = 0.18f',
     'SoulClaimMinimumHealthThreshold = 0.01f',
     'SoulClaimMaximumHealthThreshold = 0.40f',
     'DamageType.MagicalHitSource',
     'DamageSubType.GenericMagical',
     'target.HealthElement.TakeDamage(damage)',
     'target.HealthElement.TakeDamage(claimDamage)',
+    'TryFindSoulRendDamageTarget(',
     'TryValidateEligibleLivingTarget(',
+    'TryValidateEligibleLivingMinibossClaimTarget(',
     'bindingAlreadyWon: true',
     'summonLimitAlreadyChecked: true')) {
     if (!$runtimeSource.Contains($required)) {
         throw "Living-target Soul Salvage contract is missing: $required"
     }
 }
-if ($runtimeSource -notmatch '(?s)GetSoulClaimPowerThreshold\(power\).*?SoulClaimThresholdBonusPerHit \* Math\.Min\(.*?- GetSoulClaimQualityResistance\(qualityTier\).*?\+ presetAdjustment.*?SoulClaimMinimumHealthThreshold,\s*SoulClaimMaximumHealthThreshold') {
+$damageTargetBlock = [regex]::Match(
+    $runtimeSource,
+    '(?s)private static bool TryFindSoulRendDamageTarget\(.+?(?=\r?\n\s*private static)')
+if (!$damageTargetBlock.Success -or
+    $runtimeSource -notmatch '(?s)TryUseLightCast\(.*?TryFindSoulRendDamageTarget\(.*?ApplySoulRend\(' -or
+    $damageTargetBlock.Value -notmatch '(?s)npc\.IsSummon.*?NpcHeroSummon.*?!npc\.IsHostileTo\(hero\).*?return true;' -or
+    $damageTargetBlock.Value -match 'NpcType\.(?:MiniBoss|Boss)') {
+    throw 'Light Soul Rend damage is not independently available to every hostile non-summon.'
+}
+$applySoulRendBlock = [regex]::Match(
+    $runtimeSource,
+    '(?s)private static void ApplySoulRend\(.+?(?=\r?\n\s*private static)')
+if (!$applySoulRendBlock.Success -or
+    $applySoulRendBlock.Value -notmatch '(?s)LimitedStat health = target\.Health;.*?float healthBefore = health == null.*?health\.ModifiedValue.*?target\.HealthElement\.TakeDamage\(damage\);.*?bool targetSurvived = !targetModel\.HasBeenDiscarded && target\.IsAlive;.*?float healthAfter = targetSurvived && health != null.*?health\.ModifiedValue.*?: 0\.0f;.*?float actualHealthDamage = Math\.Max\(.*?healthBefore - healthAfter\);.*?if \(targetSurvived\).*?actualHealthDamage > 0\.001f.*?TryValidateEligibleLivingTarget\(' -or
+    [regex]::Matches($applySoulRendBlock.Value, 'target\.Health(?!Element)').Count -ne 1) {
+    throw 'Light Soul Rend must cache Health before damage, use pre-hit Health for lethal damage, and gate survivor claim preparation.'
+}
+foreach ($required in @(
+    'TenfoldSoulRendDamage = BindOrdered(',
+    '"TenfoldSoulRendDamage"',
+    '"10x Soul Rend Damage"',
+    'new ConfigDefinition("Diagnostics", "TenfoldSoulRendDamage")')) {
+    if (!$pluginSource.Contains($required)) {
+        throw "The 10x Soul Rend diagnostic setting is missing: $required"
+    }
+}
+if ($runtimeSource -notmatch '(?s)tenfoldDiagnosticDamage = plugin\.Diagnostics != null.*?plugin\.Diagnostics\.Value.*?plugin\.TenfoldSoulRendDamage != null.*?plugin\.TenfoldSoulRendDamage\.Value.*?diagnosticDamageMultiplier = tenfoldDiagnosticDamage\s*\? 10\.0f\s*:\s*1\.0f' -or
+    $runtimeSource -notmatch '(?s)new RawDamageData\(\s*comparableDamage,\s*statMultiplier \* powerMultiplier\s*\* diagnosticDamageMultiplier,\s*linearModifier \* diagnosticDamageMultiplier\)') {
+    throw 'The 10x diagnostic must multiply the complete light Soul Rend damage packet only while Diagnostics and its explicit toggle are enabled.'
+}
+if ($runtimeSource -notmatch '(?s)TryValidateEligibleLivingTarget\(.*?NpcType\.MiniBoss.*?TryValidateEligibleLivingMinibossClaimTarget' -or
+    $runtimeSource -notmatch '(?s)TryValidateEligibleLivingMinibossClaimTarget\(.*?ReanimatableMinibossTemplateGuids.*?CanSafelySimplifyHighSoulCorpse.*?TryResolveCanonicalPersistentSpawnTemplate.*?RepetitiveNpcAttachment' -or
+    $runtimeSource -notmatch '(?s)TryClaimLivingTarget\(.*?isMiniboss.*?TryGetMinibossSummonCapacity.*?CorpseQualityTier\.Prime.*?GetMinibossReanimationSoulVigorCost.*?TryResolveHighSoulCorpse.*?highSoul: isMiniboss') {
+    throw 'Soul Claim does not restrict minibosses to safe allowlisted targets or preserve their capacity, Prime resistance, price, and greater-soul lifecycle.'
+}
+if ($runtimeSource -notmatch '(?s)float preparationBonus = Mathf\.Min\(\s*SoulClaimMaximumPreparationBonus,\s*GetSoulClaimPreparationBonusPerHit\(qualityTier, isMiniboss\).*?GetSoulClaimPowerThreshold\(power\).*?\+ preparationBonus.*?- GetSoulClaimResistance\(qualityTier, isMiniboss\).*?\+ presetAdjustment.*?SoulClaimMinimumHealthThreshold,\s*SoulClaimMaximumHealthThreshold') {
     throw "Soul Claim threshold does not combine Power, permanent hit preparation, quality resistance, preset adjustment, and the final clamp."
 }
-if ($runtimeSource -notmatch '(?s)GetSoulClaimPowerThreshold\(float power\).*?0\.00f, 0\.05f.*?0\.05f, 0\.10f.*?0\.10f, 0\.15f.*?0\.15f, 0\.20f.*?0\.20f, 0\.25f.*?0\.25f, 0\.30f') {
-    throw "Soul Claim Power thresholds must remain 5/10/15/20/25/30% at Power 25/50/75/100/150/200."
+if ($runtimeSource -notmatch '(?s)GetSoulClaimPowerThreshold\(float power\).*?-0\.02f, 0\.03f.*?0\.03f, 0\.08f.*?0\.08f, 0\.13f.*?0\.13f, 0\.18f.*?0\.18f, 0\.23f.*?0\.23f, 0\.28f') {
+    throw "Soul Claim Power thresholds must remain 3/8/13/18/23/28% at Power 25/50/75/100/150/200."
 }
-if ($runtimeSource -notmatch '(?s)GetSoulClaimQualityResistance.*?Worthy:\s*return 0\.03f;.*?Potent:\s*return 0\.06f;.*?Prime:\s*return 0\.09f;') {
-    throw "Soul Claim quality resistance must remain 0/3/6/9% for Meager/Worthy/Potent/Prime."
+if ($runtimeSource -notmatch '(?s)GetSoulClaimResistance.*?if \(isMiniboss\).*?MinibossSoulClaimResistance.*?Worthy:\s*return 0\.03f;.*?Potent:\s*return 0\.06f;.*?Prime:\s*return 0\.09f;') {
+    throw "Soul Claim resistance must remain 0/3/6/9% for ordinary tiers and 18% for eligible minibosses."
+}
+if ($runtimeSource -notmatch '(?s)GetSoulClaimPreparationBonusPerHit.*?if \(isMiniboss\).*?MinibossSoulClaimBonusPerHit.*?Worthy:.*?WorthySoulClaimBonusPerHit.*?Potent:.*?PotentSoulClaimBonusPerHit.*?Prime:.*?PrimeSoulClaimBonusPerHit.*?Meager:.*?MeagerSoulClaimBonusPerHit' -or
+    $runtimeSource -notmatch '(?s)GetSoulClaimMaximumPreparationHits.*?SoulClaimMaximumPreparationBonus / bonusPerHit' -or
+    $runtimeSource -notmatch '(?s)actualHealthDamage > 0\.001f\s*&& TryValidateEligibleLivingTarget\(.*?state\.Hits = Math\.Min\(\s*GetSoulClaimMaximumPreparationHits\(\s*qualityTier,\s*isMiniboss\),\s*state\.Hits \+ 1\)') {
+    throw "Soul Claim preparation must require actual Health damage and use the 3/4/6/8/12-hit tier progression capped at +12%."
 }
 $claimBlock = [regex]::Match(
     $runtimeSource,
@@ -291,7 +364,7 @@ if (!$claimBlock.Success -or
     $claimBlock.Value -match 'UnityEngine\.Random\.value') {
     throw "Soul Claim must remain deterministic and free of the retired timed Frayed Soul mechanic."
 }
-if ($runtimeSource -notmatch '(?s)target\.HealthElement\.TakeDamage\(claimDamage\);.*?targetLocation\.HasElement<Corpse>\(\).*?TryRaiseCorpse\(') {
+if ($runtimeSource -notmatch '(?s)target\.HealthElement\.TakeDamage\(claimDamage\);.*?targetLocation\.HasElement<Corpse>\(\).*?TryResolveHighSoulCorpse\(.*?TryRaiseCorpse\(') {
     throw "Successful Soul Claim does not pass through native killing damage before protected corpse reanimation."
 }
 if ($runtimeSource -notmatch '(?s)TryHarvestCorpse\(\s*fingerprint,\s*harvestIdentity,\s*tier,\s*quality01,\s*out harvestReceipt\).*?broadCurrentSessionHarvest.*?CanSafelySimplifyOrdinaryCorpse\(corpse\).*?bool simplified.*?if \(canSafelySimplify.*?&& !simplified.*?&& !broadCurrentSessionHarvest\).*?RollbackCorpseHarvest\(harvestReceipt\).*?if \(!simplified\).*?its soul remains spent') {
@@ -418,7 +491,8 @@ if ($runtimeSource.Contains('Next cast unbinds')) {
 if ($runtimeSource -notmatch '(?s)TryGetHeavySoulRendHover\(.*?GetEmpowermentSoulVigorCost\(.*?affordable.*?HeavySoulRendHoverState\.EmpowerServant.*?HeavySoulRendHoverState\.RequiresSoulVigor.*?"Empower: ".*?"Requires ".*?" Soul Vigor"') {
     throw 'Heavy Soul Rend hover does not use the canonical Empower/Requires Soul Vigor price grammar.'
 }
-if ($runtimeSource -notmatch '(?s)TryGetHeavySoulRendHover\(.*?CalculateSoulClaimThreshold\(.*?int claimThresholdPercent = Mathf\.Clamp\(.*?int targetHealthPercent = Mathf\.Clamp\(.*?HeavySoulRendHoverState\.ClaimSoul.*?"Claim Soul at ".*?"% \(".*?"%\)"' -or
+if ($runtimeSource -notmatch '(?s)TryGetHeavySoulRendHover\(.*?bool isMiniboss.*?CalculateSoulClaimThreshold\(.*?isMiniboss,.*?int targetHealthPercent = Mathf\.Clamp\(.*?HeavySoulRendHoverState\.ClaimSoul.*?"Claim Soul at ".*?FormatSoulClaimPercent\(threshold\).*?"% \(".*?"%\)"' -or
+    $runtimeSource -notmatch '(?s)FormatSoulClaimPercent\(float fraction\).*?ToString\("0".*?: percent\.ToString\("0\.0"' -or
     $runtimeSource.Contains('target.Health.Percentage > threshold')) {
     throw 'Soul Claim hover must remain visible for eligible living targets and show its threshold with current target Health.'
 }
@@ -518,6 +592,13 @@ foreach ($required in @(
     'MinibossReanimationBaseSoulVigor = 120',
     'MinibossBindingResistance = 340.0f',
     'ReanimatableMinibossTemplateGuids',
+    'NeverReanimatableMinibossTemplateGuids',
+    '7610c7b2cb3e90d4f951c62e7d640b16',
+    'f3f61a75e39a99143b2f50cbdc74354e',
+    'e59f5a68c1f93394a8a25fdc1e1a9724',
+    'ee490ec0350943c4e91cf0c5abf25bf4',
+    '390f4d4857321fa4ab030eaf8a20f2b7',
+    '6f6b04df64814884f94ecba4ab985d0f',
     'BeforeReplaceHighSoulCorpse',
     'IsPotentialSavedHighSoulCorpse(',
     'TryResolveHighSoulCorpse(',
@@ -555,6 +636,30 @@ foreach ($required in @(
         throw "Miniboss and boss lifecycle contract is missing: $required"
     }
 }
+if ($runtimeSource.Contains('"65d1cb395b9dfef45861bc23bbcc6ccb"') -or
+    $runtimeSource.Contains('"1bf99bc722b8c9a41abf0f0fd5aa7fb6"')) {
+    throw 'Fade-away Weaver templates must not remain in the reanimatable miniboss allowlist.'
+}
+if ($runtimeSource -notmatch '(?s)NeverReanimatableMinibossTemplateGuids.*?f3f61a75e39a99143b2f50cbdc74354e.*?IsEligibleDiagnosticMinibossSpawnTemplate\(.*?NeverReanimatableMinibossTemplateGuids.*?CanReanimateMiniboss\(.*?NeverReanimatableMinibossTemplateGuids.*?TryValidateEligibleLivingMinibossClaimTarget\(.*?NeverReanimatableMinibossTemplateGuids') {
+    throw 'Trial Ice Statue must remain blocked from diagnostic reanimation and living Soul Claim as well as authentic binding.'
+}
+$neverReanimatableMatch = [regex]::Match(
+    $runtimeSource,
+    '(?s)NeverReanimatableMinibossTemplateGuids\s*=.*?\{(?<body>.*?)\};')
+$neverReanimatableGuids = @(
+    [regex]::Matches(
+        $neverReanimatableMatch.Groups['body'].Value,
+        '"(?<guid>[0-9a-f]{32})"') |
+        ForEach-Object { $_.Groups['guid'].Value })
+if (!$neverReanimatableMatch.Success -or
+    $neverReanimatableGuids.Count -ne 5) {
+    throw 'The permanent trial-miniboss exclusion set must contain exactly five templates.'
+}
+if ($progressionSource -notmatch '(?s)class HighSoulDrainReceipt.*?AfterRemaining.*?TryDrainHighSoulVigorPool\(.*?AfterRemaining = Math\.Max\(0, remaining - consumed\).*?facts\.Set\(remainingKey, receipt\.AfterRemaining\)' -or
+    $progressionSource -notmatch '(?s)TryConsumeHighSoulServicePortion\(.*?AfterRemaining = Math\.Max\(0, remaining - extractionValue\).*?facts\.Set\(remainingKey, receipt\.AfterRemaining\)' -or
+    $runtimeSource -notmatch 'int remainingAfter = receipt\.AfterRemaining;') {
+    throw 'High-soul depletion must track the unscaled pool remainder independently from the player reward multiplier.'
+}
 if (($runtimeSource -notmatch '(?s)TryResolveHighSoulCorpse\(.*?npcTemplate\.IsSummon.*?NpcType\.MiniBoss.*?NpcType\.Boss.*?corpse\.Faction\.IsHostileTo\(hero\.Faction\).*?TemporaryDeathAttachment.*?KillPreventionAttachment.*?NpcKillOnSpawnAttachment') -or
     ($runtimeSource -notmatch '(?s)BeforeReplaceHighSoulCorpse\(.*?IsPotentialSavedHighSoulCorpse\(location\).*?hero == null.*?sourceCorpse\.Faction == null.*?__result = false;.*?GetOrInitializeHighSoulVigorPool') -or
     ($runtimeSource -notmatch '(?s)CanReanimateMiniboss\(.*?canSafelySimplify.*?SceneLocationInitializer.*?RuntimeLocationInitializer.*?NpcDummy.*?ReanimatableMinibossTemplateGuids.*?TryResolveCanonicalPersistentSpawnTemplate.*?RepetitiveNpcAttachment.*?NpcTemplate\.GUID') -or
@@ -575,10 +680,191 @@ if (($runtimeSource -notmatch '(?s)TryPrepareMinibossSourceForService\(.*?SceneL
     ($runtimeSource -notmatch '(?s)catch \(Exception exception\).*?source\.MoveToDomain\(previousDomain\).*?LocationInitializerField\.SetValue\(source, previousInitializer\).*?discarded\.(?:Set|Remove)') -or
     ($runtimeSource -notmatch '(?s)TryRaiseCorpse\(.*?TryPrepareMinibossSourceForService\(.*?SetInteractability\(LocationInteractability\.Hidden\).*?SavePersistentReanimation\(') -or
     ($runtimeSource -notmatch '(?s)TryRehydrateRaisedServant\(.*?IsMatchingPersistentMinibossSource\(.*?source\.CurrentDomain != Domain\.Gameplay') -or
-    ($runtimeSource -notmatch '(?s)IsMatchingPersistentMinibossSource\(.*?RuntimeLocationInitializer.*?IsAuthoredSourceDiscarded.*?CanReanimateMiniboss\(') -or
+    ($runtimeSource -notmatch '(?s)IsMatchingPersistentMinibossSource\(.*?persistentDiagnosticTarget\s*=\s*IsPersistentDiagnosticReanimationTarget\(source\).*?RuntimeLocationInitializer.*?!persistentDiagnosticTarget.*?IsAuthoredSourceDiscarded.*?CanReanimateMiniboss\(') -or
     ($runtimeSource -notmatch '(?s)TryReturnMinibossSourceToCurrentScene\(.*?RuntimeLocationInitializer.*?IsAuthoredSourceDiscarded.*?sceneService\.ActiveDomain.*?source\.MoveToDomain\(currentScene\)') -or
     ($runtimeSource -notmatch 'new SearchAction\(items, true\)')) {
     throw 'Miniboss source promotion, native save persistence, scene return, or terminal cleanup regressed.'
+}
+$managedRuntimeMatch = [regex]::Match(
+    $runtimeSource,
+    '(?s)ManagedRuntimeMinibossTemplateGuids\s*=.*?\{(?<body>.*?)\};')
+$managedRuntimeGuids = @(
+    [regex]::Matches(
+        $managedRuntimeMatch.Groups['body'].Value,
+        '"(?<guid>[0-9a-f]{32})"') |
+        ForEach-Object { $_.Groups['guid'].Value })
+if (!$managedRuntimeMatch.Success -or
+    $managedRuntimeGuids.Count -ne 16 -or
+    $managedRuntimeGuids -notcontains '8a709501a390f4141baa2bc4dcfef4ab' -or
+    $managedRuntimeGuids -notcontains '86fe83f56653eb44497ebc6526f8e93e' -or
+    $managedRuntimeGuids -notcontains 'ac9330736104895449a94ed80309fc45' -or
+    $managedRuntimeGuids -notcontains '700f1027ba90b464581e5b49f3208e2d' -or
+    $managedRuntimeGuids -notcontains '9220824b875fcec438769c4c0d58e77c' -or
+    $managedRuntimeGuids -notcontains '12ef9ba53b049af499d0b743a9141e07' -or
+    $managedRuntimeGuids -notcontains '61f291a7f98df8d46816af23bad76acb' -or
+    $managedRuntimeGuids -notcontains '53043da3f5163ac44ac2b2283ceabeb9' -or
+    $managedRuntimeGuids -notcontains '81599521c97a7f84592b338f743cb49d' -or
+    $managedRuntimeGuids -notcontains '4ac50927d38ade84eb1c1d7acc2ee1f0' -or
+    $managedRuntimeGuids -notcontains '22def49c0a7df6f4cb29835d3cd8dafc' -or
+    $managedRuntimeGuids -notcontains 'f8ac21b096f2fc94f82b337ccf04acfb' -or
+    $managedRuntimeGuids -notcontains '047c5028d57a6244e8b65ef839c90961' -or
+    $managedRuntimeGuids -notcontains 'a2ab5d1f3714248488c82c2601be4485' -or
+    $managedRuntimeGuids -notcontains '3756f86fde1e5e6468b09ac83dc509a4' -or
+    $managedRuntimeGuids -notcontains 'dde7bff2db17cab46b07ef1e2e35683f' -or
+    $runtimeSource -notmatch '(?s)IsManagedRuntimeMinibossSourceCandidate\(.*?IsManagedRuntimeMinibossSourceFamily\(.*?IsSingleSourceMinibossEntitlementAvailable\(' -or
+    $runtimeSource -notmatch '(?s)IsManagedRuntimeMinibossSourceFamily\(.*?RuntimeLocationInitializer.*?NpcType\.MiniBoss.*?ManagedRuntimeMinibossTemplateGuids.*?NeverReanimatableMinibossTemplateGuids' -or
+    $runtimeSource -notmatch '(?s)TryResolveHighSoulCorpse\(.*?managedRuntimeSource.*?!managedRuntimeSource.*?SceneLocationInitializer.*?!managedRuntimeSource.*?IsNotSaved' -or
+    $runtimeSource -notmatch '(?s)TryValidateEligibleLivingMinibossClaimTarget\(.*?managedRuntimeSource.*?!managedRuntimeSource.*?SceneLocationInitializer.*?!managedRuntimeSource.*?IsNotSaved' -or
+    $runtimeSource -notmatch '(?s)TryPrepareMinibossSourceForService\(.*?IsManagedRuntimeMinibossSourceCandidate\(.*?TryReserveSingleSourceMiniboss\(.*?MarkedNotSaved = false.*?MoveToDomain\(Domain\.Gameplay\).*?IsNotSaved.*?previousMarkedNotSaved.*?RollbackSingleSourceMinibossReservation\(' -or
+    $runtimeSource -notmatch '(?s)IsMatchingPersistentSource\(.*?approvedManagedMinibossSource.*?IsReviewedStoryMinibossSourceCandidate.*?!approvedManagedMinibossSource' -or
+    $runtimeSource -notmatch '(?s)IsMatchingPersistentMinibossSource\(.*?managedRuntimeSource.*?!managedRuntimeSource.*?IsAuthoredSourceDiscarded' -or
+    $runtimeSource -notmatch '(?s)TryReturnMinibossSourceToCurrentScene\(.*?managedRuntimeSource.*?!managedRuntimeSource.*?IsAuthoredSourceDiscarded' -or
+    $runtimeSource -notmatch '(?s)IsEligibleManagedRuntimeMinibossSpawnTemplate\(.*?RepetitiveNpcAttachment.*?ManagedRuntimeMinibossTemplateGuids.*?NeverReanimatableMinibossTemplateGuids.*?CrimeReactionArchetype\.Guard.*?CrimeReactionArchetype\.Defender.*?CrimeReactionArchetype\.Vigilante' -or
+    $runtimeSource -notmatch '(?s)TryRehydrateRaisedServant\(.*?managedRuntimeMinibossTemplate.*?IsEligiblePersistentSpawnTemplate\(spawnTemplate\).*?!managedRuntimeMinibossTemplate' -or
+    $runtimeSource -notmatch '(?s)CanSafelySimplifyHighSoulCorpse\(.*?approvedStoryCallbackSource\s*=\s*IsApprovedMinibossStoryCallbackSource\(.*?approvedStoryCallbackSource.*?attachment\.StoryOnDeath' -or
+    $runtimeSource -notmatch '(?s)CanReanimateMiniboss\(.*?managedRuntimeSource.*?approvedStoryCallbackSource.*?managedRuntimeSource.*?approvedStoryCallbackSource.*?reusable\.StoryOnDeath' -or
+    $runtimeSource -notmatch '(?s)TryValidateEligibleLivingMinibossClaimTarget\(.*?managedRuntimeSource.*?approvedStoryCallbackSource.*?!managedRuntimeSource.*?!approvedStoryCallbackSource.*?reusable\.StoryOnDeath' -or
+    $runtimeSource -notmatch '(?s)SuppressApprovedMinibossServantStoryOnDeath\(.*?IsApprovedMinibossStoryCallbackSource\(.*?NpcStoryOnDeathField\.SetValue\(servant, null\).*?servant\.StoryOnDeath != null' -or
+    ([regex]::Matches(
+        $runtimeSource,
+        'SuppressApprovedMinibossServantStoryOnDeath\(source, npc\);').Count -ne 2)) {
+    throw 'Managed miniboss runtime-source promotion, story isolation, or persistence regressed.'
+}
+$singleSourceMatch = [regex]::Match(
+    $runtimeSource,
+    '(?s)SingleSourceMinibossTemplateGuids\s*=.*?\{(?<body>.*?)\};')
+$singleSourceGuids = @(
+    [regex]::Matches(
+        $singleSourceMatch.Groups['body'].Value,
+        '"(?<guid>[0-9a-f]{32})"') |
+        ForEach-Object { $_.Groups['guid'].Value })
+$reviewedStoryMatch = [regex]::Match(
+    $runtimeSource,
+    '(?s)ReviewedStoryMinibossTemplateGuids\s*=.*?\{(?<body>.*?)\};')
+$reviewedStoryGuids = @(
+    [regex]::Matches(
+        $reviewedStoryMatch.Groups['body'].Value,
+        '"(?<guid>[0-9a-f]{32})"') |
+        ForEach-Object { $_.Groups['guid'].Value })
+if (!$singleSourceMatch.Success -or
+    $singleSourceGuids.Count -ne 14 -or
+    !$reviewedStoryMatch.Success -or
+    $reviewedStoryGuids.Count -ne 3 -or
+    $reviewedStoryGuids -notcontains 'ac9330736104895449a94ed80309fc45' -or
+    $reviewedStoryGuids -notcontains '700f1027ba90b464581e5b49f3208e2d' -or
+    $reviewedStoryGuids -notcontains '9220824b875fcec438769c4c0d58e77c' -or
+    $runtimeSource -notmatch '(?s)TryReserveSingleSourceMiniboss\(.*?ContextualFacts.*?SingleSourceMinibossOwnerKey.*?facts\.Set\(key, sourceId\).*?newlyReserved = true' -or
+    $runtimeSource -notmatch '(?s)RollbackSingleSourceMinibossReservation\(.*?newlyReserved.*?facts\.Remove\(key\)' -or
+    $runtimeSource -notmatch '(?s)TryGetSingleSourceMinibossEntitlementRejection\(.*?SingleSourceMinibossTemplateGuids.*?SingleSourceMinibossOwnerKey.*?another corpse already owns this miniboss family' -or
+    $runtimeSource -notmatch '(?s)TryValidateEligibleLivingMinibossClaimTarget\(.*?TryGetSingleSourceMinibossEntitlementRejection\(.*?return false;' -or
+    $runtimeSource -notmatch '(?s)TryValidateEligibleCorpse\(.*?Reanimations\.Values\.Any.*?TryGetSingleSourceMinibossEntitlementRejection\(.*?GetCorpseHarvestIdentity' -or
+    $runtimeSource -notmatch '(?s)TryDrainHighSoulCorpse\(.*?TryReserveSingleSourceMiniboss\(.*?highSoul\.CanReanimate.*?TryPrepareMinibossSourceForService\(.*?TryDrainHighSoulVigorPool\(.*?RollbackSingleSourceMinibossReservation\(') {
+    throw 'The one-canonical-source entitlement for risky miniboss families regressed.'
+}
+
+$expectedValidationRows = @(
+    @('132f9d933953c1e4583bed72160c454e', 'ac9330736104895449a94ed80309fc45', 'ogre_cuanacht.png'),
+    @('1a908808bd049814faf7c9eceaf2e27c', '700f1027ba90b464581e5b49f3208e2d', 'eldritch_reaver.png'),
+    @('addd2d4c61704e84e8b69c41fa643ca0', '9220824b875fcec438769c4c0d58e77c', 'fae_sin.png'),
+    @('0f8d6e3f022775d4aa134923e916c9f3', '12ef9ba53b049af499d0b743a9141e07', 'rootambusher_forlorn.png'),
+    @('65c6d0c87ec5c3141afd2a26e99e9672', '61f291a7f98df8d46816af23bad76acb', 'rootambusher_stronger.png'),
+    @('ec1e1b31b311c704790b2e791d763b9e', '61f291a7f98df8d46816af23bad76acb', 'rootambusher_stronger.png'),
+    @('6f294eff0adbaf2498bdaf4605117014', '53043da3f5163ac44ac2b2283ceabeb9', 'tibby.png'),
+    @('09210ca9f3934d440906a5432b52752b', '81599521c97a7f84592b338f743cb49d', 'elemental_golem_fire.png'),
+    @('10c533d7d1211d5429b670ca726de525', '4ac50927d38ade84eb1c1d7acc2ee1f0', 'elemental_golem_ice.png'),
+    @('6603629791e3d5b428ffb017a005ac6b', '22def49c0a7df6f4cb29835d3cd8dafc', 'elemental_golem_lightning.png'),
+    @('af4462f718ecbda4cb6981814c4a472f', 'f8ac21b096f2fc94f82b337ccf04acfb', 'elemental_golem_poison.png'),
+    @('65fbc81a75c69a24498db5348f0645bf', '047c5028d57a6244e8b65ef839c90961', 'drowner_knight.png'),
+    @('f9b513f706c442745b22cb7d28e45746', 'a2ab5d1f3714248488c82c2601be4485', 'drowned_knight_female.png'),
+    @('c0cb2ab09911b604a9df21f94bbfa7b9', '3756f86fde1e5e6468b09ac83dc509a4', 'scion_of_the_depths.png'),
+    @('662d8ba2b7e53194286928bbebc56456', 'dde7bff2db17cab46b07ef1e2e35683f', 'scion_of_the_depths.png'))
+$validationRows = [regex]::Matches(
+    $minibossValidation,
+    '(?m)^\| [^\r\n]+ \| `[0-9a-f]{32}` \| `[0-9a-f]{32}` \| `[^`]+\.png` \|')
+$spawnerManifestPath = Join-Path $modRoot '..\ReferenceCreatureSpawner\mod.json'
+$spawnerVersion = (Get-Content -LiteralPath $spawnerManifestPath -Raw | ConvertFrom-Json).version
+if ($minibossValidation -notmatch ('Spawner ' + [regex]::Escape($spawnerVersion)) -or
+    $validationRows.Count -ne $expectedValidationRows.Count) {
+    throw 'The stretch-cohort validation ledger is missing or no longer contains exactly 15 selector rows.'
+}
+foreach ($mapping in $expectedValidationRows) {
+    $pattern = '(?m)^\| [^\r\n]+ \| `' + [regex]::Escape($mapping[0]) +
+        '` \| `' + [regex]::Escape($mapping[1]) + '` \| `' +
+        [regex]::Escape($mapping[2]) + '` \|'
+    if ($minibossValidation -notmatch $pattern) {
+        throw "Stretch validation mapping is missing: $($mapping[0]) -> $($mapping[1]) -> $($mapping[2])"
+    }
+}
+
+# Keep the definitive audit exhaustive for the installed TG.Main.dll census
+# recorded in MINIBOSS-SUPPORT-AUDIT.md. Each template must be classified once.
+$expectedMinibossTemplateGuids = @(
+    'f01c60a58c8641c4a8569df731df2da4',
+    '75e77abce431e1c4ab558af2ecd4634b',
+    'e114b79d57df5c74c8b6f53bd6cc1dc2',
+    '4fd2d5887d6cfef469edacc6c6228784',
+    '700f1027ba90b464581e5b49f3208e2d',
+    '3c9102f4f0e54434eb8be984bf10bf02',
+    '5e1118a721ead154db7b1e8e02c138b1',
+    '9220824b875fcec438769c4c0d58e77c',
+    '1528b69783c3f6045a6abe395317cee6',
+    'c58abbec6fa7f294f92084481a6b3988',
+    '65d1cb395b9dfef45861bc23bbcc6ccb',
+    '1bf99bc722b8c9a41abf0f0fd5aa7fb6',
+    '8a709501a390f4141baa2bc4dcfef4ab',
+    'afe81c0ae17b3f2488f11872c71722cc',
+    'b472450fe6d191d458567dd8b083f16b',
+    'ac9330736104895449a94ed80309fc45',
+    '86fe83f56653eb44497ebc6526f8e93e',
+    '12ef9ba53b049af499d0b743a9141e07',
+    '61f291a7f98df8d46816af23bad76acb',
+    '148d1f3c9ae0dbe43849753a144a0ccf',
+    '81599521c97a7f84592b338f743cb49d',
+    'ee490ec0350943c4e91cf0c5abf25bf4',
+    '4ac50927d38ade84eb1c1d7acc2ee1f0',
+    '390f4d4857321fa4ab030eaf8a20f2b7',
+    '22def49c0a7df6f4cb29835d3cd8dafc',
+    'e59f5a68c1f93394a8a25fdc1e1a9724',
+    'f8ac21b096f2fc94f82b337ccf04acfb',
+    '6f6b04df64814884f94ecba4ab985d0f',
+    '8ae71a8c2d8cd094489cd0f3bef79b43',
+    '9f14199b71fc33847babc9df3ac610fd',
+    '53043da3f5163ac44ac2b2283ceabeb9',
+    'f46647d69a2db5e44a14ba8420378c8b',
+    '3a44934d24e1b4a4f8179b91b9e9cc2f',
+    'a59abe23a3faa384da4884cb846b66e7',
+    '8bc9930d82edb314a96f28cdf400dac5',
+    'f3f61a75e39a99143b2f50cbdc74354e',
+    '6d00bd8569771a6499d84584227963d0',
+    'd53a8fd2a70f8c346b88bf4d7b7e7809',
+    'bd097fd60de71434196c419d510f2d65',
+    'f7f974d69564e3f459fee99b579bbb7b',
+    'a2ab5d1f3714248488c82c2601be4485',
+    '047c5028d57a6244e8b65ef839c90961',
+    '7610c7b2cb3e90d4f951c62e7d640b16',
+    '3756f86fde1e5e6468b09ac83dc509a4',
+    'dde7bff2db17cab46b07ef1e2e35683f')
+$auditedMinibossTemplateGuids = @(
+    [regex]::Matches(
+        $minibossAudit,
+        '`(?<guid>[0-9a-f]{32})`') |
+        ForEach-Object { $_.Groups['guid'].Value })
+$unexpectedAuditedGuids = @(
+    $auditedMinibossTemplateGuids |
+        Where-Object { $expectedMinibossTemplateGuids -notcontains $_ })
+$missingAuditedGuids = @(
+    $expectedMinibossTemplateGuids |
+        Where-Object { $auditedMinibossTemplateGuids -notcontains $_ })
+$duplicateAuditedGuids = @(
+    $auditedMinibossTemplateGuids |
+        Group-Object |
+        Where-Object { $_.Count -ne 1 })
+if ($expectedMinibossTemplateGuids.Count -ne 45 -or
+    $auditedMinibossTemplateGuids.Count -ne 45 -or
+    $unexpectedAuditedGuids.Count -ne 0 -or
+    $missingAuditedGuids.Count -ne 0 -or
+    $duplicateAuditedGuids.Count -ne 0) {
+    throw 'The definitive miniboss audit no longer classifies each of the 45 censused templates exactly once.'
 }
 if (($runtimeSource -notmatch '(?s)RuntimeLocationData\(.*?source\.SpecInitialScale,\s*previousInitializer\.OverridenLocationPrefab,\s*source\.DisplayName') -or
     ($runtimeSource -notmatch '(?s)ScheduleDeferredSourceRestoration\(.*?WriteDeferredSourceInt\(record\.SourceId, "restore", 1\);\s*EnsureRaisedPersistenceSceneListener\(\)') -or
@@ -587,6 +873,37 @@ if (($runtimeSource -notmatch '(?s)RuntimeLocationData\(.*?source\.SpecInitialSc
     ($runtimeSource -notmatch '(?s)RestoreLoadedRaisedSource\(.*?snapshot\.IsMiniboss\s*&& !TryReturnMinibossSourceToCurrentScene\(.*?source\.SetInteractability') -or
     ($runtimeSource -notmatch '(?s)RestoreSourceCorpse\(.*?record\.IsMiniboss\s*&& !TryReturnMinibossSourceToCurrentScene\(.*?record\.SourceCorpse\.SetInteractability')) {
     throw 'Deferred miniboss source recovery can expose an unsafe source or lose its scene-ready retry.'
+}
+foreach ($required in @(
+    'ReferenceCreatureSpawnerPluginGuid',
+    'ks.tgfoa.reference-creature-spawner',
+    'IsDiagnosticReanimationTarget(Location candidate)',
+    'IsPersistentDiagnosticReanimationTarget(',
+    'BindingFlags.Public | BindingFlags.Static',
+    'IsEligibleDiagnosticMinibossSpawnTemplate(',
+    'npcTemplate.NpcType != NpcType.MiniBoss',
+    'DiagnosticReanimationTest = diagnosticReanimationTest',
+    'record.DiagnosticReanimationTest',
+    '&& !IsPersistentDiagnosticReanimationTarget(source)',
+    '&& !diagnosticReanimationTest')) {
+    if (!$runtimeSource.Contains($required)) {
+        throw "Diagnostic reanimation bridge contract is missing: $required"
+    }
+}
+$diagnosticSourcePreparation = [regex]::Match(
+    $runtimeSource,
+    '(?s)if \(IsDiagnosticReanimationTarget\(source\)\s*&& !IsManagedRuntimeMinibossSourceFamily\(.*?\)\)(?<body>.*?)(?=\r?\n\s*if \(IsManagedRuntimeMinibossSourceCandidate\()')
+if (!$diagnosticSourcePreparation.Success -or
+    $diagnosticSourcePreparation.Groups['body'].Value -notmatch 'source\.MoveToDomain\(Domain\.Gameplay\)' -or
+    $diagnosticSourcePreparation.Groups['body'].Value -notmatch 'the diagnostic miniboss source did not enter the gameplay domain') {
+    throw "Diagnostic miniboss sources must enter the Gameplay domain before service begins."
+}
+if (($runtimeSource -notmatch '(?s)TryResolveHighSoulCorpse\(.*?diagnosticTarget.*?!diagnosticTarget.*?SceneLocationInitializer.*?!diagnosticTarget.*?IsNotSaved.*?corpse\.Faction\.IsHostileTo\(hero\.Faction\)') -or
+    ($runtimeSource -notmatch '(?s)CanReanimateMiniboss\(.*?diagnosticTarget.*?NpcType\.MiniBoss.*?!diagnosticTarget.*?ReanimatableMinibossTemplateGuids.*?CanSafelySimplifyHighSoulCorpse') -or
+    ($runtimeSource -notmatch '(?s)IsEligibleDiagnosticMinibossSpawnTemplate\(.*?RepetitiveNpcAttachment.*?StoryOnDeath.*?CrimeReactionArchetype\.Guard.*?CrimeReactionArchetype\.Defender.*?CrimeReactionArchetype\.Vigilante') -or
+    ($runtimeSource -notmatch '(?s)SavePersistentReanimation\(.*?record\.DiagnosticReanimationTest') -or
+    ($runtimeSource -notmatch '(?s)WriteRaisedPersistencePayload\(.*?foreach \(ReanimationRecord record in Reanimations\.Values\).*?if \(record\.DiagnosticReanimationTest\)\s*\{\s*continue;')) {
+    throw 'Temporary diagnostic reanimation must remain an exact, typed, hostile exception excluded from persistence.'
 }
 foreach ($required in @(
     'attachment is RepetitiveNpcAttachment',
@@ -702,8 +1019,7 @@ if ($runtimeSource -match '(?s)TryRehydrateRaisedServant\(.*?RecallHost\(') {
     throw 'Raised-servant loading must not invoke the state-clearing Recall command.'
 }
 if ($runtimeSource -match '(?s)SetSummonSavedState\(.*?MarkedNotSaved = !persistent' -or
-    $runtimeSource -match 'SourceCorpse\)\.MarkedNotSaved = false' -or
-    $runtimeSource -match 'source\)\.MarkedNotSaved = false') {
+    $runtimeSource -match 'SourceCorpse\)\.MarkedNotSaved = false') {
     throw 'Raised-servant persistence still mutates native source or ordinary-summon save ownership.'
 }
 foreach ($removed in @(
@@ -715,6 +1031,7 @@ foreach ($removed in @(
     }
 }
 if ($runtimeSource -notmatch '(?s)TryUseLightCast\(.*?TryFindEligibleCorpse\(\s*hero,\s*needsSpawnTemplate: false' -or
+    $runtimeSource -notmatch '(?s)TryUseLightCast\(.*?TryFindSoulRendDamageTarget\(' -or
     $runtimeSource -notmatch '(?s)TryUseHeavyCast\(.*?TryFindEligibleCorpse\(\s*hero,\s*needsSpawnTemplate: true.*?TryRaiseCorpse\(\s*sourceItem,\s*source,\s*spawnTemplate' -or
     $runtimeSource -notmatch '(?s)TryFindEligibleLivingTarget\(\s*hero,\s*needsSpawnTemplate: true.*?out livingSpawnTemplate.*?TryClaimLivingTarget\(.*?livingSpawnTemplate' -or
     $runtimeSource -notmatch '(?s)TryRaiseCorpse\(.*?LocationTemplate spawnTemplate.*?raised = spawnTemplate\.SpawnLocation') {
@@ -795,10 +1112,10 @@ foreach ($required in @(
     'SoulVigorAtNormalMaximumPower = 1000.0f',
     'SoulVigorAtAbsoluteMaximumPower = 5000.0f',
     '(10.0f * x * x * x) - (70.0f * x * x) + (160.0f * x)',
-    'Mathf.Lerp(0.75f, 1.25f, power / 100.0f)',
-    'Mathf.Lerp(1.25f, 0.75f, power / 100.0f)',
-    'Mathf.Lerp(1.25f, 1.50f, (power - 100.0f) / 100.0f)',
-    'Mathf.Lerp(0.75f, 0.50f, (power - 100.0f) / 100.0f)',
+    'Mathf.Lerp(0.75f, 1.00f, power / 100.0f)',
+    'Mathf.Lerp(1.25f, 1.00f, power / 100.0f)',
+    'Mathf.Lerp(1.00f, 1.25f, (power - 100.0f) / 100.0f)',
+    'Mathf.Lerp(1.00f, 0.75f, (power - 100.0f) / 100.0f)',
     'progress += GetBindingIncrement(bindingFingerprint, attempt)',
     '+ (0.75f * power)',
     'power >= 199.999f',
@@ -1059,7 +1376,8 @@ foreach ($required in @(
 }
 
 foreach ($required in @(
-    'Version under test: 3.3.7',
+    'Version under test: 3.7.3',
+    'SAS-SMOKE-63',
     'exactly 2x',
     'raises a native hero summon',
     'simplified remains',
@@ -1079,7 +1397,9 @@ foreach ($required in @(
     'Soul Vigor: X (Y)',
     '15 m',
     '50%/100%/200%',
-    '5%/10%/15%/20%/25%/30%',
+    '3%/8%/13%/18%/23%/28%',
+    '+4%/+3%/+2%/+1.5%/+1%',
+    '3/4/6/8/12 hits',
     'final 1-40% clamp')) {
     if (!$matrix.Contains($required)) {
         throw "Soul Salvage test matrix is missing: $required"

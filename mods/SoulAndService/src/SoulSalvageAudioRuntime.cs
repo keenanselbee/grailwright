@@ -57,7 +57,7 @@ namespace SoulAndService
             new List<FMOD.Channel>();
         private static FMOD.Studio.Bus _sfxBus;
         private static FMOD.ChannelGroup _sfxChannelGroup;
-        private static bool _sfxBusLocked;
+        private static bool _ownsSfxBusLock;
         private static int _lastLightImpactIndex = -1;
         private static int _lastHeavyImpactIndex = -1;
         private static float _lastLightImpactAt = float.NegativeInfinity;
@@ -675,7 +675,7 @@ namespace SoulAndService
         private static bool TryGetSfxChannelGroup(
             out FMOD.ChannelGroup channelGroup)
         {
-            if (_sfxBusLocked && _sfxChannelGroup.hasHandle())
+            if (_sfxChannelGroup.hasHandle())
             {
                 channelGroup = _sfxChannelGroup;
                 return true;
@@ -690,24 +690,38 @@ namespace SoulAndService
                 return false;
             }
 
-            if (sfxBus.lockChannelGroup() != FMOD.RESULT.OK)
-            {
-                channelGroup = default(FMOD.ChannelGroup);
-                return false;
-            }
-
             FMOD.ChannelGroup sfxChannelGroup;
-            FMOD.RESULT groupResult = sfxBus.getChannelGroup(out sfxChannelGroup);
-            if (groupResult != FMOD.RESULT.OK || !sfxChannelGroup.hasHandle())
+            FMOD.RESULT groupResult = sfxBus.getChannelGroup(
+                out sfxChannelGroup);
+            bool ownsLock = false;
+            if (groupResult != FMOD.RESULT.OK
+                || !sfxChannelGroup.hasHandle())
             {
-                sfxBus.unlockChannelGroup();
-                channelGroup = default(FMOD.ChannelGroup);
-                return false;
+                FMOD.RESULT lockResult = sfxBus.lockChannelGroup();
+                ownsLock = lockResult == FMOD.RESULT.OK;
+                if (!ownsLock
+                    && lockResult != FMOD.RESULT.ERR_ALREADY_LOCKED)
+                {
+                    channelGroup = default(FMOD.ChannelGroup);
+                    return false;
+                }
+
+                groupResult = sfxBus.getChannelGroup(out sfxChannelGroup);
+                if (groupResult != FMOD.RESULT.OK
+                    || !sfxChannelGroup.hasHandle())
+                {
+                    if (ownsLock)
+                    {
+                        sfxBus.unlockChannelGroup();
+                    }
+                    channelGroup = default(FMOD.ChannelGroup);
+                    return false;
+                }
             }
 
             _sfxBus = sfxBus;
             _sfxChannelGroup = sfxChannelGroup;
-            _sfxBusLocked = true;
+            _ownsSfxBusLock = ownsLock;
             channelGroup = sfxChannelGroup;
             return true;
         }
@@ -726,7 +740,7 @@ namespace SoulAndService
 
         private static void ReleaseSfxBus()
         {
-            if (_sfxBusLocked)
+            if (_ownsSfxBusLock)
             {
                 try
                 {
@@ -738,7 +752,7 @@ namespace SoulAndService
             }
             _sfxBus = default(FMOD.Studio.Bus);
             _sfxChannelGroup = default(FMOD.ChannelGroup);
-            _sfxBusLocked = false;
+            _ownsSfxBusLock = false;
         }
 
         private static void PruneImpactChannels()

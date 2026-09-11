@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using Awaken.Kandra;
@@ -35,6 +36,7 @@ using Awaken.TG.Main.Heroes.Interactions;
 using Awaken.TG.Main.Heroes.Resting;
 using Awaken.TG.Main.Heroes.Stats;
 using Awaken.TG.Main.Heroes.Stats.Tweaks;
+using Awaken.TG.Main.Heroes.Statuses;
 using Awaken.TG.Main.Skills.Units.Variables;
 using Awaken.TG.Main.Locations;
 using Awaken.TG.Main.Locations.Actions;
@@ -55,6 +57,17 @@ namespace SoulAndService
     {
         private const string InvocationsOfMightTalentGuid =
             "a3c1f159efbec4647ace8fafcba7da14";
+        private const string ManaInfusedBloodTalentGuid =
+            "0dc3c0d1a46b412438d2bc2cc2969cd2";
+        private const string InvocationHealthStatusGuid =
+            "84b0670251297b04c9d9ca95c6f19902";
+        private const string InvocationDamageStatusGuid =
+            "9ae2291fb167a0b45b3b3a182fb610d7";
+        private const string ManaInfusedBloodStatusGuid =
+            "47963824b0b5a0543b741ebb96b92cbc";
+        private const float SummoningTalentSynchronizationIntervalSeconds =
+            0.25f;
+        private const float SummoningTalentFallbackDelaySeconds = 0.50f;
         private const float NativePatrolRadius = 7.5f;
         private const float NativeSummonCommandRange = 45.0f;
         private const float NativeSummonTargetAcquisitionRange = 44.0f;
@@ -217,6 +230,7 @@ namespace SoulAndService
         private const float UpkeepThreeServantPowerFiftyPercentPerMinute = 5.0f;
         private const float UpkeepThreeServantPowerNinetyPercentPerMinute = 2.0f;
         private const float SwarmDurationSeconds = 5.0f;
+        private const float SwarmRearmCooldownSeconds = 10.0f;
         private const float SwarmMovementMultiplier = 1.25f;
         private const float SwarmFirstHitMultiplier = 1.25f;
         private const float MaximumCommandMovementMultiplier = 1.50f;
@@ -264,10 +278,10 @@ namespace SoulAndService
 
         private sealed class ScalingTweaks
         {
-            internal StatTweak Melee;
-            internal StatTweak Ranged;
-            internal StatTweak Magic;
+            internal NpcElement Owner;
             internal StatTweak Health;
+            internal StatTweak Strength;
+            internal StatTweak HealthRegen;
         }
 
         private sealed class RestWarningState
@@ -563,8 +577,14 @@ namespace SoulAndService
         private static readonly Dictionary<string, BehaviorSpeedState>
             BehaviorSpeedStates =
                 new Dictionary<string, BehaviorSpeedState>();
-        private static readonly Dictionary<string, ScalingTweaks> InvocationTweaks =
+        private static readonly Dictionary<string, ScalingTweaks>
+            SummoningTalentFallbackTweaks =
             new Dictionary<string, ScalingTweaks>();
+        private static readonly Dictionary<string, float>
+            SummoningTalentFallbackEligibleAt =
+                new Dictionary<string, float>();
+        private static readonly HashSet<string> ActiveSummoningTalentHostIds =
+            new HashSet<string>();
         private static readonly HashSet<string> StabilizedPatrols =
             new HashSet<string>();
         private static readonly Dictionary<string, AwarenessTargetRecord>
@@ -667,6 +687,8 @@ namespace SoulAndService
         private static float _nextCollisionRefreshTime;
         private static float _nextTransientStatePruneTime;
         private static float _nextAiDecisionIntervalRefreshTime;
+        private static float _nextSummoningTalentSynchronizationTime;
+        private static float _nextSwarmCommandReadyAt;
         private static float _cachedAiDecisionInterval = NoviceAiDecisionInterval;
         private static Hero _formationHostCacheHero;
         private static NpcHeroSummon[] _formationHostCache =
@@ -1046,9 +1068,11 @@ namespace SoulAndService
                 ResetFormationLeaderMotion();
                 ResetIndividualFormationCommandHold();
                 ResetBehaviorCommandHold();
+                ClearSummoningTalentFallbacks();
                 return;
             }
 
+            UpdateSummoningTalentSupport(plugin, Hero.Current);
             UpdateFormationLeaderMotion(Hero.Current);
             UpdateBulwarkAdvanceState(plugin, Hero.Current);
             UpdateBulwarkFacing(Hero.Current);
@@ -1135,11 +1159,7 @@ namespace SoulAndService
                 DiscardTweak(state.MovementTweak);
             }
             BehaviorSpeedStates.Clear();
-            foreach (ScalingTweaks tweaks in InvocationTweaks.Values.ToArray())
-            {
-                DiscardScalingTweaks(tweaks);
-            }
-            InvocationTweaks.Clear();
+            ClearSummoningTalentFallbacks();
             _battlecryTryPlayCommandMethod = null;
             _battlecryCommandApiUnavailable = false;
             _upkeepElapsed = 0.0f;
@@ -1149,6 +1169,7 @@ namespace SoulAndService
             _commandFeedbackEndsAt = 0.0f;
             _nextTransientStatePruneTime = 0.0f;
             _nextAiDecisionIntervalRefreshTime = 0.0f;
+            _nextSummoningTalentSynchronizationTime = 0.0f;
             _cachedAiDecisionInterval = NoviceAiDecisionInterval;
             _formationHostCacheHero = null;
             _formationHostCache = new NpcHeroSummon[0];
@@ -2230,6 +2251,7 @@ namespace SoulAndService
             {
                 ClearSwarm(id);
             }
+            _nextSwarmCommandReadyAt = 0.0f;
             foreach (string id in EmpowermentStates.Keys.ToArray())
             {
                 ClearEmpowerment(id);
@@ -5272,6 +5294,12 @@ namespace SoulAndService
                 >= SoulProgressionRuntime.SwarmCommandPower;
         }
 
+        private static bool CanIssueSwarmCommand()
+        {
+            return HasSwarmCommandControl()
+                && Time.time >= _nextSwarmCommandReadyAt;
+        }
+
         private static bool HasIndividualFormationControl()
         {
             return SoulProgressionRuntime.GetNecromanticPower()
@@ -5657,7 +5685,7 @@ namespace SoulAndService
         private static int CommandSummons(Hero hero, NpcElement target)
         {
             int commanded = 0;
-            bool useSwarm = HasSwarmCommandControl();
+            bool useSwarm = CanIssueSwarmCommand();
             foreach (NpcHeroSummon summon in World.All<NpcHeroSummon>())
             {
                 if (!IsCommandableSummon(summon, hero, target))
@@ -5678,6 +5706,12 @@ namespace SoulAndService
                 }
                 LogSummonControlState(summon, "explicit-command");
                 commanded++;
+            }
+
+            if (useSwarm && commanded > 0)
+            {
+                _nextSwarmCommandReadyAt = Time.time
+                    + SwarmRearmCooldownSeconds;
             }
 
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
@@ -6521,7 +6555,7 @@ namespace SoulAndService
                     target,
                     null,
                     Kind,
-                    HasSwarmCommandControl() ? "Swarm" : "Attack");
+                    CanIssueSwarmCommand() ? "Swarm" : "Attack");
                 _actions = new IHeroAction[] { _action };
             }
 
@@ -7872,36 +7906,6 @@ namespace SoulAndService
             }
 
             SynchronizeSummonRegistryCapacity(__instance);
-            if (!plugin.RepairInvocationScaling.Value)
-            {
-                return;
-            }
-
-            ICharacterLimitedLocation[] locations = LimitedLocationsField == null
-                ? null
-                : LimitedLocationsField.GetValue(__instance)
-                    as ICharacterLimitedLocation[];
-            int emptyCount = EmptyCountField == null
-                ? 1
-                : (int)EmptyCountField.GetValue(__instance);
-            int oldestIndex = OldestIndexField == null
-                ? -1
-                : (int)OldestIndexField.GetValue(__instance);
-            if (emptyCount != 0
-                || locations == null
-                || oldestIndex < 0
-                || oldestIndex >= locations.Length)
-            {
-                return;
-            }
-
-            NpcHeroSummon outgoing = locations[oldestIndex] as NpcHeroSummon;
-            if (outgoing != null)
-            {
-                RepairInvocationScaling(
-                    (NpcHeroSummon)location,
-                    plugin);
-            }
         }
 
         private static void SynchronizeSummonRegistryCapacity(object registry)
@@ -7997,94 +8001,328 @@ namespace SoulAndService
 
         }
 
-        private static void RepairInvocationScaling(
-            NpcHeroSummon incoming,
-            SoulAndServicePlugin plugin)
+        private static void UpdateSummoningTalentSupport(
+            SoulAndServicePlugin plugin,
+            Hero hero)
         {
-            Hero hero = Hero.Current;
-            if (hero == null
-                || incoming == null
-                || incoming.ParentModel == null)
+            if (hero == null || hero.HasBeenDiscarded)
             {
+                ClearSummoningTalentFallbacks();
                 return;
             }
 
-            if (!HasLearnedInvocationsOfMight(hero))
+            NpcHeroSummon[] summons = GetFormationHost(hero);
+            if (Time.unscaledTime
+                >= _nextSummoningTalentSynchronizationTime)
             {
-                plugin.LogDiagnostic(
-                    "Skipped Invocations of Might repair for replacement summon "
-                    + ((Model)incoming.ParentModel).ID
-                    + " because the hero has not learned the native talent.");
-                return;
+                _nextSummoningTalentSynchronizationTime = Time.unscaledTime
+                    + SummoningTalentSynchronizationIntervalSeconds;
+                SynchronizeSummoningTalentFallbacks(plugin, hero, summons);
             }
+            ApplyRaisedServantHealthRegeneration(summons, Time.deltaTime);
+        }
 
-            float spirituality = hero.HeroRPGStats.Spirituality.ModifiedValue;
-            if (spirituality <= 0.0f)
-            {
-                return;
-            }
+        private static void SynchronizeSummoningTalentFallbacks(
+            SoulAndServicePlugin plugin,
+            Hero hero,
+            NpcHeroSummon[] summons)
+        {
+            bool invocationLearned = HasLearnedInvocationsOfMight(hero);
+            bool repairInvocation = plugin.RepairInvocationScaling != null
+                && plugin.RepairInvocationScaling.Value;
+            bool manaInfusedLearned = HasLearnedTalent(
+                hero,
+                ManaInfusedBloodTalentGuid);
+            float spiritualityBonus = Math.Max(
+                0.0f,
+                hero.HeroRPGStats.Spirituality.ModifiedValue * 0.05f);
+            float manaHealthRegen = GetManaInfusedBloodHealthRegen(
+                hero,
+                manaInfusedLearned);
+            ActiveSummoningTalentHostIds.Clear();
 
-            NpcElement target = incoming.ParentModel;
-            if (target.AliveStats == null
-                || target.NpcStats == null)
+            for (int index = 0; index < summons.Length; index++)
             {
-                return;
-            }
-
-            float multiplier = 1.0f + spirituality * 0.05f;
-            float healthFraction = target.Health == null
-                ? 1.0f
-                : Mathf.Clamp01(target.Health.Percentage);
-            ScalingTweaks tweaks = new ScalingTweaks();
-            tweaks.Melee = AddMissingInvocationMultiplier(
-                target.NpcStats.MeleeDamage,
-                multiplier,
-                multiplier,
-                target);
-            tweaks.Ranged = AddMissingInvocationMultiplier(
-                target.NpcStats.RangedDamage,
-                multiplier,
-                multiplier,
-                target);
-            tweaks.Magic = AddMissingInvocationMultiplier(
-                target.NpcStats.MagicDamage,
-                multiplier,
-                multiplier,
-                target);
-            tweaks.Health = AddMissingInvocationMultiplier(
-                target.AliveStats.MaxHealth,
-                multiplier,
-                multiplier
-                    * SoulSalvageRuntime.GetReanimatedHealthMultiplier(incoming),
-                target);
-            if (tweaks.Melee == null
-                && tweaks.Ranged == null
-                && tweaks.Magic == null
-                && tweaks.Health == null)
-            {
-                plugin.LogDiagnostic(
-                    "Replacement summon " + ((Model)target).ID
-                    + " already retained Invocations of Might scaling.");
-                return;
-            }
-
-            InvocationTweaks[((Model)incoming).ID] = tweaks;
-            if (tweaks.Health != null)
-            {
-                target.Health.SetToFull();
-                if (healthFraction < 1.0f)
+                NpcHeroSummon summon = summons[index];
+                if (summon == null || summon.ParentModel == null)
                 {
-                    target.Health.DecreaseBy(
-                        target.Health.ModifiedValue * (1.0f - healthFraction));
+                    continue;
+                }
+
+                string summonId = ((Model)summon).ID;
+                ActiveSummoningTalentHostIds.Add(summonId);
+                ScalingTweaks existing;
+                bool hasExisting = SummoningTalentFallbackTweaks.TryGetValue(
+                    summonId,
+                    out existing);
+                float eligibleAt;
+                if (!SummoningTalentFallbackEligibleAt.TryGetValue(
+                        summonId,
+                        out eligibleAt))
+                {
+                    eligibleAt = Time.unscaledTime
+                        + SummoningTalentFallbackDelaySeconds;
+                    SummoningTalentFallbackEligibleAt[summonId] = eligibleAt;
+                }
+                if (!hasExisting && Time.unscaledTime < eligibleAt)
+                {
+                    continue;
+                }
+
+                SynchronizeSummoningTalentFallback(
+                    plugin,
+                    summon,
+                    invocationLearned && repairInvocation,
+                    manaInfusedLearned,
+                    spiritualityBonus,
+                    manaHealthRegen,
+                    existing);
+            }
+
+            foreach (string summonId
+                in SummoningTalentFallbackTweaks.Keys.ToArray())
+            {
+                if (!ActiveSummoningTalentHostIds.Contains(summonId))
+                {
+                    DiscardScalingTweaks(
+                        SummoningTalentFallbackTweaks[summonId]);
+                    SummoningTalentFallbackTweaks.Remove(summonId);
                 }
             }
-            plugin.LogDiagnostic(
-                "Repaired Invocations of Might scaling for replacement summon "
-                + ((Model)target).ID
-                + " after confirming the hero owns the native talent.");
+            foreach (string summonId
+                in SummoningTalentFallbackEligibleAt.Keys.ToArray())
+            {
+                if (!ActiveSummoningTalentHostIds.Contains(summonId))
+                {
+                    SummoningTalentFallbackEligibleAt.Remove(summonId);
+                }
+            }
+            ActiveSummoningTalentHostIds.Clear();
+        }
+
+        private static void SynchronizeSummoningTalentFallback(
+            SoulAndServicePlugin plugin,
+            NpcHeroSummon summon,
+            bool invocationLearned,
+            bool manaInfusedLearned,
+            float spiritualityBonus,
+            float manaHealthRegen,
+            ScalingTweaks tweaks)
+        {
+            NpcElement npc = summon.ParentModel;
+            if (npc.AliveStats == null
+                || npc.CharacterStats == null
+                || npc.AliveStats.MaxHealth == null
+                || npc.AliveStats.HealthRegen == null
+                || npc.CharacterStats.Strength == null)
+            {
+                return;
+            }
+
+            bool needsHealthFallback = invocationLearned
+                && spiritualityBonus > 0.0f
+                && CountStatuses(npc, InvocationHealthStatusGuid) == 0;
+            bool needsStrengthFallback = invocationLearned
+                && spiritualityBonus > 0.0f
+                && CountStatuses(npc, InvocationDamageStatusGuid) == 0;
+            bool needsManaFallback = manaInfusedLearned
+                && CountStatuses(npc, ManaInfusedBloodStatusGuid) == 0;
+            if (tweaks == null
+                && (needsHealthFallback
+                    || needsStrengthFallback
+                    || needsManaFallback))
+            {
+                tweaks = new ScalingTweaks();
+                SummoningTalentFallbackTweaks[((Model)summon).ID] = tweaks;
+            }
+            if (tweaks == null)
+            {
+                return;
+            }
+            tweaks.Owner = npc;
+
+            bool changed = SynchronizeInvocationHealthFallback(
+                npc,
+                tweaks,
+                needsHealthFallback,
+                spiritualityBonus);
+            changed |= SynchronizeTalentTweak(
+                npc.CharacterStats.Strength,
+                npc,
+                ref tweaks.Strength,
+                needsStrengthFallback,
+                1.0f + spiritualityBonus,
+                true);
+            changed |= SynchronizeTalentTweak(
+                npc.AliveStats.HealthRegen,
+                npc,
+                ref tweaks.HealthRegen,
+                needsManaFallback,
+                manaHealthRegen,
+                false);
+
+            if (tweaks.Health == null
+                && tweaks.Strength == null
+                && tweaks.HealthRegen == null)
+            {
+                SummoningTalentFallbackTweaks.Remove(((Model)summon).ID);
+            }
+            if (changed)
+            {
+                plugin.LogDiagnostic(
+                    "Synchronized missing native summoning talent effects for "
+                    + ((Model)summon).ID
+                    + ": invocationHealthFallback="
+                    + (tweaks.Health != null)
+                    + "; invocationStrengthFallback="
+                    + (tweaks.Strength != null)
+                    + "; manaInfusedFallback="
+                    + (tweaks.HealthRegen != null)
+                    + ".");
+            }
+        }
+
+        private static bool SynchronizeInvocationHealthFallback(
+            NpcElement npc,
+            ScalingTweaks tweaks,
+            bool required,
+            float spiritualityBonus)
+        {
+            float modifier = npc.AliveStats.MaxHealth.BaseValue
+                * spiritualityBonus;
+            float healthFraction = npc.Health == null
+                ? 1.0f
+                : Mathf.Clamp01(npc.Health.Percentage);
+            bool changed = SynchronizeTalentTweak(
+                npc.AliveStats.MaxHealth,
+                npc,
+                ref tweaks.Health,
+                required,
+                modifier,
+                false);
+            if (changed)
+            {
+                RestoreHealthPercentage(npc, healthFraction);
+            }
+            return changed;
+        }
+
+        private static bool SynchronizeTalentTweak(
+            Stat stat,
+            NpcElement owner,
+            ref StatTweak tweak,
+            bool required,
+            float modifier,
+            bool multiply)
+        {
+            if (!required || stat == null)
+            {
+                if (tweak == null)
+                {
+                    return false;
+                }
+                DiscardTweak(tweak);
+                tweak = null;
+                return true;
+            }
+
+            if (tweak == null || ((Model)tweak).HasBeenDiscarded)
+            {
+                tweak = multiply
+                    ? StatTweak.Multi(stat, modifier, null, owner)
+                    : StatTweak.Add(stat, modifier, null, owner);
+                ((Model)tweak).MarkedNotSaved = true;
+                return true;
+            }
+            if (Math.Abs(tweak.Modifier - modifier) <= 0.0001f)
+            {
+                return false;
+            }
+            tweak.SetModifier(modifier);
+            return true;
+        }
+
+        private static void RestoreHealthPercentage(
+            NpcElement npc,
+            float healthFraction)
+        {
+            if (npc == null || npc.Health == null || !npc.IsAlive)
+            {
+                return;
+            }
+            npc.Health.SetToFull();
+            if (healthFraction < 1.0f)
+            {
+                npc.Health.DecreaseBy(
+                    npc.Health.ModifiedValue * (1.0f - healthFraction));
+            }
+        }
+
+        private static float GetManaInfusedBloodHealthRegen(
+            Hero hero,
+            bool talentLearned)
+        {
+            if (!talentLearned || hero == null || hero.CharacterStats == null)
+            {
+                return 0.0f;
+            }
+            return (hero.CharacterStats.ManaRegen.ModifiedValue
+                    + hero.CharacterStats.MaxMana.ModifiedValue
+                        * hero.CharacterStats.ManaRegenPercentage.ModifiedValue)
+                * 0.10f;
+        }
+
+        private static void ApplyRaisedServantHealthRegeneration(
+            NpcHeroSummon[] summons,
+            float deltaTime)
+        {
+            if (deltaTime <= 0.0f)
+            {
+                return;
+            }
+            for (int index = 0; index < summons.Length; index++)
+            {
+                NpcHeroSummon summon = summons[index];
+                if (!SoulSalvageRuntime.IsReanimatedServant(summon))
+                {
+                    continue;
+                }
+                NpcElement npc = summon.ParentModel;
+                if (npc == null
+                    || npc.AliveStats == null
+                    || npc.AliveStats.HealthRegen == null
+                    || npc.Health == null
+                    || npc.Health.IsMaxFloat
+                    || npc.TryGetElement<NpcHealthRegeneration>() != null)
+                {
+                    continue;
+                }
+                float healthRegen = npc.AliveStats.HealthRegen.ModifiedValue;
+                if (healthRegen > 0.0f)
+                {
+                    npc.Health.IncreaseBy(healthRegen * deltaTime);
+                }
+            }
+        }
+
+        private static void ClearSummoningTalentFallbacks()
+        {
+            foreach (ScalingTweaks tweaks
+                in SummoningTalentFallbackTweaks.Values.ToArray())
+            {
+                DiscardScalingTweaks(tweaks, true);
+            }
+            SummoningTalentFallbackTweaks.Clear();
+            SummoningTalentFallbackEligibleAt.Clear();
+            ActiveSummoningTalentHostIds.Clear();
         }
 
         private static bool HasLearnedInvocationsOfMight(Hero hero)
+        {
+            return HasLearnedTalent(hero, InvocationsOfMightTalentGuid);
+        }
+
+        private static bool HasLearnedTalent(Hero hero, string talentGuid)
         {
             return hero != null
                 && hero.Talents != null
@@ -8097,44 +8335,239 @@ namespace SoulAndService
                         && talent.Template != null
                         && string.Equals(
                             talent.Template.GUID,
-                            InvocationsOfMightTalentGuid,
+                            talentGuid,
                             StringComparison.OrdinalIgnoreCase)));
         }
 
-        private static bool HasExpectedMultiplier(Stat stat, float multiplier)
+        internal static List<string> InspectCurrentSummoningTalents()
         {
-            return stat != null
-                && stat.BaseValue > 0.0001f
-                && Math.Abs(stat.ModifiedValue / stat.BaseValue - multiplier) <= 0.02f;
+            List<string> lines = new List<string>();
+            Hero hero = Hero.Current;
+            if (hero == null
+                || hero.CharacterStats == null
+                || hero.HeroRPGStats == null)
+            {
+                lines.Add(
+                    "Summoning talent inspection: no initialized hero is available.");
+                return lines;
+            }
+
+            bool invocationLearned = HasLearnedInvocationsOfMight(hero);
+            bool manaInfusedLearned = HasLearnedTalent(
+                hero,
+                ManaInfusedBloodTalentGuid);
+            float spirituality = hero.HeroRPGStats.Spirituality.ModifiedValue;
+            float expectedInvocationMultiplier = invocationLearned
+                ? 1.0f + spirituality * 0.05f
+                : 1.0f;
+            float flatManaRegen = hero.CharacterStats.ManaRegen.ModifiedValue;
+            float maximumMana = hero.CharacterStats.MaxMana.ModifiedValue;
+            float percentageManaRegen =
+                hero.CharacterStats.ManaRegenPercentage.ModifiedValue;
+            float rawManaRegen = flatManaRegen
+                + maximumMana * percentageManaRegen;
+            float expectedAddedHealthRegen = manaInfusedLearned
+                ? rawManaRegen * 0.10f
+                : 0.0f;
+            NpcHeroSummon[] summons = GetFormationHost(hero);
+
+            lines.Add(
+                "Summoning talent inspection start: active="
+                + summons.Length.ToString(CultureInfo.InvariantCulture)
+                + "; InvocationsOfMightLearned=" + invocationLearned
+                + "; Spirituality=" + FormatDiagnosticValue(spirituality)
+                + "; expectedInvocationMultiplier=x"
+                + FormatDiagnosticValue(expectedInvocationMultiplier)
+                + "; ManaInfusedBloodLearned=" + manaInfusedLearned
+                + "; manaRegenFormula=(flat "
+                + FormatDiagnosticValue(flatManaRegen)
+                + " + max " + FormatDiagnosticValue(maximumMana)
+                + " * percent " + FormatDiagnosticValue(percentageManaRegen)
+                + ")=" + FormatDiagnosticValue(rawManaRegen)
+                + "; expectedAddedHealthRegen="
+                + FormatDiagnosticValue(expectedAddedHealthRegen)
+                + " HP/s.");
+
+            if (summons.Length == 0)
+            {
+                lines.Add(
+                    "Summoning talent inspection complete: no active owned summons to inspect.");
+                return lines;
+            }
+
+            int attentionCount = 0;
+            for (int index = 0; index < summons.Length; index++)
+            {
+                NpcHeroSummon summon = summons[index];
+                NpcElement npc = summon == null ? null : summon.ParentModel;
+                if (summon == null
+                    || npc == null
+                    || npc.AliveStats == null
+                    || npc.CharacterStats == null
+                    || npc.NpcStats == null)
+                {
+                    attentionCount++;
+                    lines.Add(
+                        "Summoning talent inspection summon "
+                        + (index + 1).ToString(CultureInfo.InvariantCulture)
+                        + ": unavailable or not fully initialized; verdict=ATTENTION.");
+                    continue;
+                }
+
+                int invocationHealthStatuses = CountStatuses(
+                    npc,
+                    InvocationHealthStatusGuid);
+                int invocationDamageStatuses = CountStatuses(
+                    npc,
+                    InvocationDamageStatusGuid);
+                int manaInfusedStatuses = CountStatuses(
+                    npc,
+                    ManaInfusedBloodStatusGuid);
+                string summonId = ((Model)summon).ID;
+                ScalingTweaks fallbackTweaks;
+                SummoningTalentFallbackTweaks.TryGetValue(
+                    summonId,
+                    out fallbackTweaks);
+                bool invocationHealthFallback = fallbackTweaks != null
+                    && fallbackTweaks.Health != null;
+                bool invocationStrengthFallback = fallbackTweaks != null
+                    && fallbackTweaks.Strength != null;
+                bool manaInfusedFallback = fallbackTweaks != null
+                    && fallbackTweaks.HealthRegen != null;
+                bool nativeHealthRegenerationDriver =
+                    npc.TryGetElement<NpcHealthRegeneration>() != null;
+                bool soulAndServiceHealthRegenerationDriver =
+                    SoulSalvageRuntime.IsReanimatedServant(summon)
+                    && !nativeHealthRegenerationDriver;
+                bool invocationHealthMatches = invocationLearned
+                    ? (invocationHealthStatuses == 1
+                            && !invocationHealthFallback)
+                        || (invocationHealthStatuses == 0
+                            && invocationHealthFallback)
+                    : invocationHealthStatuses == 0
+                        && !invocationHealthFallback;
+                bool invocationStrengthMatches = invocationLearned
+                    ? (invocationDamageStatuses == 1
+                            && !invocationStrengthFallback)
+                        || (invocationDamageStatuses == 0
+                            && invocationStrengthFallback)
+                    : invocationDamageStatuses == 0
+                        && !invocationStrengthFallback;
+                bool manaStatusMatches = manaInfusedLearned
+                    ? (manaInfusedStatuses == 1 && !manaInfusedFallback)
+                        || (manaInfusedStatuses == 0 && manaInfusedFallback)
+                    : manaInfusedStatuses == 0 && !manaInfusedFallback;
+                bool manaCanTick = !manaInfusedLearned
+                    || ((manaInfusedStatuses == 1 || manaInfusedFallback)
+                        && (nativeHealthRegenerationDriver
+                            || soulAndServiceHealthRegenerationDriver));
+                bool needsAttention = !invocationHealthMatches
+                    || !invocationStrengthMatches
+                    || !manaStatusMatches
+                    || !manaCanTick;
+                if (needsAttention)
+                {
+                    attentionCount++;
+                }
+
+                float raisedHealthMultiplier =
+                    SoulSalvageRuntime.GetReanimatedHealthMultiplier(summon);
+                float expectedHealthMultiplier = raisedHealthMultiplier
+                    + (invocationLearned ? spirituality * 0.05f : 0.0f);
+                string name = SoulSalvageRuntime.GetSummonDisplayName(summon);
+                lines.Add(
+                    "Summoning talent inspection summon "
+                    + (index + 1).ToString(CultureInfo.InvariantCulture)
+                    + "/" + summons.Length.ToString(CultureInfo.InvariantCulture)
+                    + ": name=" + name
+                    + "; id=" + summonId
+                    + "; raised="
+                    + SoulSalvageRuntime.IsReanimatedServant(summon)
+                    + "; invocationStatuses={health="
+                    + invocationHealthStatuses.ToString(CultureInfo.InvariantCulture)
+                    + ",damage="
+                    + invocationDamageStatuses.ToString(CultureInfo.InvariantCulture)
+                    + ",healthFallback=" + invocationHealthFallback
+                    + ",strengthFallback=" + invocationStrengthFallback
+                    + "}; expectedInvocationStrength=x"
+                    + FormatDiagnosticValue(expectedInvocationMultiplier)
+                    + "; expectedHealthWithRaisedQuality=x"
+                    + FormatDiagnosticValue(expectedHealthMultiplier)
+                    + "; liveStats={maxHealth="
+                    + FormatDiagnosticStat(npc.AliveStats.MaxHealth)
+                    + ",strength="
+                    + FormatDiagnosticStat(npc.CharacterStats.Strength)
+                    + "}; manaInfusedStatus="
+                    + manaInfusedStatuses.ToString(CultureInfo.InvariantCulture)
+                    + "; manaInfusedFallback=" + manaInfusedFallback
+                    + "; expectedAddedHealthRegen="
+                    + FormatDiagnosticValue(expectedAddedHealthRegen)
+                    + " HP/s; liveHealthRegen="
+                    + FormatDiagnosticValue(
+                        npc.AliveStats.HealthRegen.ModifiedValue)
+                    + " HP/s; healthRegenDriver={native="
+                    + nativeHealthRegenerationDriver
+                    + ",soulAndService="
+                    + soulAndServiceHealthRegenerationDriver
+                    + "}"
+                    + "; verdict=" + (needsAttention ? "ATTENTION" : "PASS")
+                    + ".");
+            }
+
+            lines.Add(
+                "Summoning talent inspection complete: active="
+                + summons.Length.ToString(CultureInfo.InvariantCulture)
+                + "; pass="
+                + (summons.Length - attentionCount).ToString(
+                    CultureInfo.InvariantCulture)
+                + "; attention="
+                + attentionCount.ToString(CultureInfo.InvariantCulture)
+                + ". A missing native status is healthy when the matching Soul and Service fallback is true. Mana-Infused Blood can heal when either the native or Soul and Service Health-regeneration driver is true.");
+            return lines;
         }
 
-        private static StatTweak AddMissingInvocationMultiplier(
-            Stat stat,
-            float invocationMultiplier,
-            float composedMultiplier,
-            NpcElement owner)
+        private static int CountStatuses(NpcElement npc, string statusGuid)
         {
-            if (stat == null
-                || stat.BaseValue <= 0.0001f
-                || invocationMultiplier <= 1.0f)
+            if (npc == null || npc.Statuses == null)
             {
-                return null;
+                return 0;
             }
-            float currentMultiplier = stat.ModifiedValue / stat.BaseValue;
-            if (HasExpectedMultiplier(stat, invocationMultiplier)
-                || HasExpectedMultiplier(stat, composedMultiplier)
-                || currentMultiplier
-                    >= Math.Max(invocationMultiplier, composedMultiplier) - 0.01f)
+
+            int count = 0;
+            foreach (Status status in npc.Statuses.AllStatuses)
             {
-                return null;
+                if (status != null
+                    && status.Template != null
+                    && string.Equals(
+                        status.Template.GUID,
+                        statusGuid,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    count++;
+                }
             }
-            StatTweak tweak = StatTweak.Multi(
-                stat,
-                invocationMultiplier,
-                null,
-                owner);
-            ((Model)tweak).MarkedNotSaved = true;
-            return tweak;
+            return count;
+        }
+
+        private static string FormatDiagnosticStat(Stat stat)
+        {
+            if (stat == null)
+            {
+                return "unavailable";
+            }
+            return FormatDiagnosticValue(stat.BaseValue)
+                + "->" + FormatDiagnosticValue(stat.ModifiedValue)
+                + " (x"
+                + (stat.BaseValue > 0.0001f
+                    ? FormatDiagnosticValue(
+                        stat.ModifiedValue / stat.BaseValue)
+                    : "n/a")
+                + ")";
+        }
+
+        private static string FormatDiagnosticValue(float value)
+        {
+            return value.ToString("0.###", CultureInfo.InvariantCulture);
         }
 
         private static void AfterToggleWalkThroughColliders(NpcHeroSummon __instance)
@@ -8458,10 +8891,31 @@ namespace SoulAndService
             {
                 return;
             }
-            LostKnight lostKnight = npc.TryGetElement<LostKnight>();
+            Location location = npc.ParentModel;
+            LostKnight lostKnight = location == null
+                ? null
+                : location.TryGetElement<LostKnight>();
             if (lostKnight != null && !lostKnight.HasBeenDiscarded)
             {
+                bool hiddenBefore = location.HasElement<HideEnemyFromPlayer>();
+                string movementBefore = npc.Movement == null
+                        || npc.Movement.CurrentState == null
+                    ? "none"
+                    : npc.Movement.CurrentState.GetType().Name;
                 LostKnightActivateCombatMethod.Invoke(lostKnight, null);
+                if (hiddenBefore
+                    && !location.HasElement<HideEnemyFromPlayer>())
+                {
+                    string movementAfter = npc.Movement == null
+                            || npc.Movement.CurrentState == null
+                        ? "none"
+                        : npc.Movement.CurrentState.GetType().Name;
+                    SoulAndServicePlugin.Instance?.LogDiagnostic(
+                        "Reactivated reanimated Lost Knight: summon="
+                        + ((Model)summon).ID
+                        + "; hidden=True->False; movement="
+                        + movementBefore + "->" + movementAfter + ".");
+                }
             }
         }
 
@@ -8835,11 +9289,12 @@ namespace SoulAndService
                     __instance.ParentModel.Controller.RootMotion.GetInstanceID());
             }
             ScalingTweaks tweaks;
-            if (InvocationTweaks.TryGetValue(id, out tweaks))
+            if (SummoningTalentFallbackTweaks.TryGetValue(id, out tweaks))
             {
                 DiscardScalingTweaks(tweaks);
-                InvocationTweaks.Remove(id);
+                SummoningTalentFallbackTweaks.Remove(id);
             }
+            SummoningTalentFallbackEligibleAt.Remove(id);
             SoulSalvageRuntime.OnSummonDiscarded(__instance, fromDomainDrop);
             SoulforgedRuntime.OnSummonDiscarded(__instance, fromDomainDrop);
             RemoveAwarenessTargetsForSummon(__instance);
@@ -10112,16 +10567,26 @@ namespace SoulAndService
             }
         }
 
-        private static void DiscardScalingTweaks(ScalingTweaks tweaks)
+        private static void DiscardScalingTweaks(
+            ScalingTweaks tweaks,
+            bool preserveHealthPercentage = false)
         {
             if (tweaks == null)
             {
                 return;
             }
-            DiscardTweak(tweaks.Melee);
-            DiscardTweak(tweaks.Ranged);
-            DiscardTweak(tweaks.Magic);
+            float healthFraction = preserveHealthPercentage
+                    && tweaks.Owner != null
+                    && tweaks.Owner.Health != null
+                ? Mathf.Clamp01(tweaks.Owner.Health.Percentage)
+                : 1.0f;
             DiscardTweak(tweaks.Health);
+            DiscardTweak(tweaks.Strength);
+            DiscardTweak(tweaks.HealthRegen);
+            if (preserveHealthPercentage && tweaks.Health != null)
+            {
+                RestoreHealthPercentage(tweaks.Owner, healthFraction);
+            }
         }
 
         private static void DiscardTweak(StatTweak tweak)

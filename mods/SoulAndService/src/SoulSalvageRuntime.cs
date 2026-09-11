@@ -114,8 +114,13 @@ namespace SoulAndService
         private const float SoulRendPowerZeroMultiplier = 0.50f;
         private const float SoulRendPowerNormalMultiplier = 1.00f;
         private const float SoulRendPowerMaximumMultiplier = 2.00f;
-        private const int SoulClaimMaximumPreparationHits = 5;
-        private const float SoulClaimThresholdBonusPerHit = 0.02f;
+        private const float SoulClaimMaximumPreparationBonus = 0.12f;
+        private const float MeagerSoulClaimBonusPerHit = 0.04f;
+        private const float WorthySoulClaimBonusPerHit = 0.03f;
+        private const float PotentSoulClaimBonusPerHit = 0.02f;
+        private const float PrimeSoulClaimBonusPerHit = 0.015f;
+        private const float MinibossSoulClaimBonusPerHit = 0.01f;
+        private const float MinibossSoulClaimResistance = 0.18f;
         private const float SoulClaimMinimumHealthThreshold = 0.01f;
         private const float SoulClaimMaximumHealthThreshold = 0.40f;
         private const int OrdinarySummonVigorCostPerTier = 3;
@@ -152,17 +157,106 @@ namespace SoulAndService
             "This spirit defies your service.",
             "Your binding cannot hold this soul."
         };
+        private static readonly HashSet<string> ImmobileReanimationTemplateGuids =
+            new HashSet<string>(StringComparer.Ordinal)
+            {
+                "a2cc73c7f27a0a14cb73f1db77b3efa4", // Barnaclator / Wyrdstump
+                "16a076a993222724fb3b41b123f6608a", // Elite Barnaclator
+                "044cadeae751ba347905922da594cefe", // Small story Barnaclator
+                "906ab1c3ccb9cf54ba2af8aa38ddafb0"  // Ancient Cave Mistbearer Mimic boss-fight clone
+            };
         private static readonly HashSet<string> ReanimatableMinibossTemplateGuids =
             new HashSet<string>(StringComparer.Ordinal)
             {
                 // Generic non-scalable enemies. Individual scene instances still
                 // have to pass every typed lifecycle protection below.
-                "65d1cb395b9dfef45861bc23bbcc6ccb", // Foredweller Weaver
-                "1bf99bc722b8c9a41abf0f0fd5aa7fb6", // Foredweller Weaver Mage
                 "8a709501a390f4141baa2bc4dcfef4ab", // Blood Abomination
                 "86fe83f56653eb44497ebc6526f8e93e", // Rootambusher
                 "8ae71a8c2d8cd094489cd0f3bef79b43", // Forlorn Ogre
-                "9f14199b71fc33847babc9df3ac610fd" // Sleepwalker
+                "9f14199b71fc33847babc9df3ac610fd", // Sleepwalker
+                "afe81c0ae17b3f2488f11872c71722cc", // Archspire Blood Abomination
+                "3c9102f4f0e54434eb8be984bf10bf02", // Ice Weaver's Champion
+                "148d1f3c9ae0dbe43849753a144a0ccf", // Lost in Luminal Wight
+                "c58abbec6fa7f294f92084481a6b3988", // Cairnguard
+                "7610c7b2cb3e90d4f951c62e7d640b16", // Weak Reefback Flesh Tree boss
+                "ac9330736104895449a94ed80309fc45", // Cuanacht Elite Ogre
+                "700f1027ba90b464581e5b49f3208e2d", // HoS Eldritch Reaver
+                "9220824b875fcec438769c4c0d58e77c", // Change of Heart Fae Monster
+                "12ef9ba53b049af499d0b743a9141e07", // Forlorn Rootambusher
+                "61f291a7f98df8d46816af23bad76acb", // Stronger Rootambusher
+                "53043da3f5163ac44ac2b2283ceabeb9", // Tibby
+                "81599521c97a7f84592b338f743cb49d", // Merlin Fire Golem
+                "4ac50927d38ade84eb1c1d7acc2ee1f0", // Merlin Ice Golem
+                "22def49c0a7df6f4cb29835d3cd8dafc", // Merlin Lightning Golem
+                "f8ac21b096f2fc94f82b337ccf04acfb", // Merlin Poison Golem
+                "047c5028d57a6244e8b65ef839c90961", // Male Drowned Knight miniboss
+                "a2ab5d1f3714248488c82c2601be4485", // Female Drowned Knight miniboss
+                "3756f86fde1e5e6468b09ac83dc509a4", // Herald of Fear
+                "dde7bff2db17cab46b07ef1e2e35683f"  // The Beast's Bastard
+            };
+        private static readonly HashSet<string> ManagedRuntimeMinibossTemplateGuids =
+            new HashSet<string>(StringComparer.Ordinal)
+            {
+                // These families have complete runtime-spawned corpses and exact
+                // reusable templates. Soul and Service promotes the individual
+                // corpse into saved Gameplay ownership before hiding it.
+                "8a709501a390f4141baa2bc4dcfef4ab", // Blood Abomination
+                "86fe83f56653eb44497ebc6526f8e93e", // Rootambusher
+                "ac9330736104895449a94ed80309fc45", // Cuanacht Elite Ogre
+                "700f1027ba90b464581e5b49f3208e2d", // HoS Eldritch Reaver
+                "9220824b875fcec438769c4c0d58e77c", // Change of Heart Fae Monster
+                "12ef9ba53b049af499d0b743a9141e07", // Forlorn Rootambusher
+                "61f291a7f98df8d46816af23bad76acb", // Stronger Rootambusher
+                "53043da3f5163ac44ac2b2283ceabeb9", // Tibby
+                "81599521c97a7f84592b338f743cb49d", // Merlin Fire Golem
+                "4ac50927d38ade84eb1c1d7acc2ee1f0", // Merlin Ice Golem
+                "22def49c0a7df6f4cb29835d3cd8dafc", // Merlin Lightning Golem
+                "f8ac21b096f2fc94f82b337ccf04acfb", // Merlin Poison Golem
+                "047c5028d57a6244e8b65ef839c90961", // Male Drowned Knight miniboss
+                "a2ab5d1f3714248488c82c2601be4485", // Female Drowned Knight miniboss
+                "3756f86fde1e5e6468b09ac83dc509a4", // Herald of Fear
+                "dde7bff2db17cab46b07ef1e2e35683f"  // The Beast's Bastard
+            };
+        private static readonly HashSet<string> SingleSourceMinibossTemplateGuids =
+            new HashSet<string>(StringComparer.Ordinal)
+            {
+                // These families can originate from story or repeatable spawners.
+                // Only the first successfully bound or harvested source ID becomes
+                // the canonical high-soul owner for that family in this playthrough.
+                "ac9330736104895449a94ed80309fc45", // Cuanacht Elite Ogre
+                "700f1027ba90b464581e5b49f3208e2d", // HoS Eldritch Reaver
+                "9220824b875fcec438769c4c0d58e77c", // Change of Heart Fae Monster
+                "12ef9ba53b049af499d0b743a9141e07", // Forlorn Rootambusher
+                "61f291a7f98df8d46816af23bad76acb", // Stronger Rootambusher
+                "53043da3f5163ac44ac2b2283ceabeb9", // Tibby
+                "81599521c97a7f84592b338f743cb49d", // Merlin Fire Golem
+                "4ac50927d38ade84eb1c1d7acc2ee1f0", // Merlin Ice Golem
+                "22def49c0a7df6f4cb29835d3cd8dafc", // Merlin Lightning Golem
+                "f8ac21b096f2fc94f82b337ccf04acfb", // Merlin Poison Golem
+                "047c5028d57a6244e8b65ef839c90961", // Male Drowned Knight miniboss
+                "a2ab5d1f3714248488c82c2601be4485", // Female Drowned Knight miniboss
+                "3756f86fde1e5e6468b09ac83dc509a4", // Herald of Fear
+                "dde7bff2db17cab46b07ef1e2e35683f"  // The Beast's Bastard
+            };
+        private static readonly HashSet<string> ReviewedStoryMinibossTemplateGuids =
+            new HashSet<string>(StringComparer.Ordinal)
+            {
+                // The original authored death callback may complete once. Servant
+                // copies are isolated from it before they can enter service.
+                "ac9330736104895449a94ed80309fc45", // Cuanacht Elite Ogre
+                "700f1027ba90b464581e5b49f3208e2d", // HoS Eldritch Reaver
+                "9220824b875fcec438769c4c0d58e77c"  // Change of Heart Fae Monster
+            };
+        private static readonly HashSet<string> NeverReanimatableMinibossTemplateGuids =
+            new HashSet<string>(StringComparer.Ordinal)
+            {
+                // Trial encounters use transformations, skills, or repeatable
+                // spawners that cannot preserve one canonical service source.
+                "f3f61a75e39a99143b2f50cbdc74354e", // Trial Ice Statue
+                "e59f5a68c1f93394a8a25fdc1e1a9724", // Lightning Trial Golem
+                "ee490ec0350943c4e91cf0c5abf25bf4", // Fire Trial Golem
+                "390f4d4857321fa4ab030eaf8a20f2b7", // Ice Trial Golem
+                "6f6b04df64814884f94ecba4ab985d0f"  // Poison Trial Golem
             };
         private const string BloodMagicPluginGuid =
             "ks.tgfoa.blood-magic-expansion";
@@ -176,6 +270,10 @@ namespace SoulAndService
             "ks.tgfoa.versatile-weapons";
         private const string VersatileWeaponsApiTypeName =
             "VersatileWeapons.VersatileWeaponsApi";
+        private const string ReferenceCreatureSpawnerPluginGuid =
+            "ks.tgfoa.reference-creature-spawner";
+        private const string ReferenceCreatureSpawnerApiTypeName =
+            "Grailwright.ReferenceCreatureSpawner.ReferenceCreatureSpawnerPlugin";
 
         private sealed class ReanimationRecord
         {
@@ -207,6 +305,7 @@ namespace SoulAndService
             internal int BloodRitualCommandSequence;
             internal string SpawnTemplateGuid;
             internal bool IsMiniboss;
+            internal bool DiagnosticReanimationTest;
             internal string HighSoulFingerprint;
             internal int HighSoulExtractionValue;
             internal int HighSoulServiceCycle;
@@ -378,6 +477,8 @@ namespace SoulAndService
             AccessTools.Field(typeof(NpcDummy), "_simplifiedDeadBodyReplacementRef");
         private static readonly FieldInfo LocationInitializerField =
             AccessTools.Field(typeof(Location), "_initializer");
+        private static readonly FieldInfo NpcStoryOnDeathField =
+            AccessTools.Field(typeof(NpcElement), "<StoryOnDeath>k__BackingField");
         private static readonly MethodInfo PreventSummonMovementMethod =
             AccessTools.Method(typeof(NpcHeroSummon), "PreventMovement");
 
@@ -408,6 +509,11 @@ namespace SoulAndService
         private static Func<bool> _versatileWeaponsIsMainHandSuppressed;
         private static Func<bool> _versatileWeaponsIsOffHandSuppressed;
         private static bool _versatileWeaponsApiUnavailable;
+        private static Func<Location, bool> _isDiagnosticReanimationTarget;
+        private static Func<Location, bool>
+            _isPersistentDiagnosticReanimationTarget;
+        private static bool _persistentDiagnosticReanimationBridgeResolved;
+        private static bool _diagnosticReanimationBridgeFailureLogged;
 
         internal static void Patch(Harmony harmony)
         {
@@ -513,6 +619,15 @@ namespace SoulAndService
                 prefix: new HarmonyMethod(
                     typeof(SoulSalvageRuntime),
                     nameof(BeforeReplaceHighSoulCorpse)));
+            // The corpse addon calls this lower-level method directly during
+            // retention and rest cleanup. Guard it too so patch order cannot
+            // duplicate loot or discard an active canonical source.
+            harmony.Patch(
+                RequireMethod(typeof(NpcDummy), "TryCreateReplacementDeadBody"),
+                prefix: new HarmonyMethod(
+                    typeof(SoulSalvageRuntime),
+                    nameof(BeforeReplaceHighSoulCorpse)));
+            MinibossCorpseRuntime.Install(harmony);
             harmony.Patch(
                 RequireMethod(typeof(MagicItemTemplateInfo), "get_MagicDescription"),
                 prefix: new HarmonyMethod(
@@ -521,6 +636,89 @@ namespace SoulAndService
                 postfix: new HarmonyMethod(
                     typeof(SoulSalvageRuntime),
                     nameof(AfterGetMagicDescription)));
+        }
+
+        internal static bool CanManageMinibossCorpseVisual(NpcDummy dummy)
+        {
+            SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
+            return plugin != null && plugin.IsEnabled
+                && plugin.SoulSalvageOverhaul.Value
+                && plugin.PersistentMinibossCorpses != null
+                && plugin.PersistentMinibossCorpses.Value
+                && dummy != null && !dummy.HasBeenDiscarded && dummy.HasDied
+                && dummy.Template != null
+                && ReanimatableMinibossTemplateGuids.Contains(dummy.Template.GUID)
+                && dummy.ParentModel != null && !dummy.ParentModel.HasBeenDiscarded
+                && !ReferenceEquals(dummy.ParentModel.Interactability, LocationInteractability.Hidden);
+        }
+
+        internal static void TraceMinibossSourceDiscard(Location location, bool fromDomainDrop)
+        {
+            SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
+            if (plugin == null || !plugin.IsEnabled || plugin.Diagnostics == null
+                || !plugin.Diagnostics.Value || location == null)
+                return;
+            try
+            {
+                NpcTemplate template = NpcTemplate.FromNpcOrDummy(location);
+                if (template == null || !ReanimatableMinibossTemplateGuids.Contains(template.GUID))
+                    return;
+                bool activeSource = Reanimations.Values.Any(record => record != null
+                    && record.IsMiniboss && ReferenceEquals(record.SourceCorpse, location));
+                plugin.LogDiagnostic("MINIBOSS_SOURCE_DISCARD | source=" + ((Model)location).ID
+                    + " | template=" + template.GUID + " | activeSource=" + activeSource
+                    + " | domainDrop=" + fromDomainDrop
+                    + " | corpse=" + (location.TryGetElement<Corpse>() != null)
+                    + " | dummy=" + (location.TryGetElement<NpcDummy>() != null)
+                    + " | interactability=" + location.Interactability
+                    + " | domain=" + location.CurrentDomain
+                    + " | trace=" + Environment.StackTrace);
+            }
+            catch (Exception exception)
+            {
+                // A diagnostic must never interrupt the game's discard path.
+                plugin.LogWarning("Miniboss discard trace unavailable: " + exception.GetBaseException().Message);
+            }
+        }
+
+        internal static void EnsureMinibossCorpseSaved(NpcDummy dummy)
+        {
+            if (!CanManageMinibossCorpseVisual(dummy))
+                return;
+            Location source = dummy.ParentModel;
+            if (!(source.Initializer is RuntimeLocationInitializer)
+                || !((Model)source).MarkedNotSaved)
+                return;
+            try
+            {
+                Hero hero = Hero.Current;
+                if (hero == null || !TryResolveHighSoulCorpse(hero, source, out HighSoulCorpseInfo highSoul)
+                    || !highSoul.CanReanimate || IsDiagnosticReanimationTarget(source))
+                    return;
+                if (SoulProgressionRuntime.TryGetExistingHighSoulVigorPool(
+                        highSoul.Fingerprint, highSoul.ExtractionValue, out int remaining)
+                    && remaining <= 0)
+                    return;
+                // Preserve the exact runtime corpse in its scene, without
+                // creating another NPC or reserving a repeatable family's soul.
+                // First bind/drain still owns the canonical entitlement.
+                ((Model)source).MarkedNotSaved = false;
+                if (((Model)source).IsNotSaved)
+                {
+                    ((Model)source).MarkedNotSaved = true;
+                    SoulAndServicePlugin.Instance?.LogWarning(
+                        "Miniboss corpse remains unsaved because its owning domain is unsaved: " + source.DebugName);
+                    return;
+                }
+                SoulAndServicePlugin.Instance?.LogDiagnostic(
+                    "Retained unclaimed miniboss corpse in its scene: " + source.DebugName
+                    + "; source=" + ((Model)source).ID + "; template=" + dummy.Template.GUID + ".");
+            }
+            catch (Exception exception)
+            {
+                SoulAndServicePlugin.Instance?.LogWarning(
+                    "Could not retain an unclaimed miniboss corpse: " + exception.GetBaseException().Message);
+            }
         }
 
         private static bool BeforeReplaceHighSoulCorpse(
@@ -548,6 +746,15 @@ namespace SoulAndService
             {
                 __result = false;
                 return false;
+            }
+
+            NpcTemplate corpseTemplate = __instance.Template;
+            if (corpseTemplate != null
+                && corpseTemplate.NpcType == NpcType.MiniBoss
+                && plugin.PersistentMinibossCorpses != null
+                && !plugin.PersistentMinibossCorpses.Value)
+            {
+                return true;
             }
 
             Hero hero = Hero.Current;
@@ -600,17 +807,158 @@ namespace SoulAndService
                 });
         }
 
+        private static bool IsDiagnosticReanimationTarget(Location candidate)
+        {
+            if (candidate == null)
+            {
+                return false;
+            }
+            if (_isDiagnosticReanimationTarget == null)
+            {
+                PluginInfo pluginInfo;
+                if (!Chainloader.PluginInfos.TryGetValue(
+                        ReferenceCreatureSpawnerPluginGuid,
+                        out pluginInfo)
+                    || pluginInfo == null
+                    || pluginInfo.Instance == null)
+                {
+                    return false;
+                }
+
+                Type apiType = pluginInfo.Instance.GetType().Assembly.GetType(
+                    ReferenceCreatureSpawnerApiTypeName,
+                    false);
+                MethodInfo method = apiType == null
+                    ? null
+                    : apiType.GetMethod(
+                        "IsDiagnosticReanimationTarget",
+                        BindingFlags.Public | BindingFlags.Static,
+                        null,
+                        new[] { typeof(Location) },
+                        null);
+                if (method == null || method.ReturnType != typeof(bool))
+                {
+                    if (!_diagnosticReanimationBridgeFailureLogged)
+                    {
+                        _diagnosticReanimationBridgeFailureLogged = true;
+                        SoulAndServicePlugin.Instance?.LogWarning(
+                            "Reference Creature Spawner is loaded, but its diagnostic reanimation API is unavailable.");
+                    }
+                    return false;
+                }
+                try
+                {
+                    _isDiagnosticReanimationTarget =
+                        (Func<Location, bool>)Delegate.CreateDelegate(
+                            typeof(Func<Location, bool>),
+                            method);
+                }
+                catch (Exception exception)
+                {
+                    if (!_diagnosticReanimationBridgeFailureLogged)
+                    {
+                        _diagnosticReanimationBridgeFailureLogged = true;
+                        SoulAndServicePlugin.Instance?.LogWarning(
+                            "Reference Creature Spawner diagnostic reanimation API binding failed: "
+                            + exception.GetBaseException().Message);
+                    }
+                    return false;
+                }
+            }
+
+            try
+            {
+                return _isDiagnosticReanimationTarget(candidate);
+            }
+            catch (Exception exception)
+            {
+                _isDiagnosticReanimationTarget = null;
+                if (!_diagnosticReanimationBridgeFailureLogged)
+                {
+                    _diagnosticReanimationBridgeFailureLogged = true;
+                    SoulAndServicePlugin.Instance?.LogWarning(
+                        "Reference Creature Spawner diagnostic reanimation check failed: "
+                        + exception.GetBaseException().Message);
+                }
+                return false;
+            }
+        }
+
+        private static bool IsPersistentDiagnosticReanimationTarget(
+            Location candidate)
+        {
+            if (candidate == null)
+            {
+                return false;
+            }
+            if (!_persistentDiagnosticReanimationBridgeResolved)
+            {
+                _persistentDiagnosticReanimationBridgeResolved = true;
+                PluginInfo pluginInfo;
+                if (Chainloader.PluginInfos.TryGetValue(
+                        ReferenceCreatureSpawnerPluginGuid,
+                        out pluginInfo)
+                    && pluginInfo != null
+                    && pluginInfo.Instance != null)
+                {
+                    Type apiType = pluginInfo.Instance.GetType().Assembly.GetType(
+                        ReferenceCreatureSpawnerApiTypeName,
+                        false);
+                    MethodInfo method = apiType == null
+                        ? null
+                        : apiType.GetMethod(
+                            "IsPersistentDiagnosticReanimationTarget",
+                            BindingFlags.Public | BindingFlags.Static,
+                            null,
+                            new[] { typeof(Location) },
+                            null);
+                    if (method != null && method.ReturnType == typeof(bool))
+                    {
+                        try
+                        {
+                            _isPersistentDiagnosticReanimationTarget =
+                                (Func<Location, bool>)Delegate.CreateDelegate(
+                                    typeof(Func<Location, bool>),
+                                    method);
+                        }
+                        catch (Exception exception)
+                        {
+                            SoulAndServicePlugin.Instance?.LogWarning(
+                                "Reference Creature Spawner persistent diagnostic API binding failed: "
+                                + exception.GetBaseException().Message);
+                        }
+                    }
+                }
+            }
+            try
+            {
+                return _isPersistentDiagnosticReanimationTarget != null
+                    && _isPersistentDiagnosticReanimationTarget(candidate);
+            }
+            catch (Exception exception)
+            {
+                _isPersistentDiagnosticReanimationTarget = null;
+                SoulAndServicePlugin.Instance?.LogWarning(
+                    "Reference Creature Spawner persistent diagnostic check failed: "
+                    + exception.GetBaseException().Message);
+                return false;
+            }
+        }
+
         private static bool IsPotentialSavedHighSoulCorpse(Location candidate)
         {
             NpcTemplate npcTemplate = candidate == null
                 ? null
                 : NpcTemplate.FromNpcOrDummy(candidate);
+            bool diagnosticTarget = IsDiagnosticReanimationTarget(candidate);
             return candidate != null
                 && !candidate.HasBeenDiscarded
-                && (candidate.Initializer is SceneLocationInitializer
+                && (diagnosticTarget
+                    || candidate.Initializer is SceneLocationInitializer
+                    || IsManagedRuntimeMinibossSourceFamily(candidate, npcTemplate)
                     || (candidate.Initializer is RuntimeLocationInitializer
                         && IsAuthoredSourceDiscarded(((Model)candidate).ID)))
-                && !((Model)candidate).IsNotSaved
+                && (diagnosticTarget || !((Model)candidate).IsNotSaved)
                 && candidate.TryGetElement<Corpse>() != null
                 && npcTemplate != null
                 && !npcTemplate.IsSummon
@@ -737,6 +1085,10 @@ namespace SoulAndService
 
         internal static void Shutdown()
         {
+            _isDiagnosticReanimationTarget = null;
+            _isPersistentDiagnosticReanimationTarget = null;
+            _persistentDiagnosticReanimationBridgeResolved = false;
+            _diagnosticReanimationBridgeFailureLogged = false;
             CurrentSessionCorpses =
                 new ConditionalWeakTable<Corpse, CurrentSessionCorpseState>();
             RemoveRaisedPersistenceSceneListener();
@@ -1128,7 +1480,8 @@ namespace SoulAndService
             if (plugin == null
                 || plugin.PersistentServants == null
                 || !plugin.PersistentServants.Value
-                || record == null)
+                || record == null
+                || record.DiagnosticReanimationTest)
             {
                 return;
             }
@@ -1532,7 +1885,10 @@ namespace SoulAndService
             }
             LocationTemplate spawnTemplate =
                 templates.Get<LocationTemplate>(snapshot.SpawnTemplateGuid);
-            if (!IsEligiblePersistentSpawnTemplate(spawnTemplate))
+            bool managedRuntimeMinibossTemplate = snapshot.IsMiniboss
+                && IsEligibleManagedRuntimeMinibossSpawnTemplate(spawnTemplate);
+            if (!IsEligiblePersistentSpawnTemplate(spawnTemplate)
+                && !managedRuntimeMinibossTemplate)
             {
                 rejectionReason = "spawn template is not persistence-safe";
                 return false;
@@ -1638,6 +1994,7 @@ namespace SoulAndService
                 {
                     _creatingRaisedServant = false;
                 }
+                SuppressApprovedMinibossServantStoryOnDeath(source, npc);
                 NpcHeroSummon summon = npc.Element<NpcHeroSummon>();
                 summonId = ((Model)summon).ID;
                 ReanimationRecord record = new ReanimationRecord
@@ -1800,13 +2157,25 @@ namespace SoulAndService
             Location source,
             LocationTemplate spawnTemplate)
         {
-            if (source == null || !IsEligiblePersistentSpawnTemplate(spawnTemplate))
+            bool diagnosticTarget = IsDiagnosticReanimationTarget(source);
+            NpcTemplate sourceNpc = source == null
+                ? null
+                : NpcTemplate.FromNpcOrDummy(source);
+            bool approvedManagedMinibossSource =
+                (IsManagedRuntimeMinibossSourceCandidate(source, sourceNpc)
+                    || IsReviewedStoryMinibossSourceCandidate(source, sourceNpc))
+                && IsEligibleManagedRuntimeMinibossSpawnTemplate(spawnTemplate);
+            if (source == null
+                || (!IsEligiblePersistentSpawnTemplate(spawnTemplate)
+                    && !approvedManagedMinibossSource
+                    && !(diagnosticTarget
+                        && IsEligibleDiagnosticMinibossSpawnTemplate(
+                            spawnTemplate))))
             {
                 return false;
             }
             RepetitiveNpcAttachment attachment =
                 spawnTemplate.GetComponent<RepetitiveNpcAttachment>();
-            NpcTemplate sourceNpc = NpcTemplate.FromNpcOrDummy(source);
             return sourceNpc != null
                 && attachment != null
                 && attachment.NpcTemplate != null
@@ -1816,17 +2185,75 @@ namespace SoulAndService
                     StringComparison.Ordinal);
         }
 
+        private static bool IsEligibleDiagnosticMinibossSpawnTemplate(
+            LocationTemplate template)
+        {
+            RepetitiveNpcAttachment attachment = template == null
+                ? null
+                : template.GetComponent<RepetitiveNpcAttachment>();
+            NpcTemplate npcTemplate = attachment == null
+                ? null
+                : attachment.NpcTemplate;
+            if (npcTemplate == null
+                || npcTemplate.NpcType != NpcType.MiniBoss
+                || NeverReanimatableMinibossTemplateGuids.Contains(
+                    npcTemplate.GUID)
+                || (attachment.StoryOnDeath != null
+                    && attachment.StoryOnDeath.IsSet))
+            {
+                return false;
+            }
+            CrimeReactionArchetype crimeReaction =
+                npcTemplate.CrimeReactionArchetype;
+            return crimeReaction != CrimeReactionArchetype.Guard
+                && crimeReaction != CrimeReactionArchetype.Defender
+                && crimeReaction != CrimeReactionArchetype.Vigilante;
+        }
+
+        private static bool IsEligibleManagedRuntimeMinibossSpawnTemplate(
+            LocationTemplate template)
+        {
+            RepetitiveNpcAttachment attachment = template == null
+                ? null
+                : template.GetComponent<RepetitiveNpcAttachment>();
+            NpcTemplate npcTemplate = attachment == null
+                ? null
+                : attachment.NpcTemplate;
+            if (npcTemplate == null
+                || npcTemplate.NpcType != NpcType.MiniBoss
+                || !ManagedRuntimeMinibossTemplateGuids.Contains(
+                    npcTemplate.GUID)
+                || NeverReanimatableMinibossTemplateGuids.Contains(
+                    npcTemplate.GUID))
+            {
+                return false;
+            }
+            CrimeReactionArchetype crimeReaction =
+                npcTemplate.CrimeReactionArchetype;
+            return crimeReaction != CrimeReactionArchetype.Guard
+                && crimeReaction != CrimeReactionArchetype.Defender
+                && crimeReaction != CrimeReactionArchetype.Vigilante;
+        }
+
         private static bool IsMatchingPersistentMinibossSource(
             RaisedPersistenceSnapshot snapshot,
             Location source,
             LocationTemplate spawnTemplate,
             NpcTemplate npcTemplate)
         {
+            bool persistentDiagnosticTarget =
+                IsPersistentDiagnosticReanimationTarget(source);
+            bool managedRuntimeSource =
+                IsManagedRuntimeMinibossSourceCandidate(
+                    source,
+                    npcTemplate);
             if (snapshot == null
                 || source == null
                 || npcTemplate == null
                 || !(source.Initializer is RuntimeLocationInitializer)
-                || !IsAuthoredSourceDiscarded(((Model)source).ID)
+                || (!persistentDiagnosticTarget
+                    && !managedRuntimeSource
+                    && !IsAuthoredSourceDiscarded(((Model)source).ID))
                 || !CanReanimateMiniboss(
                     source,
                     npcTemplate,
@@ -2105,6 +2532,10 @@ namespace SoulAndService
                 && plugin.PersistentServants.Value;
             foreach (ReanimationRecord record in Reanimations.Values)
             {
+                if (record.DiagnosticReanimationTest)
+                {
+                    continue;
+                }
                 RaisedPersistenceSnapshot snapshot =
                     CaptureRaisedPersistenceSnapshot(record, preserveHost);
                 if (!IsValidRaisedPersistenceSnapshot(snapshot))
@@ -2965,7 +3396,7 @@ namespace SoulAndService
                 __result = "Corpses: Harvest quality-based Mana and Soul Vigor.\n"
                     + "Servants: Strip Empowerment, then two Soulforged ranks per cast; unbind at rank 0 for quality-based rewards."
                     + (plugin.LivingTargetSoulSalvage.Value
-                        ? "\nEnemies: Deal Necrotic damage. Each surviving hit raises that enemy's Soul Claim threshold by 2%, up to 10%."
+                        ? "\nEnemies: Deal Necrotic damage. Claim-eligible survivors gain +4%/+3%/+2%/+1.5%/+1% Claim threshold per Health-damaging hit (Meager/Worthy/Potent/Prime/miniboss), up to +12%."
                         : string.Empty);
                 return false;
             }
@@ -4192,18 +4623,13 @@ namespace SoulAndService
 
             if (plugin.LivingTargetSoulSalvage.Value)
             {
-                Location targetLocation;
                 NpcElement target;
                 Collider hitCollider;
-                LocationTemplate ignoredLivingSpawnTemplate;
                 string livingRejection;
-                if (TryFindEligibleLivingTarget(
+                if (TryFindSoulRendDamageTarget(
                         hero,
-                        needsSpawnTemplate: false,
-                        out targetLocation,
                         out target,
                         out hitCollider,
-                        out ignoredLivingSpawnTemplate,
                         out livingRejection))
                 {
                     ApplySoulRend(hero, target, sourceItem, hitCollider);
@@ -4236,6 +4662,34 @@ namespace SoulAndService
             Quaternion corpseRotation = corpse.Rotation;
             SoulSalvageAudioTargetClass audioTargetClass =
                 GetSoulSalvageAudioTargetClass(corpse, null);
+            if (!TryReserveSingleSourceMiniboss(
+                    corpse,
+                    highSoul.NpcTemplate,
+                    out bool newlyReserved,
+                    out string reservationFailure))
+            {
+                plugin.LogDiagnostic(
+                    "Soul Rend rejected " + displayName + ": "
+                    + reservationFailure + ".");
+                return;
+            }
+            if (highSoul.CanReanimate
+                && SingleSourceMinibossTemplateGuids.Contains(
+                    highSoul.NpcTemplate.GUID)
+                && !TryPrepareMinibossSourceForService(
+                    corpse,
+                    highSoul.SpawnTemplate,
+                    out string promotionFailure))
+            {
+                RollbackSingleSourceMinibossReservation(
+                    corpse,
+                    highSoul.NpcTemplate,
+                    newlyReserved);
+                plugin.LogWarning(
+                    "Soul Rend could not preserve the canonical source for "
+                    + displayName + ": " + promotionFailure + ".");
+                return;
+            }
 
             int remainingBefore = SoulProgressionRuntime
                 .GetOrInitializeHighSoulVigorPool(
@@ -4243,6 +4697,10 @@ namespace SoulAndService
                     highSoul.ExtractionValue);
             if (remainingBefore <= 0)
             {
+                RollbackSingleSourceMinibossReservation(
+                    corpse,
+                    highSoul.NpcTemplate,
+                    newlyReserved);
                 plugin.LogDiagnostic(
                     "Soul Rend found no Soul Vigor remaining in "
                     + displayName + ".");
@@ -4254,6 +4712,10 @@ namespace SoulAndService
                     highSoul.ExtractionValue,
                     out SoulProgressionRuntime.HighSoulDrainReceipt receipt))
             {
+                RollbackSingleSourceMinibossReservation(
+                    corpse,
+                    highSoul.NpcTemplate,
+                    newlyReserved);
                 plugin.LogWarning(
                     "Soul Rend could not save the high-soul drain for "
                     + displayName
@@ -4261,9 +4723,7 @@ namespace SoulAndService
                 return;
             }
 
-            int remainingAfter = Math.Max(
-                0,
-                receipt.BeforeRemaining - receipt.Award);
+            int remainingAfter = receipt.AfterRemaining;
             if (remainingAfter == 0
                 && highSoul.CanSafelySimplify
                 && !TryCreateRemains(
@@ -4273,6 +4733,10 @@ namespace SoulAndService
                     out string failure))
             {
                 SoulProgressionRuntime.RollbackHighSoulDrain(receipt);
+                RollbackSingleSourceMinibossReservation(
+                    corpse,
+                    highSoul.NpcTemplate,
+                    newlyReserved);
                 plugin.LogWarning(
                     "Soul Rend could not simplify "
                     + displayName
@@ -4480,6 +4944,13 @@ namespace SoulAndService
                 sourceItem.ItemStats,
                 out float statMultiplier,
                 out float linearModifier);
+            bool tenfoldDiagnosticDamage = plugin.Diagnostics != null
+                && plugin.Diagnostics.Value
+                && plugin.TenfoldSoulRendDamage != null
+                && plugin.TenfoldSoulRendDamage.Value;
+            float diagnosticDamageMultiplier = tenfoldDiagnosticDamage
+                ? 10.0f
+                : 1.0f;
             DamageParameters parameters = DamageParameters.Default;
             parameters.CanBeCritical = false;
             parameters.Critical = false;
@@ -4498,14 +4969,19 @@ namespace SoulAndService
                 ? direction.normalized
                 : Vector3.forward;
 
+            LimitedStat health = target.Health;
+            float healthBefore = health == null
+                ? 0.0f
+                : Math.Max(0.0f, health.ModifiedValue);
             Damage damage = new Damage(
                     parameters,
                     hero,
                     target,
                     new RawDamageData(
                         comparableDamage,
-                        statMultiplier * powerMultiplier,
-                        linearModifier))
+                        statMultiplier * powerMultiplier
+                            * diagnosticDamageMultiplier,
+                        linearModifier * diagnosticDamageMultiplier))
                 .WithItem(sourceItem)
                 .WithHitCollider(hitCollider);
             MarkNecroticDamage(damage);
@@ -4515,24 +4991,62 @@ namespace SoulAndService
                 true,
                 impactPosition);
 
-            int preparationHits = 0;
-            if (!targetModel.HasBeenDiscarded && target.IsAlive)
+            bool targetSurvived = !targetModel.HasBeenDiscarded && target.IsAlive;
+            float healthAfter = targetSurvived && health != null
+                ? Math.Max(0.0f, health.ModifiedValue)
+                : 0.0f;
+            float actualHealthDamage = Math.Max(
+                0.0f,
+                healthBefore - healthAfter);
+            int preparationHits = GetSoulClaimPreparationHits(targetId, target);
+            if (targetSurvived)
             {
-                SoulClaimPreparationState state;
-                if (!SoulClaimPreparations.TryGetValue(targetId, out state)
-                    || state == null
-                    || state.Target != target)
+                Location targetLocation = target.ParentModel;
+                LocationTemplate ignoredSpawnTemplate;
+                string ignoredRejection;
+                if (actualHealthDamage > 0.001f
+                    && TryValidateEligibleLivingTarget(
+                        hero,
+                        targetLocation,
+                        needsSpawnTemplate: true,
+                        out NpcElement eligibleTarget,
+                        out ignoredSpawnTemplate,
+                        out ignoredRejection)
+                    && eligibleTarget == target)
                 {
-                    state = new SoulClaimPreparationState
+                    NpcTemplate targetTemplate = target.Template
+                        ?? NpcTemplate.FromNpcOrDummy(targetLocation);
+                    bool isMiniboss = targetTemplate != null
+                        && targetTemplate.NpcType == NpcType.MiniBoss;
+                    Grailwright.Shared.CorpseQualityTier qualityTier =
+                        isMiniboss
+                            ? Grailwright.Shared.CorpseQualityTier.Prime
+                            : Grailwright.Shared.CorpseQualityBuckets.GetTier(
+                                CalculateQuality01(targetLocation, target),
+                                true);
+                    SoulClaimPreparationState state;
+                    if (!SoulClaimPreparations.TryGetValue(targetId, out state)
+                        || state == null
+                        || state.Target != target)
                     {
-                        Target = target
-                    };
-                    SoulClaimPreparations[targetId] = state;
+                        state = new SoulClaimPreparationState
+                        {
+                            Target = target
+                        };
+                        SoulClaimPreparations[targetId] = state;
+                    }
+                    state.Hits = Math.Min(
+                        GetSoulClaimMaximumPreparationHits(
+                            qualityTier,
+                            isMiniboss),
+                        state.Hits + 1);
+                    preparationHits = state.Hits;
                 }
-                state.Hits = Math.Min(
-                    SoulClaimMaximumPreparationHits,
-                    state.Hits + 1);
-                preparationHits = state.Hits;
+                else if (actualHealthDamage > 0.001f)
+                {
+                    SoulClaimPreparations.Remove(targetId);
+                    preparationHits = 0;
+                }
             }
             else
             {
@@ -4548,6 +5062,8 @@ namespace SoulAndService
                 + powerMultiplier.ToString("0.###", CultureInfo.InvariantCulture)
                 + "; finalDamage="
                 + damage.Amount.ToString("0.##", CultureInfo.InvariantCulture)
+                + "; actualHealthDamage="
+                + actualHealthDamage.ToString("0.##", CultureInfo.InvariantCulture)
                 + "; claimPreparationHits="
                 + preparationHits.ToString(CultureInfo.InvariantCulture)
                 + ".");
@@ -4744,11 +5260,24 @@ namespace SoulAndService
                 return;
             }
 
-            if (!TryGetSummonCapacity(
+            NpcTemplate targetTemplate = target.Template
+                ?? NpcTemplate.FromNpcOrDummy(targetLocation);
+            bool isMiniboss = targetTemplate != null
+                && targetTemplate.NpcType == NpcType.MiniBoss;
+            int summonCount;
+            int summonLimit;
+            bool hasCapacity = isMiniboss
+                ? TryGetMinibossSummonCapacity(
                     hero,
                     plugin,
-                    out int summonCount,
-                    out int summonLimit))
+                    out summonCount,
+                    out summonLimit)
+                : TryGetSummonCapacity(
+                    hero,
+                    plugin,
+                    out summonCount,
+                    out summonLimit);
+            if (!hasCapacity)
             {
                 plugin.ShowSoulSalvageHeavyCastFeedback(
                     "soul-rend-servant-limit",
@@ -4766,12 +5295,19 @@ namespace SoulAndService
             string targetId = ((Model)target).ID;
             int preparationHits = GetSoulClaimPreparationHits(targetId, target);
             float power = SoulProgressionRuntime.GetNecromanticPower();
-            float quality01 = CalculateQuality01(targetLocation, target);
+            float quality01 = isMiniboss
+                ? 1.0f
+                : CalculateQuality01(targetLocation, target);
             Grailwright.Shared.CorpseQualityTier qualityTier =
-                Grailwright.Shared.CorpseQualityBuckets.GetTier(quality01, true);
+                isMiniboss
+                    ? Grailwright.Shared.CorpseQualityTier.Prime
+                    : Grailwright.Shared.CorpseQualityBuckets.GetTier(
+                        quality01,
+                        true);
             float claimThreshold = CalculateSoulClaimThreshold(
                 power,
                 qualityTier,
+                isMiniboss,
                 preparationHits);
             if (healthFraction > claimThreshold)
             {
@@ -4797,14 +5333,36 @@ namespace SoulAndService
             }
 
             string corpseFingerprint = GetCorpseFingerprint(targetLocation);
-            int nativeSoulVigor =
-                SoulProgressionRuntime.GetOrRollCorpseSoulVigorValue(
-                    corpseFingerprint,
-                    qualityTier,
-                    quality01);
-            int vigorCost = GetReanimationSoulVigorCost(
-                nativeSoulVigor,
-                power);
+            int nativeSoulVigor;
+            int vigorCost;
+            if (isMiniboss)
+            {
+                corpseFingerprint = GetHighSoulCorpseFingerprint(
+                    targetLocation,
+                    targetTemplate);
+                nativeSoulVigor = CalculateHighSoulExtractionValue(
+                    targetTemplate,
+                    targetLocation.Template);
+                int remaining = SoulProgressionRuntime
+                    .GetOrInitializeHighSoulVigorPool(
+                        corpseFingerprint,
+                        nativeSoulVigor);
+                vigorCost = GetMinibossReanimationSoulVigorCost(
+                    remaining,
+                    nativeSoulVigor,
+                    power);
+            }
+            else
+            {
+                nativeSoulVigor =
+                    SoulProgressionRuntime.GetOrRollCorpseSoulVigorValue(
+                        corpseFingerprint,
+                        qualityTier,
+                        quality01);
+                vigorCost = GetReanimationSoulVigorCost(
+                    nativeSoulVigor,
+                    power);
+            }
             if (SoulProgressionRuntime.GetSoulVigor() + 0.001f < vigorCost)
             {
                 SoulProgressionRuntime.ShowInsufficientSoulVigor(vigorCost);
@@ -4857,6 +5415,20 @@ namespace SoulAndService
                 return;
             }
 
+            HighSoulCorpseInfo highSoul = default(HighSoulCorpseInfo);
+            if (isMiniboss
+                && (!TryResolveHighSoulCorpse(hero, targetLocation, out highSoul)
+                    || !highSoul.CanReanimate))
+            {
+                SoulProgressionRuntime.ShowSoulClaimFeedback(
+                    "The soul tore loose, but the body refused your command.",
+                    highPriority: false);
+                plugin.LogWarning(
+                    "Soul Claim executed " + displayName
+                    + " but its miniboss corpse did not retain a safe reanimation path.");
+                return;
+            }
+
             SoulClaimPreparations.Remove(targetId);
             SoulProgressionRuntime.ShowSoulClaimFeedback(
                 displayName + "'s soul is yours.",
@@ -4881,7 +5453,8 @@ namespace SoulAndService
                 summonLimitAlreadyChecked: true,
                 preparedCorpseFingerprint: corpseFingerprint,
                 preparedNativeSoulVigor: nativeSoulVigor,
-                preparedVigorCost: vigorCost);
+                preparedVigorCost: vigorCost,
+                highSoul: isMiniboss ? highSoul : (HighSoulCorpseInfo?)null);
         }
 
         private static float GetSoulClaimPowerThreshold(float power)
@@ -4889,30 +5462,35 @@ namespace SoulAndService
             float safePower = Mathf.Clamp(power, 0.0f, 200.0f);
             if (safePower <= 25.0f)
             {
-                return Mathf.Lerp(0.00f, 0.05f, safePower / 25.0f);
+                return Mathf.Lerp(-0.02f, 0.03f, safePower / 25.0f);
             }
             if (safePower <= 50.0f)
             {
-                return Mathf.Lerp(0.05f, 0.10f, (safePower - 25.0f) / 25.0f);
+                return Mathf.Lerp(0.03f, 0.08f, (safePower - 25.0f) / 25.0f);
             }
             if (safePower <= 75.0f)
             {
-                return Mathf.Lerp(0.10f, 0.15f, (safePower - 50.0f) / 25.0f);
+                return Mathf.Lerp(0.08f, 0.13f, (safePower - 50.0f) / 25.0f);
             }
             if (safePower <= 100.0f)
             {
-                return Mathf.Lerp(0.15f, 0.20f, (safePower - 75.0f) / 25.0f);
+                return Mathf.Lerp(0.13f, 0.18f, (safePower - 75.0f) / 25.0f);
             }
             if (safePower <= 150.0f)
             {
-                return Mathf.Lerp(0.20f, 0.25f, (safePower - 100.0f) / 50.0f);
+                return Mathf.Lerp(0.18f, 0.23f, (safePower - 100.0f) / 50.0f);
             }
-            return Mathf.Lerp(0.25f, 0.30f, (safePower - 150.0f) / 50.0f);
+            return Mathf.Lerp(0.23f, 0.28f, (safePower - 150.0f) / 50.0f);
         }
 
-        private static float GetSoulClaimQualityResistance(
-            Grailwright.Shared.CorpseQualityTier tier)
+        private static float GetSoulClaimResistance(
+            Grailwright.Shared.CorpseQualityTier tier,
+            bool isMiniboss)
         {
+            if (isMiniboss)
+            {
+                return MinibossSoulClaimResistance;
+            }
             switch (tier)
             {
                 case Grailwright.Shared.CorpseQualityTier.Worthy:
@@ -4927,24 +5505,72 @@ namespace SoulAndService
             }
         }
 
+        private static float GetSoulClaimPreparationBonusPerHit(
+            Grailwright.Shared.CorpseQualityTier tier,
+            bool isMiniboss)
+        {
+            if (isMiniboss)
+            {
+                return MinibossSoulClaimBonusPerHit;
+            }
+            switch (tier)
+            {
+                case Grailwright.Shared.CorpseQualityTier.Worthy:
+                    return WorthySoulClaimBonusPerHit;
+                case Grailwright.Shared.CorpseQualityTier.Potent:
+                    return PotentSoulClaimBonusPerHit;
+                case Grailwright.Shared.CorpseQualityTier.Prime:
+                    return PrimeSoulClaimBonusPerHit;
+                case Grailwright.Shared.CorpseQualityTier.Meager:
+                default:
+                    return MeagerSoulClaimBonusPerHit;
+            }
+        }
+
+        private static int GetSoulClaimMaximumPreparationHits(
+            Grailwright.Shared.CorpseQualityTier tier,
+            bool isMiniboss)
+        {
+            float bonusPerHit = GetSoulClaimPreparationBonusPerHit(
+                tier,
+                isMiniboss);
+            return Math.Max(
+                1,
+                Mathf.CeilToInt(
+                    SoulClaimMaximumPreparationBonus / bonusPerHit
+                        - 0.0001f));
+        }
+
         private static float CalculateSoulClaimThreshold(
             float power,
             Grailwright.Shared.CorpseQualityTier qualityTier,
+            bool isMiniboss,
             int preparationHits)
         {
             float presetAdjustment = SoulAndServicePlugin
                     .GetEffectiveBalanceTuning()
                     .SoulClaimThresholdAdjustment
                 / 100.0f;
+            float preparationBonus = Mathf.Min(
+                SoulClaimMaximumPreparationBonus,
+                GetSoulClaimPreparationBonusPerHit(qualityTier, isMiniboss)
+                    * Math.Max(0, preparationHits));
             return Mathf.Clamp(
                 GetSoulClaimPowerThreshold(power)
-                    + (SoulClaimThresholdBonusPerHit * Math.Min(
-                        SoulClaimMaximumPreparationHits,
-                        Math.Max(0, preparationHits)))
-                    - GetSoulClaimQualityResistance(qualityTier)
+                    + preparationBonus
+                    - GetSoulClaimResistance(qualityTier, isMiniboss)
                     + presetAdjustment,
                 SoulClaimMinimumHealthThreshold,
                 SoulClaimMaximumHealthThreshold);
+        }
+
+        private static string FormatSoulClaimPercent(float fraction)
+        {
+            float percent = Mathf.Clamp01(fraction) * 100.0f;
+            float wholePercent = Mathf.Round(percent);
+            return Mathf.Abs(percent - wholePercent) < 0.001f
+                ? wholePercent.ToString("0", CultureInfo.InvariantCulture)
+                : percent.ToString("0.0", CultureInfo.InvariantCulture);
         }
 
         private static bool TryGetSummonCapacity(
@@ -5005,9 +5631,7 @@ namespace SoulAndService
             {
                 return 0;
             }
-            return Math.Min(
-                SoulClaimMaximumPreparationHits,
-                Math.Max(0, state.Hits));
+            return Math.Max(0, state.Hits);
         }
 
         private static void RemoveStaleSoulClaimPreparations()
@@ -5113,6 +5737,9 @@ namespace SoulAndService
             }
 
             bool isMiniboss = highSoul.HasValue;
+            bool diagnosticReanimationTest = isMiniboss
+                && IsDiagnosticReanimationTarget(source)
+                && !IsPersistentDiagnosticReanimationTarget(source);
             LocationTemplate durableMinibossTemplate = null;
             if (isMiniboss
                 && !TryResolveCanonicalPersistentSpawnTemplate(
@@ -5265,10 +5892,13 @@ namespace SoulAndService
                 }
                 raised = spawnTemplate.SpawnLocation(source.Coords, source.Rotation);
                 bool persistent = plugin.PersistentServants != null
-                    && plugin.PersistentServants.Value;
+                    && plugin.PersistentServants.Value
+                    && !diagnosticReanimationTest;
                 ((Model)raised).MarkedNotSaved = true;
                 NpcElement raisedNpc = raised.Element<NpcElement>();
                 bool usedFallbackPortrait = EnsureRaisedServantPortrait(raisedNpc);
+                string customHudPortrait = RaisedServantPortraitRuntime
+                    .GetAssignedPortraitFilename(raisedNpc);
                 NpcElement npc;
                 _creatingRaisedServant = true;
                 try
@@ -5285,6 +5915,7 @@ namespace SoulAndService
                 {
                     _creatingRaisedServant = false;
                 }
+                SuppressApprovedMinibossServantStoryOnDeath(source, npc);
                 npc.AddMarkerElement<PreventExpRewardMarker>();
                 raised.RemoveElementsOfType<AliveLocationDeathReward>();
                 raised.RemoveElementsOfType<SearchAction>();
@@ -5313,6 +5944,7 @@ namespace SoulAndService
                         ? spawnTemplate.GUID
                         : string.Empty,
                     IsMiniboss = isMiniboss,
+                    DiagnosticReanimationTest = diagnosticReanimationTest,
                     HighSoulFingerprint = isMiniboss
                         ? highSoul.Value.Fingerprint
                         : string.Empty,
@@ -5432,10 +6064,16 @@ namespace SoulAndService
                                     SoulProgressionRuntime.GetNecromanticPower())
                                     .ToString("0.###", CultureInfo.InvariantCulture)
                                 + "% max health per minute"
-                                + "; portrait="
+                                + "; nativeSpawnPortrait="
                                 + (usedFallbackPortrait
                                     ? "generic-skeleton-summon"
                                     : "native")
+                                + "; finalHudPortrait="
+                                + (!string.IsNullOrEmpty(customHudPortrait)
+                                    ? "custom:" + customHudPortrait
+                                    : usedFallbackPortrait
+                                        ? "generic-skeleton-summon"
+                                        : "native")
                                 + ".");
                             string outcome = "Soul Rend: raised "
                                 + record.SourceDisplayName
@@ -5448,9 +6086,11 @@ namespace SoulAndService
                                     "0.##",
                                     CultureInfo.InvariantCulture)
                                 + ")"
-                                + (usedFallbackPortrait
-                                    ? " (generic portrait used)"
-                                    : string.Empty)
+                                + (!string.IsNullOrEmpty(customHudPortrait)
+                                    ? " (HUD portrait: " + customHudPortrait + ")"
+                                    : usedFallbackPortrait
+                                        ? " (generic HUD portrait used)"
+                                        : string.Empty)
                                 + ".";
                             plugin.ShowSoulSalvageHeavyCastDiagnostic(
                                 "binding",
@@ -6346,6 +6986,7 @@ namespace SoulAndService
 
         private static bool EnsureRaisedServantPortrait(NpcElement npc)
         {
+            RaisedServantPortraitRuntime.TrackRaisedServant(npc);
             SpriteReference portrait = npc == null ? null : npc.NpcIcon;
             if (portrait == null || portrait.IsSet)
             {
@@ -6619,13 +7260,25 @@ namespace SoulAndService
             out HighSoulCorpseInfo highSoul)
         {
             highSoul = default(HighSoulCorpseInfo);
+            bool diagnosticTarget = IsDiagnosticReanimationTarget(candidate);
+            NpcTemplate npcTemplate = candidate == null
+                ? null
+                : NpcTemplate.FromNpcOrDummy(candidate);
+            bool managedRuntimeSource =
+                IsManagedRuntimeMinibossSourceCandidate(
+                    candidate,
+                    npcTemplate);
             if (hero == null
                 || candidate == null
                 || candidate.HasBeenDiscarded
-                || (!(candidate.Initializer is SceneLocationInitializer)
+                || (!diagnosticTarget
+                    && !managedRuntimeSource
+                    && !(candidate.Initializer is SceneLocationInitializer)
                     && (!(candidate.Initializer is RuntimeLocationInitializer)
                         || !IsAuthoredSourceDiscarded(((Model)candidate).ID)))
-                || ((Model)candidate).IsNotSaved
+                || (!diagnosticTarget
+                    && !managedRuntimeSource
+                    && ((Model)candidate).IsNotSaved)
                 || candidate.TryGetElement<Corpse>() == null
                 || PendingRaisedDiscards.Contains(candidate)
                 || ExecutedServantRemains.ContainsKey(((Model)candidate).ID)
@@ -6637,7 +7290,6 @@ namespace SoulAndService
             }
 
             Corpse corpse = candidate.TryGetElement<Corpse>();
-            NpcTemplate npcTemplate = NpcTemplate.FromNpcOrDummy(candidate);
             if (corpse == null
                 || npcTemplate == null
                 || npcTemplate.IsSummon
@@ -6711,6 +7363,15 @@ namespace SoulAndService
             out LocationTemplate durableTemplate)
         {
             durableTemplate = null;
+            bool diagnosticTarget = IsDiagnosticReanimationTarget(candidate);
+            bool managedRuntimeSource =
+                IsManagedRuntimeMinibossSourceCandidate(
+                    candidate,
+                    npcTemplate);
+            bool approvedStoryCallbackSource =
+                IsApprovedMinibossStoryCallbackSource(
+                    candidate,
+                    npcTemplate);
             if (!canSafelySimplify
                 || candidate == null
                 || candidate.Initializer == null
@@ -6719,7 +7380,11 @@ namespace SoulAndService
                 || candidate.TryGetElement<NpcDummy>() == null
                 || npcTemplate == null
                 || npcTemplate.NpcType != NpcType.MiniBoss
-                || !ReanimatableMinibossTemplateGuids.Contains(npcTemplate.GUID)
+                || NeverReanimatableMinibossTemplateGuids.Contains(
+                    npcTemplate.GUID)
+                || (!diagnosticTarget
+                    && !ReanimatableMinibossTemplateGuids.Contains(
+                        npcTemplate.GUID))
                 || spawnTemplate == null
                 || string.IsNullOrEmpty(spawnTemplate.GUID))
             {
@@ -6736,7 +7401,9 @@ namespace SoulAndService
 
             RepetitiveNpcAttachment reusable =
                 durableTemplate.GetComponent<RepetitiveNpcAttachment>();
-            bool initializerSafe = candidate.Initializer is SceneLocationInitializer
+            bool initializerSafe = diagnosticTarget
+                || managedRuntimeSource
+                || candidate.Initializer is SceneLocationInitializer
                 || (candidate.Initializer is RuntimeLocationInitializer
                     && IsAuthoredSourceDiscarded(((Model)candidate).ID)
                     && candidate.Template != null
@@ -6751,8 +7418,238 @@ namespace SoulAndService
                     reusable.NpcTemplate.GUID,
                     npcTemplate.GUID,
                     StringComparison.Ordinal)
-                && (reusable.StoryOnDeath == null
+                && (approvedStoryCallbackSource
+                    || reusable.StoryOnDeath == null
                     || !reusable.StoryOnDeath.IsSet);
+        }
+
+        private static bool IsManagedRuntimeMinibossSourceCandidate(
+            Location candidate,
+            NpcTemplate npcTemplate)
+        {
+            return IsManagedRuntimeMinibossSourceFamily(candidate, npcTemplate)
+                && IsSingleSourceMinibossEntitlementAvailable(
+                    candidate,
+                    npcTemplate);
+        }
+
+        private static bool IsManagedRuntimeMinibossSourceFamily(
+            Location candidate,
+            NpcTemplate npcTemplate)
+        {
+            return candidate != null
+                && candidate.Initializer is RuntimeLocationInitializer
+                && npcTemplate != null
+                && npcTemplate.NpcType == NpcType.MiniBoss
+                && ManagedRuntimeMinibossTemplateGuids.Contains(
+                    npcTemplate.GUID)
+                && !NeverReanimatableMinibossTemplateGuids.Contains(
+                    npcTemplate.GUID);
+        }
+
+        private static bool IsReviewedStoryMinibossSourceCandidate(
+            Location candidate,
+            NpcTemplate npcTemplate)
+        {
+            return candidate != null
+                && candidate.Initializer is SceneLocationInitializer
+                && npcTemplate != null
+                && npcTemplate.NpcType == NpcType.MiniBoss
+                && ReviewedStoryMinibossTemplateGuids.Contains(npcTemplate.GUID)
+                && !NeverReanimatableMinibossTemplateGuids.Contains(
+                    npcTemplate.GUID)
+                && IsSingleSourceMinibossEntitlementAvailable(
+                    candidate,
+                    npcTemplate);
+        }
+
+        private static bool IsApprovedMinibossStoryCallbackSource(
+            Location candidate,
+            NpcTemplate npcTemplate)
+        {
+            return IsManagedRuntimeMinibossSourceCandidate(candidate, npcTemplate)
+                || IsReviewedStoryMinibossSourceCandidate(candidate, npcTemplate);
+        }
+
+        private static string SingleSourceMinibossOwnerKey(string npcTemplateGuid)
+        {
+            return "single_source_miniboss."
+                + (npcTemplateGuid ?? string.Empty)
+                + ".owner";
+        }
+
+        private static bool IsSingleSourceMinibossEntitlementAvailable(
+            Location candidate,
+            NpcTemplate npcTemplate)
+        {
+            if (candidate == null
+                || npcTemplate == null
+                || string.IsNullOrEmpty(npcTemplate.GUID)
+                || !SingleSourceMinibossTemplateGuids.Contains(npcTemplate.GUID))
+            {
+                return true;
+            }
+            ContextualFacts facts = GetPersistenceFacts();
+            if (facts == null)
+            {
+                return false;
+            }
+            string owner = facts.Get(
+                SingleSourceMinibossOwnerKey(npcTemplate.GUID),
+                string.Empty);
+            return string.IsNullOrEmpty(owner)
+                || string.Equals(
+                    owner,
+                    ((Model)candidate).ID,
+                    StringComparison.Ordinal);
+        }
+
+        private static bool TryGetSingleSourceMinibossEntitlementRejection(
+            Location candidate,
+            NpcTemplate npcTemplate,
+            out string rejection)
+        {
+            rejection = string.Empty;
+            if (candidate == null
+                || npcTemplate == null
+                || string.IsNullOrEmpty(npcTemplate.GUID)
+                || !SingleSourceMinibossTemplateGuids.Contains(npcTemplate.GUID))
+            {
+                return false;
+            }
+            ContextualFacts facts = GetPersistenceFacts();
+            if (facts == null)
+            {
+                rejection = "the persistent miniboss entitlement memory is unavailable";
+                return true;
+            }
+            string owner = facts.Get(
+                SingleSourceMinibossOwnerKey(npcTemplate.GUID),
+                string.Empty);
+            if (string.IsNullOrEmpty(owner)
+                || string.Equals(
+                    owner,
+                    ((Model)candidate).ID,
+                    StringComparison.Ordinal))
+            {
+                return false;
+            }
+            rejection = "another corpse already owns this miniboss family's canonical soul";
+            return true;
+        }
+
+        private static bool TryReserveSingleSourceMiniboss(
+            Location source,
+            NpcTemplate npcTemplate,
+            out bool newlyReserved,
+            out string failure)
+        {
+            newlyReserved = false;
+            failure = string.Empty;
+            if (source == null
+                || npcTemplate == null
+                || string.IsNullOrEmpty(npcTemplate.GUID)
+                || !SingleSourceMinibossTemplateGuids.Contains(npcTemplate.GUID))
+            {
+                return true;
+            }
+
+            ContextualFacts facts = GetPersistenceFacts();
+            if (facts == null)
+            {
+                failure = "the persistent miniboss entitlement memory was unavailable";
+                return false;
+            }
+            string sourceId = ((Model)source).ID;
+            string key = SingleSourceMinibossOwnerKey(npcTemplate.GUID);
+            string owner = facts.Get(key, string.Empty);
+            if (!string.IsNullOrEmpty(owner))
+            {
+                if (string.Equals(owner, sourceId, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+                failure = "another corpse already owns this miniboss family's one canonical soul";
+                return false;
+            }
+
+            facts.Set(key, sourceId);
+            if (!string.Equals(
+                    facts.Get(key, string.Empty),
+                    sourceId,
+                    StringComparison.Ordinal))
+            {
+                failure = "the canonical miniboss source could not be saved";
+                return false;
+            }
+            newlyReserved = true;
+            SoulAndServicePlugin.Instance?.LogDiagnostic(
+                "Reserved single-source miniboss entitlement: source="
+                + sourceId + "; template=" + npcTemplate.GUID + ".");
+            return true;
+        }
+
+        private static void RollbackSingleSourceMinibossReservation(
+            Location source,
+            NpcTemplate npcTemplate,
+            bool newlyReserved)
+        {
+            if (!newlyReserved
+                || source == null
+                || npcTemplate == null
+                || string.IsNullOrEmpty(npcTemplate.GUID))
+            {
+                return;
+            }
+            ContextualFacts facts = GetPersistenceFacts();
+            if (facts == null)
+            {
+                return;
+            }
+            string key = SingleSourceMinibossOwnerKey(npcTemplate.GUID);
+            if (string.Equals(
+                    facts.Get(key, string.Empty),
+                    ((Model)source).ID,
+                    StringComparison.Ordinal))
+            {
+                facts.Remove(key);
+            }
+        }
+
+        private static void SuppressApprovedMinibossServantStoryOnDeath(
+            Location source,
+            NpcElement servant)
+        {
+            NpcTemplate sourceNpcTemplate = source == null
+                ? null
+                : NpcTemplate.FromNpcOrDummy(source);
+            if (!IsApprovedMinibossStoryCallbackSource(
+                    source,
+                    sourceNpcTemplate)
+                || servant == null
+                || servant.StoryOnDeath == null)
+            {
+                return;
+            }
+            if (NpcStoryOnDeathField == null)
+            {
+                throw new InvalidOperationException(
+                    "the approved miniboss servant story callback could not be isolated");
+            }
+            NpcStoryOnDeathField.SetValue(servant, null);
+            if (servant.StoryOnDeath != null)
+            {
+                throw new InvalidOperationException(
+                    "the approved miniboss servant retained its native story callback");
+            }
+            SoulAndServicePlugin.Instance?.LogDiagnostic(
+                "Suppressed the native StoryOnDeath callback on approved miniboss servant "
+                + (servant.ParentModel == null
+                    ? source.DebugName
+                    : servant.ParentModel.DebugName)
+                + "; source=" + ((Model)source).ID
+                + "; template=" + sourceNpcTemplate.GUID
+                + ".");
         }
 
         private static ContextualFacts GetDiscardedPlacesFacts()
@@ -6789,6 +7686,104 @@ namespace SoulAndService
             }
 
             string sourceId = ((Model)source).ID;
+            NpcTemplate sourceNpcTemplate = NpcTemplate.FromNpcOrDummy(source);
+            if (IsDiagnosticReanimationTarget(source)
+                && !IsManagedRuntimeMinibossSourceFamily(
+                    source,
+                    sourceNpcTemplate))
+            {
+                if (!(source.Initializer is RuntimeLocationInitializer)
+                    || source.Template == null
+                    || !string.Equals(
+                        source.Template.GUID,
+                        durableTemplate.GUID,
+                        StringComparison.Ordinal))
+                {
+                    failure = "the diagnostic miniboss source did not match its temporary runtime template";
+                    return false;
+                }
+                if (source.CurrentDomain != Domain.Gameplay)
+                {
+                    source.MoveToDomain(Domain.Gameplay);
+                }
+                if (source.CurrentDomain != Domain.Gameplay)
+                {
+                    failure = "the diagnostic miniboss source did not enter the gameplay domain";
+                    return false;
+                }
+                return true;
+            }
+            if (IsManagedRuntimeMinibossSourceCandidate(
+                    source,
+                    sourceNpcTemplate))
+            {
+                if (source.Template == null
+                    || !string.Equals(
+                        source.Template.GUID,
+                        durableTemplate.GUID,
+                        StringComparison.Ordinal))
+                {
+                    failure = "the runtime-spawned miniboss source did not match its reusable template";
+                    return false;
+                }
+                if (!TryReserveSingleSourceMiniboss(
+                        source,
+                        sourceNpcTemplate,
+                        out bool newlyReserved,
+                        out failure))
+                {
+                    return false;
+                }
+
+                Domain managedRuntimePreviousDomain = source.CurrentDomain;
+                bool previousMarkedNotSaved = ((Model)source).MarkedNotSaved;
+                try
+                {
+                    ((Model)source).MarkedNotSaved = false;
+                    source.MoveToDomain(Domain.Gameplay);
+                    if (source.CurrentDomain != Domain.Gameplay
+                        || ((Model)source).IsNotSaved)
+                    {
+                        throw new InvalidOperationException(
+                            "the runtime-spawned miniboss source did not enter saved Gameplay ownership");
+                    }
+                    SoulAndServicePlugin.Instance?.LogDiagnostic(
+                        "Managed runtime miniboss source promoted: "
+                        + source.DebugName
+                        + "; source=" + sourceId
+                        + "; template=" + sourceNpcTemplate.GUID
+                        + ".");
+                    return true;
+                }
+                catch (Exception exception)
+                {
+                    try
+                    {
+                        if (source.CurrentDomain != managedRuntimePreviousDomain)
+                        {
+                            source.MoveToDomain(managedRuntimePreviousDomain);
+                        }
+                        ((Model)source).MarkedNotSaved = previousMarkedNotSaved;
+                    }
+                    catch (Exception rollbackException)
+                    {
+                        RollbackSingleSourceMinibossReservation(
+                            source,
+                            sourceNpcTemplate,
+                            newlyReserved);
+                        failure = exception.GetBaseException().Message
+                            + "; rollback also failed: "
+                            + rollbackException.GetBaseException().Message;
+                        return false;
+                    }
+                    RollbackSingleSourceMinibossReservation(
+                        source,
+                        sourceNpcTemplate,
+                        newlyReserved);
+                    failure = exception.GetBaseException().Message;
+                    return false;
+                }
+            }
             if (source.Initializer is RuntimeLocationInitializer)
             {
                 if (!IsAuthoredSourceDiscarded(sourceId)
@@ -6801,12 +7796,24 @@ namespace SoulAndService
                     failure = "the persistent miniboss corpse identity did not match its saved runtime template";
                     return false;
                 }
+                if (!TryReserveSingleSourceMiniboss(
+                        source,
+                        sourceNpcTemplate,
+                        out bool newlyReserved,
+                        out failure))
+                {
+                    return false;
+                }
                 if (source.CurrentDomain != Domain.Gameplay)
                 {
                     source.MoveToDomain(Domain.Gameplay);
                 }
                 if (source.CurrentDomain != Domain.Gameplay)
                 {
+                    RollbackSingleSourceMinibossReservation(
+                        source,
+                        sourceNpcTemplate,
+                        newlyReserved);
                     failure = "the persistent miniboss corpse did not enter the gameplay domain";
                     return false;
                 }
@@ -6824,6 +7831,14 @@ namespace SoulAndService
             if (discarded == null)
             {
                 failure = "the game's discarded-location memory was unavailable";
+                return false;
+            }
+            if (!TryReserveSingleSourceMiniboss(
+                    source,
+                    sourceNpcTemplate,
+                    out bool newlyReservedSceneSource,
+                    out failure))
+            {
                 return false;
             }
 
@@ -6895,14 +7910,22 @@ namespace SoulAndService
                         discarded.Remove(sourceId);
                     }
                 }
-                catch (Exception rollbackException)
-                {
-                    failure = exception.GetBaseException().Message
+                    catch (Exception rollbackException)
+                    {
+                        RollbackSingleSourceMinibossReservation(
+                            source,
+                            sourceNpcTemplate,
+                            newlyReservedSceneSource);
+                        failure = exception.GetBaseException().Message
                         + "; rollback also failed: "
                         + rollbackException.GetBaseException().Message;
-                    return false;
-                }
-                failure = exception.GetBaseException().Message;
+                        return false;
+                    }
+                    RollbackSingleSourceMinibossReservation(
+                        source,
+                        sourceNpcTemplate,
+                        newlyReservedSceneSource);
+                    failure = exception.GetBaseException().Message;
                 return false;
             }
         }
@@ -6913,10 +7936,20 @@ namespace SoulAndService
         {
             failure = string.Empty;
             string sourceId = source == null ? string.Empty : ((Model)source).ID;
+            bool diagnosticTarget = IsDiagnosticReanimationTarget(source);
+            NpcTemplate sourceNpcTemplate = source == null
+                ? null
+                : NpcTemplate.FromNpcOrDummy(source);
+            bool managedRuntimeSource =
+                IsManagedRuntimeMinibossSourceCandidate(
+                    source,
+                    sourceNpcTemplate);
             if (source == null
                 || source.HasBeenDiscarded
                 || !(source.Initializer is RuntimeLocationInitializer)
-                || !IsAuthoredSourceDiscarded(sourceId))
+                || (!diagnosticTarget
+                    && !managedRuntimeSource
+                    && !IsAuthoredSourceDiscarded(sourceId)))
             {
                 failure = "the persistent miniboss corpse identity was unavailable";
                 return false;
@@ -6999,6 +8032,10 @@ namespace SoulAndService
 
             CrimeReactionArchetype crimeReaction =
                 npcTemplate.CrimeReactionArchetype;
+            bool approvedStoryCallbackSource =
+                IsApprovedMinibossStoryCallbackSource(
+                    candidate,
+                    npcTemplate);
             return crimeReaction != CrimeReactionArchetype.Guard
                 && crimeReaction != CrimeReactionArchetype.Defender
                 && crimeReaction != CrimeReactionArchetype.Vigilante
@@ -7007,7 +8044,8 @@ namespace SoulAndService
                 && !candidate.HasElement<NpcAlly>()
                 && !candidate.HasElement<Shop>()
                 && !candidate.HasElement<DialogueAction>()
-                && (attachment.StoryOnDeath == null
+                && (approvedStoryCallbackSource
+                    || attachment.StoryOnDeath == null
                     || !attachment.StoryOnDeath.IsSet)
                 && !HasProtectedSoulTargetAttachment(candidate.Spec);
         }
@@ -7158,6 +8196,80 @@ namespace SoulAndService
             return source != null;
         }
 
+        private static bool TryFindSoulRendDamageTarget(
+            Hero hero,
+            out NpcElement npc,
+            out Collider hitCollider,
+            out string rejection)
+        {
+            npc = null;
+            Location candidate;
+            if (!TryFindFocusedLivingTarget(
+                    hero,
+                    out candidate,
+                    out hitCollider,
+                    out rejection))
+            {
+                return false;
+            }
+            npc = candidate.TryGetElement<NpcElement>();
+            if (npc == null || !npc.IsAlive || npc.HealthElement == null)
+            {
+                rejection = "the targeted location is not a living enemy";
+                return false;
+            }
+            if (npc.IsSummon || npc.HasElement<NpcHeroSummon>())
+            {
+                rejection = "living summons use Soul Rend's sacrifice effect";
+                return false;
+            }
+            if (!npc.IsHostileTo(hero))
+            {
+                rejection = "only hostile living enemies take Soul Rend damage";
+                return false;
+            }
+            rejection = string.Empty;
+            return true;
+        }
+
+        private static bool TryFindFocusedLivingTarget(
+            Hero hero,
+            out Location candidate,
+            out Collider hitCollider,
+            out string rejection)
+        {
+            candidate = null;
+            hitCollider = null;
+            rejection = "no living enemy was under the crosshair";
+            hero.VHeroController.Raycaster.GetViewRay(
+                out Vector3 origin,
+                out Vector3 direction);
+            RaycastHit[] hits = GetSortedSoulTargetHits(
+                origin,
+                direction,
+                out int hitCount);
+            if (hitCount == 0)
+            {
+                return false;
+            }
+
+            RaycastHit hit = hits[0];
+            VLocation view = hit.collider == null
+                ? null
+                : hit.collider.GetComponentInParent<LocationParent>()
+                    ?.GetComponentInChildren<VLocation>();
+            candidate = view == null ? null : view.Target;
+            if (candidate == null || candidate.HasBeenDiscarded)
+            {
+                rejection = "the line of sight was blocked before a living enemy";
+                candidate = null;
+                return false;
+            }
+            hitCollider = hit.collider;
+            rejection = string.Empty;
+            return true;
+        }
+
         private static bool TryFindEligibleLivingTarget(
             Hero hero,
             bool needsSpawnTemplate,
@@ -7171,44 +8283,29 @@ namespace SoulAndService
             npc = null;
             hitCollider = null;
             spawnTemplate = null;
-            rejection = "no living enemy was under the crosshair";
-            hero.VHeroController.Raycaster.GetViewRay(
-                out Vector3 origin,
-                out Vector3 direction);
-            RaycastHit[] hits = GetSortedSoulTargetHits(
-                origin,
-                direction,
-                out int hitCount);
-            if (hitCount > 0)
+            Location candidate;
+            if (!TryFindFocusedLivingTarget(
+                    hero,
+                    out candidate,
+                    out hitCollider,
+                    out rejection))
             {
-                RaycastHit hit = hits[0];
-                VLocation view = hit.collider == null
-                    ? null
-                    : hit.collider.GetComponentInParent<LocationParent>()
-                        ?.GetComponentInChildren<VLocation>();
-                Location candidate = view == null ? null : view.Target;
-                if (candidate == null || candidate.HasBeenDiscarded)
-                {
-                    rejection = "the line of sight was blocked before a living enemy";
-                    return false;
-                }
-                if (!TryValidateEligibleLivingTarget(
-                        hero,
-                        candidate,
-                        needsSpawnTemplate,
-                        out NpcElement candidateNpc,
-                        out spawnTemplate,
-                        out rejection))
-                {
-                    return false;
-                }
-                source = candidate;
-                npc = candidateNpc;
-                hitCollider = hit.collider;
-                rejection = string.Empty;
-                return true;
+                return false;
             }
-            return false;
+            if (!TryValidateEligibleLivingTarget(
+                    hero,
+                    candidate,
+                    needsSpawnTemplate,
+                    out NpcElement candidateNpc,
+                    out spawnTemplate,
+                    out rejection))
+            {
+                return false;
+            }
+            source = candidate;
+            npc = candidateNpc;
+            rejection = string.Empty;
+            return true;
         }
 
         private static bool TryValidateEligibleLivingTarget(
@@ -7231,7 +8328,17 @@ namespace SoulAndService
                 rejection = "living summons use Soul Rend's sacrifice effect";
                 return false;
             }
-            if (!TryResolveEligibleSoulTargetIdentity(
+            NpcTemplate npcTemplate = npc.Template
+                ?? NpcTemplate.FromNpcOrDummy(candidate);
+            bool miniboss = npcTemplate != null
+                && npcTemplate.NpcType == NpcType.MiniBoss;
+            if (miniboss
+                ? !TryValidateEligibleLivingMinibossClaimTarget(
+                    candidate,
+                    npcTemplate,
+                    out spawnTemplate,
+                    out rejection)
+                : !TryResolveEligibleSoulTargetIdentity(
                     candidate,
                     npc,
                     needsSpawnTemplate,
@@ -7243,6 +8350,83 @@ namespace SoulAndService
             if (!npc.IsHostileTo(hero))
             {
                 rejection = "only ordinary hostile living enemies are eligible";
+                return false;
+            }
+            rejection = string.Empty;
+            return true;
+        }
+
+        private static bool TryValidateEligibleLivingMinibossClaimTarget(
+            Location candidate,
+            NpcTemplate npcTemplate,
+            out LocationTemplate spawnTemplate,
+            out string rejection)
+        {
+            spawnTemplate = null;
+            if (TryGetSingleSourceMinibossEntitlementRejection(
+                    candidate,
+                    npcTemplate,
+                    out rejection))
+            {
+                return false;
+            }
+            bool diagnosticTarget = IsDiagnosticReanimationTarget(candidate);
+            bool managedRuntimeSource =
+                IsManagedRuntimeMinibossSourceCandidate(
+                    candidate,
+                    npcTemplate);
+            bool approvedStoryCallbackSource =
+                IsApprovedMinibossStoryCallbackSource(
+                    candidate,
+                    npcTemplate);
+            if (candidate == null
+                || candidate.Spec == null
+                || candidate.Initializer == null
+                || (!diagnosticTarget
+                    && !managedRuntimeSource
+                    && !(candidate.Initializer is SceneLocationInitializer))
+                || (!diagnosticTarget
+                    && !managedRuntimeSource
+                    && ((Model)candidate).IsNotSaved)
+                || npcTemplate == null
+                || npcTemplate.NpcType != NpcType.MiniBoss
+                || NeverReanimatableMinibossTemplateGuids.Contains(
+                    npcTemplate.GUID)
+                || (!diagnosticTarget
+                    && !ReanimatableMinibossTemplateGuids.Contains(
+                        npcTemplate.GUID))
+                || !CanSafelySimplifyHighSoulCorpse(candidate, npcTemplate))
+            {
+                rejection = "that miniboss soul is protected from Claim";
+                return false;
+            }
+
+            LocationTemplate immediateTemplate =
+                ResolveSoulTargetSpawnTemplate(candidate);
+            if (immediateTemplate == null
+                || !TryResolveCanonicalPersistentSpawnTemplate(
+                    candidate,
+                    immediateTemplate,
+                    out spawnTemplate))
+            {
+                rejection = "that miniboss has no durable summon template";
+                return false;
+            }
+
+            RepetitiveNpcAttachment reusable =
+                spawnTemplate.GetComponent<RepetitiveNpcAttachment>();
+            if (reusable == null
+                || reusable.NpcTemplate == null
+                || !string.Equals(
+                    reusable.NpcTemplate.GUID,
+                    npcTemplate.GUID,
+                    StringComparison.Ordinal)
+                || (!approvedStoryCallbackSource
+                    && reusable.StoryOnDeath != null
+                    && reusable.StoryOnDeath.IsSet))
+            {
+                spawnTemplate = null;
+                rejection = "that miniboss soul is too resistant to bind safely";
                 return false;
             }
             rejection = string.Empty;
@@ -7299,6 +8483,14 @@ namespace SoulAndService
             if (Reanimations.Values.Any(record => record.SourceCorpse == candidate))
             {
                 rejection = "that corpse is already serving";
+                return false;
+            }
+            NpcTemplate npcTemplate = NpcTemplate.FromNpcOrDummy(candidate);
+            if (TryGetSingleSourceMinibossEntitlementRejection(
+                    candidate,
+                    npcTemplate,
+                    out rejection))
+            {
                 return false;
             }
             string harvestIdentity = GetCorpseHarvestIdentity(candidate);
@@ -7391,6 +8583,13 @@ namespace SoulAndService
                     StringComparison.Ordinal))
             {
                 rejection = "that target's NPC identity could not be matched safely";
+                return false;
+            }
+
+            if (needsSpawnTemplate
+                && ImmobileReanimationTemplateGuids.Contains(npcTemplate.GUID))
+            {
+                rejection = "that creature cannot follow or serve as a reanimated summon";
                 return false;
             }
 
@@ -8527,18 +9726,20 @@ namespace SoulAndService
             {
                 return false;
             }
-            Grailwright.Shared.CorpseQualityTier qualityTier =
-                Grailwright.Shared.CorpseQualityBuckets.GetTier(
+            NpcTemplate targetTemplate = target.Template
+                ?? NpcTemplate.FromNpcOrDummy(targetLocation);
+            bool isMiniboss = targetTemplate != null
+                && targetTemplate.NpcType == NpcType.MiniBoss;
+            Grailwright.Shared.CorpseQualityTier qualityTier = isMiniboss
+                ? Grailwright.Shared.CorpseQualityTier.Prime
+                : Grailwright.Shared.CorpseQualityBuckets.GetTier(
                     CalculateQuality01(targetLocation, target),
                     true);
             float threshold = CalculateSoulClaimThreshold(
                 SoulProgressionRuntime.GetNecromanticPower(),
                 qualityTier,
+                isMiniboss,
                 GetSoulClaimPreparationHits(((Model)target).ID, target));
-            int claimThresholdPercent = Mathf.Clamp(
-                Mathf.RoundToInt(threshold * 100.0f),
-                0,
-                100);
             int targetHealthPercent = Mathf.Clamp(
                 Mathf.RoundToInt(target.Health.Percentage * 100.0f),
                 0,
@@ -8546,7 +9747,7 @@ namespace SoulAndService
             viewObject = hitCollider == null ? null : hitCollider.gameObject;
             state = (int)HeavySoulRendHoverState.ClaimSoul;
             text = "Claim Soul at "
-                + claimThresholdPercent.ToString(CultureInfo.InvariantCulture)
+                + FormatSoulClaimPercent(threshold)
                 + "% ("
                 + targetHealthPercent.ToString(CultureInfo.InvariantCulture)
                 + "%)";

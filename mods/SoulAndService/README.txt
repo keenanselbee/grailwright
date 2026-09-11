@@ -1,4 +1,4 @@
-Soul and Service - Summon Overhaul 3.3.7
+Soul and Service - Summon Overhaul 3.7.3
 ================================================
 
 Soul and Service makes hero summons responsive, close-following servants while
@@ -7,6 +7,12 @@ Soul Salvage spell as Soul Rend, giving it a focused necromantic role.
 
 Default behavior
 ----------------
+
+- Rooted Barnaclator / Wyrdstump variants cannot be claimed or reanimated.
+  Their corpses remain available for Soul Rend harvesting.
+
+- Ancient Cave Mistbearer Mimic boss-fight clones cannot be claimed or
+  reanimated. Ordinary Mistbearers remain eligible.
 
 - Summon AI decisions begin at a deliberate 0.75-second interval at Power 0 and
   improve smoothly to the configured 0.25-second interval at Power 100. A tiny
@@ -178,13 +184,18 @@ Default behavior
   fresh raised servants, persistently restored servants, and replacement servants.
   Astral Bonds supplies the base limit before Summon Capacity is added. Summoner's
   Battery and Power Conduit count every living servant. Invocations of Might and
-  Mana-Infused Blood arrive through the native summon-spawn event. Feeding Frenzy
+  Mana-Infused Blood arrive through the native summon-spawn event. If an active or
+  restored summon is missing either effect, a delayed status-aware fallback restores
+  only the missing Health, Strength, or Health Regen contribution without replaying
+  the general spawn event. Raised servants process positive Health Regen without
+  regaining the game's separate free out-of-combat percentage healing. Feeding Frenzy
   affects the whole living host after a hero kill. Worthy Sacrifice and Hold The
   Line respond to a real servant death. Prepared Rituals still reduces ordinary
   summon-spell mana reservation; it does not discount Soul Vigor reanimation.
-  Replacement-only Invocations of Might repair runs only when the hero has learned
-  the native talent, composes with raised quality Health, preserves
-  current Health percentage, and leaves already-scaled stats untouched.
+  The Invocations fallback runs only when the hero has learned the native talent,
+  composes its flat base-Health contribution additively with raised quality, mirrors
+  native Strength scaling, preserves current Health percentage, and removes itself
+  when the native status appears or the talent is refunded.
 - Combat death, lethal upkeep or rest attrition, Soul Rend harvest, Blood ritual
   sacrifice, and native active-summon destruction keep the game's death semantics.
   Failed reconstruction, invalid-record recovery, source restoration, plugin
@@ -212,14 +223,16 @@ Default behavior
   at 30 (206), Guard/Hunt behavior control at 50 (369), Bulwark at 60 (463),
   Recall Host at 70 (567), Swarm at 90 (826), and Raise All at 200 (5,000).
   Grail Floating Text can announce each milestone in Necrotic green.
-- At Power 90, the Attack prompt and completion text become Swarm. The upgraded
+- At Power 90, a ready Attack prompt and completion text become Swarm. The upgraded
   order lasts five seconds, retains its Attack voice without per-use GFT, and lets
-  servants close up to
-  1.25x faster and each deals 1.25x damage on its first successful hit against
-  the commanded target. Misses do not consume the bonus and repeated orders refresh
-  rather than stack it.
-- At Power 0/100/200, owned summons deal 0.75x/1.25x/1.50x damage and take
-  1.25x/0.75x/0.50x damage before behavior bonuses. Guard adds +5% damage and
+  servants close up to 1.25x faster while each deals 1.25x damage on its first
+  successful hit against the commanded target. A successful Swarm begins a
+  10-second gameplay-time rearm; while it is cooling down, the prompt and issued
+  order are ordinary Attack and cannot refresh the bonus. Misses do not consume
+  an active first hit, and an order with no eligible servant does not consume the
+  cooldown.
+- At Power 0/100/200, owned summons deal 0.75x/1.00x/1.25x damage and take
+  1.25x/1.00x/0.75x damage before behavior bonuses. Guard adds +5% damage and
   5% mitigation, Bulwark adds 15% mitigation, and Hunt adds +10% damage plus
   +10% pursuit/combat movement. Normal summons receive the same benefits.
 - Guard evaluates candidates within 30 m but proactively engages them only inside
@@ -245,18 +258,19 @@ Default behavior
   intact but become soul-spent, so they cannot pay twice or be reanimated.
   Corpses restored from an earlier session retain the conservative structural
   eligibility rules, and summon corpses remain excluded to prevent Vigor farming.
-- Genuine saved scene-authored miniboss and boss corpses instead hold six equal,
+- Genuine saved scene-authored miniboss and boss corpses, plus narrowly supported
+  managed Blood Abomination and Rootambusher runtime sources, hold six equal,
   deterministic Soul Vigor portions. Miniboss pools total 30/30/36/42/48/54/60
-  from native tier 1-7; boss pools total 36/42/48/54/60/66/72. Runtime-spawned,
-  summon, respawn-controller, temporary-death, kill-protected, and reward-free
-  copies cannot create a pool. With Soul Rend equipped, ordinary Search text is
+  from native tier 1-7; boss pools total 36/42/48/54/60/66/72. Other
+  runtime-spawned, summon, respawn-controller, temporary-death, kill-protected,
+  and reward-free copies cannot create a pool. With Soul Rend equipped, ordinary Search text is
   augmented with only the remaining number, such as `54 Soul Vigor`. Holding a
   heavy cast replaces that line with the exact reanimation price or a stable
   unbindable-spirit message. Each light cast removes and awards one portion.
   The final drain converts a structurally safe repetitive body into the same
   one-copy loot-preserving simplified remains used by ordinary harvest; protected
-  unique, story, presence, dialogue, and merchant bodies remain intact at
-  `0 Soul Vigor` and cannot be bound.
+  unique, presence, dialogue, merchant, and non-managed story bodies remain
+  intact at `0 Soul Vigor` and cannot be bound.
 - Every summon costs Soul Vigor. Power-100
   tier-one through tier-six summon spells cost 3/6/9/12/15/18; Power 0 doubles
   those costs and Power 200 halves them, rounded up, with smooth scaling between.
@@ -296,23 +310,31 @@ Default behavior
   casts do not play this bank. Raised-servant light
   harvests complete reliably even when the native spell kills the underlying
   location directly.
-- Against an eligible living hostile, Soul Rend's light cast deals a normal
+- Against any living hostile non-summon, Soul Rend's light cast deals a normal
   hero-attributed generic magical hit worth 50%/100%/200% of a comparable tier-one
   light offensive spell at Necromantic Power 0/100/200. Compatible mods can identify
   that exact packet as Necrotic without treating Soul Claim as ordinary damage. It
-  grants no Soul Vigor. Each hit the enemy survives raises that enemy's Soul
-  Claim threshold by 2% for as long as it remains present, up to five hits and
-  a total +10%.
+  grants no Soul Vigor. Only a surviving hit that deals actual post-mitigation
+  Health damage prepares an otherwise Claim-eligible soul. Meager, Worthy,
+  Potent, Prime, and eligible miniboss targets gain 4%/3%/2%/1.5%/1% per hit,
+  reaching the shared +12% cap after 3/4/6/8/12 hits. Bosses, unallowlisted
+  minibosses, and protected identities can take the light hit without gaining
+  Claim preparation.
 - Soul Rend's heavy cast costs 30 base mana. Corpse quality controls binding
   resistance and maximum health; repeated casts make deterministic, save-backed
   progress until the soul yields. Heavy casts never grant Soul Vigor.
-- Against an eligible living hostile, heavy cast deterministically uses Soul Claim
+- Against an eligible ordinary living hostile or a strictly safe allowlisted
+  miniboss, heavy cast deterministically uses Soul Claim
   when current Health is at or below the final threshold. Base thresholds are
-  5%/10%/15%/20%/25%/30% at Power 25/50/75/100/150/200, with smooth values
-  between them. Meager/Worthy/Potent/Prime souls resist by 0%/3%/6%/9%, while
-  every surviving light hit adds 2% up to +10%. The final threshold is clamped
-  to 1-40%. Success deals one native hero-attributed killing hit, then raises the
+  3%/8%/13%/18%/23%/28% at Power 25/50/75/100/150/200, with smooth values
+  between them. Meager/Worthy/Potent/Prime souls resist by 0%/3%/6%/9%, and
+  eligible minibosses resist by 18%, twice Prime. The final threshold adds the
+  tier-specific preparation above and is clamped to 1-40%. Success deals one
+  native hero-attributed killing hit, then raises the
   corpse through the same protected lifecycle and normal starting-Health roll.
+  Miniboss Claim uses the two-slot capacity rule, its current service-cycle price,
+  double-Prime resistance, and the finite greater-soul lifecycle; bosses and other
+  protected targets remain unclaimable.
 - Successful corpse harvests advance authoritative save-backed Meager, Worthy,
   Potent, and Prime counts. Deeds of Avalon can show one total or the default four
   Necrotic quality-icon rows. Old Souls Bound and binding-count data is not imported.
@@ -329,18 +351,39 @@ Default behavior
   The rest preview shows only nonzero Health loss that applies to the current
   host, preserves the native Wyrdnight warning, and composes cleanly with
   Glorious UI's Sensible Rest Menu.
-- Selected scene-authored minibosses can be reanimated without a Power gate when
-  their exact non-scalable NPC template is allowlisted and the individual corpse
-  is repetitive, nonunique, unprotected, full, saved, and backed by one durable
-  LocationTemplate. The initial allowlist covers Foredweller Weaver and Weaver
-  Mage, Blood Abomination, Rootambusher, Forlorn Ogre, and Sleepwalker templates;
-  an encounter using one of those templates is still rejected if any typed safety
-  condition fails. Bosses, scalable Drowned Knights, Tibby, and the Lancelot-crypt
-  Eldritch Reaver remain unbindable.
+- Selected minibosses can be reanimated without a Power gate when their exact
+  NPC template is allowlisted and the individual corpse is repetitive,
+  nonunique, unprotected, full, and backed by one durable LocationTemplate.
+  Clean scene families include both Blood Abominations, ordinary Rootambusher,
+  Forlorn Ogre, Sleepwalker, Ice Weaver's Champion, Lost in Luminal Wight,
+  Cairnguard, and Weak Reefback. The provisional stretch cohort adds Cuanacht
+  Elite Ogre, the Lancelot-crypt Eldritch Reaver, Change of Heart Fae Monster,
+  Forlorn and Stronger Rootambushers, Tibby, four non-trial Merlin golems, both
+  Drowned Knight minibosses, Herald of Fear, and The Beast's Bastard.
+  Runtime bodies are promoted into saved Gameplay ownership. A persistent
+  one-source entitlement lets only the first successfully bound or harvested
+  body of each risky family become its canonical soul, preventing cooldown and
+  repeatable spawners from producing duplicate rewards. Reviewed original death
+  callbacks may complete once but are suppressed on every servant copy. All
+  other typed safety checks still apply. Foredweller Weaver and Weaver Mage are
+  excluded because they fade without a corpse; Trial Ice Statue and all four
+  elemental Trial Golems remain hard-blocked.
+- Persistent Miniboss Corpses is enabled by default in Host and Persistence.
+  It requires neither Persistent Corpses nor KS Persistent Corpses Addon.
+  Eligible unclaimed runtime corpses are saved in their own scene; service still
+  uses the existing canonical-source ownership and finite soul portions.
+  Unspent full corpses resist distance and addon rest cleanup. Disabling the
+  option lets inactive miniboss bodies use normal cleanup, but active servant
+  sources remain protected until safely returned. Existing loot is not cleared.
+  Restored bodies are concealed during a bounded active-physics settling window.
+  Native death animations are retained; a missing usable rig retains the original
+  body and logs a diagnostic instead of destroying its source or loot. Exact
+  ragdoll bone poses are not serialized. The addon's existing settle controller,
+  when present, retains visual ownership to avoid conflicting hide/show states.
 - A miniboss starts with half native maximum Health, but that reduced bar begins
   full, and deals 60% damage before normal Power, behavior, and Soulforged scaling.
   It occupies two Summon Capacity slots, only one may serve at once, receives half
-  normal Soul Rend healing, and cannot be Claimed, Raised All, Empowered, drained
+  normal Soul Rend healing, and cannot be Raised All, Empowered, drained
   by Blood Magic, harvested for a servant refund, or converted into duplicate loot.
   Its personal active and rest upkeep is twice the host's ordinary rate through
   Power 90, then fades smoothly from that Power-90 value to zero only at Power 200.
@@ -353,6 +396,10 @@ Default behavior
   begins. Combat death, upkeep, rest, dismissal, execution, or light unbinding
   consumes one portion without awarding it; save/load, scene travel, Recall, and
   failed initialization do not.
+- An eligible living miniboss can instead be Soul Claimed after overcoming its
+  18-point double-Prime threshold resistance. Meeting the displayed Health
+  threshold wins the binding; the execution enters the greater-soul lifecycle
+  without a second 340-resistance corpse-binding attempt.
 - Heavy Soul Rend restores 20%/35%/50% maximum Health at Power 0/100/200.
   Below 95% Health, restoration is its only service for that cast. At 95% or
   higher it generously restores the remaining Health and, at 100 Necromantic
@@ -417,9 +464,12 @@ Default behavior
   The native orange-spark
   emitter, audio, and point light are suppressed. The default dynamic budget reduces
   electricity and integrated-smoke density as the active reanimated host grows while preserving
-  the full presentation for small hosts. It retains its
-  native NPC portrait when valid;
-  otherwise the vanilla skeleton-summon portrait is used. Successful raises also use
+  the full presentation for small hosts. It uses an exact template-matched
+  raised-servant portrait when authored art is available, otherwise retains its
+  native NPC portrait when valid, and uses the vanilla skeleton-summon portrait
+  only as the final fallback. Ordinary, Forlorn, and Stronger Rootambushers use
+  separate mesh- or material-matched portraits, while exact shared visual prefabs
+  continue sharing one icon. Successful raises also use
   the Forgotten Cemetery necromancer's native skeleton-summon effect.
 - Raised servants are true native hero summons, so normal summon faction, limits,
   targeting, collision, persistence, and Soul and Service improvements apply. They
@@ -492,7 +542,7 @@ milestones, capacity, damage scaling, corpse eligibility, persistence, commands,
 AI, safety rules, and investment refunds are unchanged.
 
 Grave Pact is the x1.00 baseline, with actual x1.25 Soul Vigor rewards and
-x0.75 upkeep. The visible preset values modify that baseline.
+x1.00 upkeep. The visible preset values modify that baseline.
 
                           Soul        Grave
 Relative modifier         Famine      Pact       Dominion
@@ -505,7 +555,7 @@ Starting Health is capped at full Health. At Power 0, the ordinary 40-60% base
 roll becomes approximately 34-51% on Soul Famine, 40-60% on Grave Pact, and
 46-69% on Dominion. Claim adds the preset value to its Power-, hit-, and
 quality-based threshold before the final 1-40% clamp. The reward and upkeep
-modifiers produce actual x1.00/x1.25/x1.50 rewards and x0.90/x0.75/x0.60
+modifiers produce actual x1.00/x1.25/x1.50 rewards and x1.20/x1.00/x0.80
 upkeep. Harvest rewards round to the nearest whole Vigor. Soul Vigor costs stay at x1.00,
 round up, and remain at least one.
 Greater-soul pools still lose one native portion per drain, and summon or servant
@@ -549,6 +599,9 @@ feature, behavior, and command. While enabled, the test value drives Necromantic
 summon and Soul Rend scaling, the public API, and Deeds display without changing
 the character's saved Soul Vigor. Disable it to return immediately to saved
 progression. Useful checkpoints are 0, 250, 1,000, 2,000, 3,000, 4,000, and 5,000.
+For disposable corpse and persistence tests, enable Diagnostics and 10x Soul Rend
+Damage. It multiplies only light-cast Health damage; Claim preparation, thresholds,
+protections, rewards, and heavy-cast behavior remain unchanged.
 The override defaults to 5,000, accepts values through 10,000, and keeps Power capped
 at 200 above 5,000. Override Soulforged Rank can separately force every current and
 future servant to an exact effective rank without changing real rank or damage
@@ -557,6 +610,12 @@ it: selecting I-XVII permanently promotes every currently active owned summon be
 that rank to the genuine saved rank and matching damage floor, then resets to None.
 It never lowers ranks. Disable the effective-rank override to observe Soul Rend
 stripping the promoted real ranks; normal stripping and recovery rules still apply.
+Inspect Current Summoning Talents is a read-only one-shot action in the same tab.
+Select InspectCurrentSummons to write one result per active owned summon to
+LogOutput.log, including learned talent state, native and fallback Invocations of
+Might and Mana-Infused Blood effects, expected and live Health, Strength, and Health
+Regen values, and which Health-regeneration update driver is active. It then resets
+to None without damaging, healing, respawning, or changing any summon.
 
 Compatibility
 -------------
@@ -570,7 +629,10 @@ Steel and Bone's material rules. Soul Rend remains a hero-attributed Generic Mag
 hit in the native pipeline, while Steel and Bone recognizes its exact packet as
 Necrotic: living flesh, spirits, flora, and fungus are vulnerable, while corrupted,
 undead, skeletal, and constructed bodies increasingly resist it. Soul Claim remains
-a protected execution outside ordinary Necrotic resistance rules.
+a protected execution outside ordinary Necrotic resistance rules. Light Soul Rend
+can therefore hit hostile bosses, minibosses, and protected identities without
+making their souls eligible for Claim, and an immune or fully mitigated hit adds no
+Claim preparation.
 
 Battlecry Voice Tuner is optional. Successful explicit Attack, Hold, Follow,
 Recall Host, Raise All, Guard, Bulwark, and Hunt orders request one spoken command through
@@ -634,5 +696,10 @@ Floating Text Diagnostics enabled to see Pale System diagnostics for Soul Rend
 targeting, binding details, and servant lifecycle. GFT groups those separately
 from ordinary capacity, Soul Vigor, reanimation, reward, and command feedback.
 Disabling GFT's Show Mod Diagnostic Messages hides only the diagnostic channel.
+For a focused Invocations of Might or Mana-Infused Blood check, use Diagnostics ->
+Inspect Current Summoning Talents while the summons you want to test are active.
+The one-shot report marks missing or duplicate native statuses, identifies each
+targeted fallback, and confirms whether the native or Soul and Service
+Health-regeneration driver can tick Mana-Infused Blood.
 Do not install this DLL alongside Avalon Summons, Better Summon, or the temporary
 pass-through test DLL.

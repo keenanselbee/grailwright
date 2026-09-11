@@ -30,6 +30,7 @@ namespace SoulAndService
             internal string RemainingKey;
             internal float BeforeSoulVigor;
             internal int BeforeRemaining;
+            internal int AfterRemaining;
             internal int Award;
         }
 
@@ -227,8 +228,8 @@ namespace SoulAndService
         {
             float power = GetNecromanticPower();
             float progressionMultiplier = power <= 100.0f
-                ? Mathf.Lerp(0.75f, 1.25f, power / 100.0f)
-                : Mathf.Lerp(1.25f, 1.50f, (power - 100.0f) / 100.0f);
+                ? Mathf.Lerp(0.75f, 1.00f, power / 100.0f)
+                : Mathf.Lerp(1.00f, 1.25f, (power - 100.0f) / 100.0f);
             if (power < BehaviorCommandPower)
             {
                 return progressionMultiplier;
@@ -245,8 +246,8 @@ namespace SoulAndService
         {
             float power = GetNecromanticPower();
             float progressionMultiplier = power <= 100.0f
-                ? Mathf.Lerp(1.25f, 0.75f, power / 100.0f)
-                : Mathf.Lerp(0.75f, 0.50f, (power - 100.0f) / 100.0f);
+                ? Mathf.Lerp(1.25f, 1.00f, power / 100.0f)
+                : Mathf.Lerp(1.00f, 0.75f, (power - 100.0f) / 100.0f);
             if (power < BehaviorCommandPower)
             {
                 return progressionMultiplier;
@@ -589,12 +590,13 @@ namespace SoulAndService
                     RemainingKey = remainingKey,
                     BeforeSoulVigor = beforeSoulVigor,
                     BeforeRemaining = remaining,
+                    AfterRemaining = Math.Max(0, remaining - consumed),
                     Award = award
                 };
                 facts.Set(
                     SoulVigorKey,
                     SaturatingAdd(beforeSoulVigor, award));
-                facts.Set(remainingKey, Math.Max(0, remaining - consumed));
+                facts.Set(remainingKey, receipt.AfterRemaining);
                 InvalidateReportedProgression();
                 return true;
             }
@@ -644,11 +646,10 @@ namespace SoulAndService
                         0.0f,
                         Mathf.Round(facts.Get(SoulVigorKey, 0.0f))),
                     BeforeRemaining = remaining,
+                    AfterRemaining = Math.Max(0, remaining - extractionValue),
                     Award = 0
                 };
-                facts.Set(
-                    remainingKey,
-                    Math.Max(0, remaining - extractionValue));
+                facts.Set(remainingKey, receipt.AfterRemaining);
                 return true;
             }
             catch (Exception exception)

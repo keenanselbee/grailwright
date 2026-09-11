@@ -297,6 +297,7 @@ foreach ($required in @(
 
 foreach ($required in @(
     'SwarmDurationSeconds = 5.0f',
+    'SwarmRearmCooldownSeconds = 10.0f',
     'SwarmMovementMultiplier = 1.25f',
     'SwarmFirstHitMultiplier = 1.25f',
     'MaximumCommandMovementMultiplier = 1.50f',
@@ -407,8 +408,13 @@ if ($runtimeSource -notmatch '(?s)RemoveAwarenessTargetsForSummon\(\s*NpcHeroSum
 if ($runtimeSource -notmatch '(?s)SummonCommandState\.Attack,\s*SummonAttackCommandId,\s*useSwarm \? "Swarm" : "Attack",\s*StandardCommandFeedbackSeconds,\s*false\)') {
     throw "Attack and Swarm do not publish power-aware native feedback without GFT spam."
 }
-if ($runtimeSource -notmatch '(?s)new SummonCommandAction\(\s*target,\s*null,\s*Kind,\s*HasSwarmCommandControl\(\) \? "Swarm" : "Attack"\)') {
-    throw "The hostile-target interaction prompt does not become Swarm at Power 90."
+if ($runtimeSource -notmatch '(?s)new SummonCommandAction\(\s*target,\s*null,\s*Kind,\s*CanIssueSwarmCommand\(\) \? "Swarm" : "Attack"\)') {
+    throw "The hostile-target interaction prompt does not reflect Swarm rearm readiness."
+}
+if (($runtimeSource -notmatch '(?s)CanIssueSwarmCommand\(\).*?HasSwarmCommandControl\(\).*?Time\.time >= _nextSwarmCommandReadyAt') -or
+    ($runtimeSource -notmatch '(?s)CommandSummons\(.*?bool useSwarm = CanIssueSwarmCommand\(\).*?if \(useSwarm\).*?BeginSwarm\(summon, target\).*?else.*?ClearSwarm\(summonId\).*?if \(useSwarm && commanded > 0\).*?_nextSwarmCommandReadyAt = Time\.time\s*\+ SwarmRearmCooldownSeconds.*?useSwarm \? "Swarm" : "Attack"') -or
+    ($runtimeSource -notmatch '(?s)ClearAllServantPowerStates\(\).*?_nextSwarmCommandReadyAt = 0\.0f')) {
+    throw "Swarm does not use a successful-command-only gameplay-time cooldown with ordinary Attack behavior and cleanup while rearming."
 }
 if ($runtimeSource -notmatch '(?s)TryFindFreshAttackCommandTarget\(.*?Physics\.SphereCastNonAlloc\(.*?AttackCommandAimRadius.*?nearestBlockingDistance.*?RememberAttackCommandTarget.*?TryGetRecentAttackCommandTarget\(.*?AttackCommandFocusGraceSeconds') {
     throw "Attack and Swarm targeting is not tolerant, obstruction-aware, and briefly sticky."
@@ -833,7 +839,7 @@ if (($runtimeSource -notmatch '(?s)UpdateAnimationWatchdog\(.*?IsOwnedSummon\(su
 }
 if (($runtimeSource -notmatch 'RequireMethod\(typeof\(LostKnight\), "ActivateCombat"\)') -or
     ($runtimeSource -notmatch '(?s)UpdateAnimationWatchdog\(.*?SpawnReadinessBySummon\.ContainsKey\(id\).*?ActivateReanimatedLostKnight\(npc, summon\).*?IsMovingForAnimationWatchdog') -or
-    ($runtimeSource -notmatch '(?s)ActivateReanimatedLostKnight\(.*?SoulSalvageRuntime\.IsReanimatedServant\(summon\).*?TryGetElement<LostKnight>\(\).*?LostKnightActivateCombatMethod\.Invoke\(lostKnight, null\)')) {
+    ($runtimeSource -notmatch '(?s)ActivateReanimatedLostKnight\(.*?SoulSalvageRuntime\.IsReanimatedServant\(summon\).*?Location location = npc\.ParentModel.*?location\.TryGetElement<LostKnight>\(\).*?hiddenBefore = location\.HasElement<HideEnemyFromPlayer>\(\).*?LostKnightActivateCombatMethod\.Invoke\(lostKnight, null\).*?Reactivated reanimated Lost Knight.*?movement=')) {
     throw 'Reanimated Lost Knights do not leave their native passive statue state before locomotion recovery.'
 }
 if (($runtimeSource -notmatch '(?s)AfterSummonDiscard\(.*?SpawnReadinessBySummon\.Remove\(id\).*?AnimationWatchdogsBySummon\.Remove\(id\)') -or
@@ -874,7 +880,7 @@ if (($runtimeSource -notmatch '(?s)GetMinibossUpkeepPercentPerMinute\(.*?power <
 foreach ($required in @(
     '45 m',
     'dismantles an owned servant safely in layers',
-    'Version under test: 3.3.7',
+    'Version under test: 3.6.5',
     'SAS-SMOKE-30',
     'SAS-SMOKE-31',
     'SAS-SMOKE-16',

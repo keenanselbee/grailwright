@@ -1,6 +1,6 @@
 # Blood Magic Expansion Test Matrix
 
-Version under test: 3.2.8
+Version under test: 3.2.9
 
 ## Focused release smoke
 

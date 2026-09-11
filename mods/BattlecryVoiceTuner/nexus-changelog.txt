@@ -1,6 +1,4 @@
-TargetVersion=1.4.3
-BaselineVersion=1.4.2
+TargetVersion=1.4.6
+BaselineVersion=1.4.5
 
-Reworked Minimal, Demonic, and Abyssal into visible applied presets. Selecting one now writes its complete curve, pitch, distortion, low-pass, echo, and shadow targets into nine independently editable FoA Mod Manager settings; changing any governed value selects Custom without altering the resulting mix, while selecting Custom directly preserves every value.
-
-Moved the preset and its live values into one Demonic Voice Preset section and refreshes FoA Mod Manager after programmatic preset changes so the displayed values update immediately. Existing compatible customizations remain eligible for conservative recovery across the schema update.
+Workflow validation build only. Please ignore this version; it exercises the shared Nexus Automation dry-run and Vortex Development Bridge staging workflow without adding gameplay changes beyond version 1.4.5.

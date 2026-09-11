@@ -1,3 +1,10 @@
+Version 3.2.9
+Made corpse-leech ritual audio cooperate with every Grailwright custom-audio
+mod by reusing an available SFX channel group before requesting a bus lock and
+by borrowing an already-locked group without owning its cleanup.
+ConfigSchemaVersion remains 30 because no setting, default, type, section, or
+meaning changed.
+
 Version 3.2.8
 Added a performed-light-cast safeguard for Blood/Life Transfusion: if an
 accepted tap cast remains in MagicLightInitial for one second after its cast

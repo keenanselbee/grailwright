@@ -177,7 +177,7 @@ Every integration is optional. Battlecry Voice Tuner continues working normally 
 
 [list]
 [*]Tainted Grail: The Fall of Avalon on the Mono branch.[/*]
-[*]BepInEx 5 for the Mono build.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description]BepInEx 5[/url] for the Mono build.[/*]
 [*]Supports Windows and Linux.[/*]
 [/list]
 

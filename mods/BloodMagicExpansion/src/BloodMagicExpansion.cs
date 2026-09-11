@@ -36,8 +36,8 @@ using UnityEngine.Rendering.HighDefinition;
 [assembly: AssemblyDescription("Blood Transfusion and Life Transfusion corpse rituals, live drain rewards, and corpse-fed Blood Essence progression for Tainted Grail: The Fall of Avalon")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Blood Magic Expansion")]
-[assembly: AssemblyVersion("3.2.8.0")]
-[assembly: AssemblyFileVersion("3.2.8.0")]
+[assembly: AssemblyVersion("3.2.9.0")]
+[assembly: AssemblyFileVersion("3.2.9.0")]
 
 namespace BloodMagicExpansion
 {
@@ -60,7 +60,7 @@ namespace BloodMagicExpansion
     {
         public const string PluginGuid = "ks.tgfoa.blood-magic-expansion";
         public const string PluginName = "Blood Magic Expansion";
-        public const string PluginVersion = "3.2.8";
+        public const string PluginVersion = "3.2.9";
         private const int ConfigSchemaVersion = 30;
         private const int ConfigRecoveryBaselineSchema = 10;
         private static readonly Grailwright.Shared.ConfigRecoveryKeepCurrentDefaultRule[]
@@ -419,7 +419,7 @@ namespace BloodMagicExpansion
             new Dictionary<string, FMOD.Sound>(StringComparer.OrdinalIgnoreCase);
         private FMOD.Studio.Bus _corpseLeechSfxBus;
         private FMOD.ChannelGroup _corpseLeechSfxChannelGroup;
-        private bool _corpseLeechSfxBusLocked;
+        private bool _corpseLeechOwnsSfxBusLock;
         private readonly Dictionary<string, List<string>> _corpseLeechSoundPathsByTier =
             new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, List<string>> _recentCorpseLeechSoundPathsByTier =
@@ -6012,8 +6012,7 @@ namespace BloodMagicExpansion
         private bool TryGetCorpseLeechSfxChannelGroup(
             out FMOD.ChannelGroup channelGroup)
         {
-            if (_corpseLeechSfxBusLocked
-                && _corpseLeechSfxChannelGroup.hasHandle())
+            if (_corpseLeechSfxChannelGroup.hasHandle())
             {
                 channelGroup = _corpseLeechSfxChannelGroup;
                 return true;
@@ -6030,36 +6029,49 @@ namespace BloodMagicExpansion
                 return false;
             }
 
-            FMOD.RESULT lockResult = sfxBus.lockChannelGroup();
-            if (lockResult != FMOD.RESULT.OK)
-            {
-                Log.LogWarning(
-                    "FMOD could not lock the game's SFX bus channel group for corpse leech playback: "
-                    + lockResult
-                    + ".");
-                channelGroup = default(FMOD.ChannelGroup);
-                return false;
-            }
-
             FMOD.RESULT groupResult = sfxBus.getChannelGroup(
                 out channelGroup);
+            bool ownsLock = false;
             if (groupResult != FMOD.RESULT.OK
                 || !channelGroup.hasHandle())
             {
-                sfxBus.unlockChannelGroup();
-                Log.LogWarning(
-                    "FMOD could not access the game's SFX bus channel group for corpse leech playback: "
-                    + groupResult
-                    + ".");
-                channelGroup = default(FMOD.ChannelGroup);
-                return false;
+                FMOD.RESULT lockResult = sfxBus.lockChannelGroup();
+                ownsLock = lockResult == FMOD.RESULT.OK;
+                if (!ownsLock
+                    && lockResult != FMOD.RESULT.ERR_ALREADY_LOCKED)
+                {
+                    Log.LogWarning(
+                        "FMOD could not make the game's SFX bus channel group available for corpse leech playback: "
+                        + lockResult
+                        + ".");
+                    channelGroup = default(FMOD.ChannelGroup);
+                    return false;
+                }
+
+                groupResult = sfxBus.getChannelGroup(out channelGroup);
+                if (groupResult != FMOD.RESULT.OK
+                    || !channelGroup.hasHandle())
+                {
+                    if (ownsLock)
+                    {
+                        sfxBus.unlockChannelGroup();
+                    }
+                    Log.LogWarning(
+                        "FMOD could not access the game's SFX bus channel group for corpse leech playback: "
+                        + groupResult
+                        + ".");
+                    channelGroup = default(FMOD.ChannelGroup);
+                    return false;
+                }
             }
 
             _corpseLeechSfxBus = sfxBus;
             _corpseLeechSfxChannelGroup = channelGroup;
-            _corpseLeechSfxBusLocked = true;
+            _corpseLeechOwnsSfxBusLock = ownsLock;
             LogAudioDiagnostic(
-                "Corpse leech playback connected to the game's SFX bus.");
+                ownsLock
+                    ? "Corpse leech playback locked and connected to the game's SFX bus."
+                    : "Corpse leech playback connected to the game's available SFX bus channel group.");
             return true;
         }
 
@@ -6083,7 +6095,7 @@ namespace BloodMagicExpansion
         private void ReleaseCorpseLeechSfxBus()
         {
             _corpseLeechSfxChannelGroup = default(FMOD.ChannelGroup);
-            if (_corpseLeechSfxBusLocked
+            if (_corpseLeechOwnsSfxBusLock
                 && _corpseLeechSfxBus.isValid())
             {
                 FMOD.RESULT unlockResult =
@@ -6095,7 +6107,7 @@ namespace BloodMagicExpansion
             }
 
             _corpseLeechSfxBus = default(FMOD.Studio.Bus);
-            _corpseLeechSfxBusLocked = false;
+            _corpseLeechOwnsSfxBusLock = false;
         }
 
         private void LogAudioDiagnostic(string message)

@@ -18,9 +18,9 @@ using UnityEngine;
 [assembly: AssemblyDescription("Controls Tainted Grail: The Fall of Avalon's title music with layered or custom FMOD playback")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Main Menu Music")]
-[assembly: AssemblyVersion("2.2.3.0")]
-[assembly: AssemblyFileVersion("2.2.3.0")]
-[assembly: AssemblyInformationalVersion("2.2.3")]
+[assembly: AssemblyVersion("2.2.6.0")]
+[assembly: AssemblyFileVersion("2.2.6.0")]
+[assembly: AssemblyInformationalVersion("2.2.6")]
 
 namespace MainMenuMusic
 {
@@ -45,7 +45,7 @@ namespace MainMenuMusic
     {
         public const string PluginGuid = "ks.tgfoa.main-menu-music";
         public const string PluginName = "Main Menu Music";
-        public const string PluginVersion = "2.2.3";
+        public const string PluginVersion = "2.2.6";
 
         private const int ConfigSchemaVersion = 17;
         private const int ConfigRecoveryBaselineSchema = 16;
@@ -57,6 +57,8 @@ namespace MainMenuMusic
         private const float VolumeOutputScale = 0.2f;
         private const uint MinimumLoopLengthMs = 250;
         private const string MusicBusPath = "bus:/MUSIC";
+        private static readonly FMOD.GUID MusicBusId =
+            FMOD.GUID.Parse("f18e7580-428d-4dbd-b752-449d06c34bb7");
 
         private const string TitleMusicTypeName =
             "Awaken.TG.Main.UI.TitleScreen.VTitleScreenMusic";
@@ -94,7 +96,7 @@ namespace MainMenuMusic
         private FieldInfo _nonCopyrightedEmitterField;
         private Bus _musicBus;
         private FMOD.ChannelGroup _musicChannelGroup;
-        private bool _musicBusLocked;
+        private bool _ownsMusicBusLock;
         private bool _musicBusFailureLogged;
 
         private ConfigEntry<bool> _enabled;
@@ -874,7 +876,8 @@ namespace MainMenuMusic
 
             bool allReady = ApplyOriginalTitleMusicMute();
             EnsureCustomMusicPlaying(_restartWhenTitleMusicPlays.Value);
-            RetryApplyIfNeeded(allReady);
+            RetryApplyIfNeeded(
+                allReady && IsLayerSetPlaying(_layers));
         }
 
         private IEnumerator RetryApply(object titleMusicView)
@@ -895,7 +898,7 @@ namespace MainMenuMusic
                 bool allReady = ApplyOriginalTitleMusicMute();
                 EnsureCustomMusicPlaying(false);
 
-                if (allReady)
+                if (allReady && IsLayerSetPlaying(_layers))
                 {
                     break;
                 }
@@ -915,7 +918,8 @@ namespace MainMenuMusic
 
             bool allReady = ApplyOriginalTitleMusicMute();
             EnsureCustomMusicPlaying(restart);
-            RetryApplyIfNeeded(allReady);
+            RetryApplyIfNeeded(
+                allReady && IsLayerSetPlaying(_layers));
         }
 
         private bool ApplyOriginalTitleMusicMute()
@@ -1354,7 +1358,7 @@ namespace MainMenuMusic
         private bool TryGetMusicChannelGroup(
             out FMOD.ChannelGroup channelGroup)
         {
-            if (_musicBusLocked && _musicChannelGroup.hasHandle())
+            if (_musicChannelGroup.hasHandle())
             {
                 channelGroup = _musicChannelGroup;
                 return true;
@@ -1363,9 +1367,15 @@ namespace MainMenuMusic
             ReleaseMusicBus();
 
             Bus musicBus;
-            RESULT busResult = RuntimeManager.StudioSystem.getBus(
-                MusicBusPath,
+            RESULT busResult = RuntimeManager.StudioSystem.getBusByID(
+                MusicBusId,
                 out musicBus);
+            if (busResult != RESULT.OK)
+            {
+                busResult = RuntimeManager.StudioSystem.getBus(
+                    MusicBusPath,
+                    out musicBus);
+            }
             if (busResult != RESULT.OK)
             {
                 LogMusicBusFailure("resolve", busResult);
@@ -1373,27 +1383,40 @@ namespace MainMenuMusic
                 return false;
             }
 
-            RESULT lockResult = musicBus.lockChannelGroup();
-            if (lockResult != RESULT.OK)
-            {
-                LogMusicBusFailure("lock", lockResult);
-                channelGroup = default(FMOD.ChannelGroup);
-                return false;
-            }
-
             FMOD.ChannelGroup musicChannelGroup;
-            RESULT groupResult = musicBus.getChannelGroup(out musicChannelGroup);
-            if (groupResult != RESULT.OK || !musicChannelGroup.hasHandle())
+            RESULT groupResult = musicBus.getChannelGroup(
+                out musicChannelGroup);
+            bool ownsLock = false;
+            if (groupResult != RESULT.OK
+                || !musicChannelGroup.hasHandle())
             {
-                musicBus.unlockChannelGroup();
-                LogMusicBusFailure("access its channel group", groupResult);
-                channelGroup = default(FMOD.ChannelGroup);
-                return false;
+                RESULT lockResult = musicBus.lockChannelGroup();
+                ownsLock = lockResult == RESULT.OK;
+                if (!ownsLock
+                    && lockResult != RESULT.ERR_ALREADY_LOCKED)
+                {
+                    LogMusicBusFailure("make available", lockResult);
+                    channelGroup = default(FMOD.ChannelGroup);
+                    return false;
+                }
+
+                groupResult = musicBus.getChannelGroup(out musicChannelGroup);
+                if (groupResult != RESULT.OK
+                    || !musicChannelGroup.hasHandle())
+                {
+                    if (ownsLock)
+                    {
+                        musicBus.unlockChannelGroup();
+                    }
+                    LogMusicBusFailure("access its channel group", groupResult);
+                    channelGroup = default(FMOD.ChannelGroup);
+                    return false;
+                }
             }
 
             _musicBus = musicBus;
             _musicChannelGroup = musicChannelGroup;
-            _musicBusLocked = true;
+            _ownsMusicBusLock = ownsLock;
             channelGroup = musicChannelGroup;
             return true;
         }
@@ -1412,7 +1435,7 @@ namespace MainMenuMusic
 
         private void ReleaseMusicBus()
         {
-            if (_musicBusLocked)
+            if (_ownsMusicBusLock)
             {
                 try
                 {
@@ -1424,7 +1447,7 @@ namespace MainMenuMusic
             }
             _musicBus = default(Bus);
             _musicChannelGroup = default(FMOD.ChannelGroup);
-            _musicBusLocked = false;
+            _ownsMusicBusLock = false;
         }
 
         private void CalculateLoopPoints(FMOD.Sound sound)

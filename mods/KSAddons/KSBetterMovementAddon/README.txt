@@ -1,11 +1,11 @@
-KS Better Movement Addon 0.2.2
+KS Better Movement Addon 0.2.4
 
 Adds terrain-aware sliding sounds and optional combat speed normalization to Better Movement 1.3.0. Slide audio begins with the game's slide, follows long downhill slides, changes when the player crosses onto another surface, and fades when sliding ends or is cancelled.
 
 Requirements
 
 Tainted Grail: The Fall of Avalon Mono branch
-BepInEx 5 Mono
+[BepInEx 5 Mono](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description)
 Better Movement 1.3.0 or newer
 
 Configuration
@@ -46,7 +46,7 @@ FullVanilla includes both earlier tiers and suppresses every Better Movement pat
 
 Default audio behavior
 
-The addon is enabled with 40 percent overall volume, speed-responsive volume and pitch, 0.10-second surface crossfades, and terrain checks every 0.15 seconds. Audio is positional and normally routes through the game's SFX mixer.
+The addon is enabled with 40 percent overall volume, speed-responsive volume and pitch, 0.10-second surface crossfades, and terrain checks every 0.15 seconds. Audio is positional and waits for the game's SFX mixer before playback starts, so the SFX volume and mute controls always apply.
 
 Included audio
 

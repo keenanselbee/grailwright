@@ -51,6 +51,8 @@ foreach ($required in @(
     'fallback.Add(mostRecent);',
     'TryPlayCommandSound(',
     'TryGetCommandChannelGroup(',
+    'lockResult != RESULT.ERR_ALREADY_LOCKED',
+    '_battlecryOwnsSfxBusLock = ownsLock;',
     'TryEnsureCommandReverbPaths()',
     'MaximumCommandReflectionTaps = 1',
     'ReleaseCommandReverbPaths()',
@@ -58,6 +60,21 @@ foreach ($required in @(
     if (!$source.Contains($required)) {
         throw "Command voice runtime contract is missing: $required"
     }
+}
+
+$sfxBusBlock = [regex]::Match(
+    $source,
+    '(?s)private bool TryGetBattlecrySfxChannelGroup\(.+?(?=\r?\n\s*private bool TryEnsureBattlecryReverbPaths\()')
+if (!$sfxBusBlock.Success) {
+    throw "Could not isolate the shared SFX bus acquisition path."
+}
+if ($sfxBusBlock.Value -notmatch
+    '(?s)bool ownsLock = lockResult == RESULT\.OK;.+lockResult != RESULT\.ERR_ALREADY_LOCKED') {
+    throw "An existing FMOD SFX bus lock must be accepted as a borrowable channel group."
+}
+if ($sfxBusBlock.Value -notmatch
+    '(?s)if \(ownsLock\)\s*\{\s*sfxBus\.unlockChannelGroup\(\);\s*\}') {
+    throw "Battlecry must unlock the SFX bus only when it acquired the lock."
 }
 
 foreach ($contract in @(

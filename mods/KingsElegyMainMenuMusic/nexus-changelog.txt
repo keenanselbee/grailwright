@@ -1,3 +1,6 @@
-TargetVersion=2.2.3
-BaselineVersion=2.2.2
-Routed every replacement layer through the game's Music mixer so the Master and Music volume controls and mute states apply. Replacement playback now fails closed if the Music bus is unavailable instead of bypassing the game mixer.
+TargetVersion=2.2.6
+BaselineVersion=2.2.4
+
+The title-screen startup retry now waits for replacement playback as well as native muting, allowing the Music bank to finish loading after an early initialization attempt.
+
+Replacement music now reuses an available Music mixer group or safely borrows an existing bus lock instead of competing with other FMOD consumers.

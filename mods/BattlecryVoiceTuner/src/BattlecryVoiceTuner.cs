@@ -36,8 +36,8 @@ using UnityEngine;
 [assembly: AssemblyCompany("Keenan")]
 [assembly: AssemblyProduct("Battlecry Voice Tuner")]
 [assembly: AssemblyCopyright("Copyright 2026")]
-[assembly: AssemblyVersion("1.4.3.0")]
-[assembly: AssemblyFileVersion("1.4.3.0")]
+[assembly: AssemblyVersion("1.4.6.0")]
+[assembly: AssemblyFileVersion("1.4.6.0")]
 
 namespace BattlecryVoiceTuner
 {
@@ -104,7 +104,7 @@ namespace BattlecryVoiceTuner
     {
         public const string PluginGuid = "ks.tgfoa.battlecry-voice-tuner";
         public const string PluginName = "Battlecry Voice Tuner";
-        public const string PluginVersion = "1.4.3";
+        public const string PluginVersion = "1.4.6";
 
         private const int CurrentConfigSchemaVersion = 11;
         private const int ConfigRecoveryBaselineSchema = 1;
@@ -350,7 +350,7 @@ namespace BattlecryVoiceTuner
         private FMOD.ChannelGroup _indoorCommandChannelGroup;
         private FMOD.DSP _outdoorCommandReverb;
         private FMOD.DSP _indoorCommandReverb;
-        private bool _battlecrySfxBusLocked;
+        private bool _battlecryOwnsSfxBusLock;
         private readonly HashSet<NpcAI> _challengedNpcs =
             new HashSet<NpcAI>();
         private readonly Dictionary<string, object> _pendingPreservedVoiceTuning =
@@ -5230,8 +5230,7 @@ namespace BattlecryVoiceTuner
         private bool TryGetBattlecrySfxChannelGroup(
             out FMOD.ChannelGroup channelGroup)
         {
-            if (_battlecrySfxBusLocked
-                && _battlecrySfxChannelGroup.hasHandle())
+            if (_battlecrySfxChannelGroup.hasHandle())
             {
                 channelGroup = _battlecrySfxChannelGroup;
                 return true;
@@ -5248,36 +5247,49 @@ namespace BattlecryVoiceTuner
                 return false;
             }
 
-            RESULT lockResult = sfxBus.lockChannelGroup();
-            if (lockResult != RESULT.OK)
-            {
-                _log.LogWarning(
-                    "FMOD could not lock the game's SFX bus channel group for battlecry playback: "
-                    + lockResult
-                    + ".");
-                channelGroup = default(FMOD.ChannelGroup);
-                return false;
-            }
-
             RESULT groupResult = sfxBus.getChannelGroup(
                 out channelGroup);
+            bool ownsLock = false;
             if (groupResult != RESULT.OK
                 || !channelGroup.hasHandle())
             {
-                sfxBus.unlockChannelGroup();
-                _log.LogWarning(
-                    "FMOD could not access the game's SFX bus channel group for battlecry playback: "
-                    + groupResult
-                    + ".");
-                channelGroup = default(FMOD.ChannelGroup);
-                return false;
+                RESULT lockResult = sfxBus.lockChannelGroup();
+                ownsLock = lockResult == RESULT.OK;
+                if (!ownsLock
+                    && lockResult != RESULT.ERR_ALREADY_LOCKED)
+                {
+                    _log.LogWarning(
+                        "FMOD could not make the game's SFX bus channel group available for battlecry playback: "
+                        + lockResult
+                        + ".");
+                    channelGroup = default(FMOD.ChannelGroup);
+                    return false;
+                }
+
+                groupResult = sfxBus.getChannelGroup(out channelGroup);
+                if (groupResult != RESULT.OK
+                    || !channelGroup.hasHandle())
+                {
+                    if (ownsLock)
+                    {
+                        sfxBus.unlockChannelGroup();
+                    }
+                    _log.LogWarning(
+                        "FMOD could not access the game's SFX bus channel group for battlecry playback: "
+                        + groupResult
+                        + ".");
+                    channelGroup = default(FMOD.ChannelGroup);
+                    return false;
+                }
             }
 
             _battlecrySfxBus = sfxBus;
             _battlecrySfxChannelGroup = channelGroup;
-            _battlecrySfxBusLocked = true;
+            _battlecryOwnsSfxBusLock = ownsLock;
             LogDiagnostic(
-                "Battlecry playback connected to the game's SFX bus.");
+                ownsLock
+                    ? "Battlecry playback locked and connected to the game's SFX bus."
+                    : "Battlecry playback connected to the game's available SFX bus channel group.");
             return true;
         }
 
@@ -5677,7 +5689,7 @@ namespace BattlecryVoiceTuner
             ReleaseCommandReverbPaths();
             _battlecrySfxChannelGroup =
                 default(FMOD.ChannelGroup);
-            if (_battlecrySfxBusLocked
+            if (_battlecryOwnsSfxBusLock
                 && _battlecrySfxBus.isValid())
             {
                 RESULT unlockResult =
@@ -5689,7 +5701,7 @@ namespace BattlecryVoiceTuner
             }
 
             _battlecrySfxBus = default(FMOD.Studio.Bus);
-            _battlecrySfxBusLocked = false;
+            _battlecryOwnsSfxBusLock = false;
         }
 
         private void ReleaseBattlecrySounds()

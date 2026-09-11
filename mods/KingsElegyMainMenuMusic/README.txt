@@ -1,11 +1,11 @@
 Main Menu Music
 ===============
 
-Version 2.2.3
+Version 2.2.6
 
 Platforms: Windows and Linux through Proton.
 
-Standalone BepInEx 5 Mono plugin for Tainted Grail: The Fall of Avalon.
+Standalone [BepInEx 5 Mono](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description) plugin for Tainted Grail: The Fall of Avalon.
 
 What it does
 ------------
@@ -107,7 +107,7 @@ The config is generated after first launch:
 
   BepInEx\config\ks.tgfoa.main-menu-music.cfg
 
-Version 2.2.3 uses ConfigSchemaVersion 17. Older configs are backed up and a
+Version 2.2.6 uses ConfigSchemaVersion 17. Older configs are backed up and a
 fresh config is generated once so the updated defaults apply cleanly.
 
 FoA Mod Manager section order:

@@ -1,6 +1,6 @@
 # Blood Magic Expansion
 
-BepInEx 5 Mono plugin for Tainted Grail: The Fall of Avalon.
+[BepInEx 5 Mono](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description) plugin for Tainted Grail: The Fall of Avalon.
 
 Blood Magic Expansion turns Blood Transfusion, Life Transfusion, and
 Abhartach's Calling into a focused blood-magic progression loop. Drain valid
@@ -28,7 +28,7 @@ GUID: ks.tgfoa.blood-magic-expansion
 Config: BepInEx\config\ks.tgfoa.blood-magic-expansion.cfg
 Plugin folder: BepInEx\plugins\BloodMagicExpansion
 API: BloodMagicExpansion.BloodMagicApi v10
-Version: 3.2.8
+Version: 3.2.9
 Platforms: Windows and Linux through Proton.
 ```
 
@@ -471,8 +471,9 @@ not blacklisted by default. Whitelist terms win over blacklist terms.
 Tainted Grail: The Fall of Avalon Patch 1.25
 Steam beta branch: mono
 Mono branch build: 24270691
-BepInEx 5 Mono
 ```
+
+[BepInEx 5 Mono](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description)
 
 This plugin uses the game's managed Mono assemblies. It is not compatible with
 the public IL2CPP branch or an IL2CPP BepInEx installation.

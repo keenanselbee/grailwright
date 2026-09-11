@@ -1,4 +1,4 @@
-TargetVersion=3.2.8
-BaselineVersion=3.2.6
+TargetVersion=3.2.9
+BaselineVersion=3.2.8
 
-Fixed Blood/Life Transfusion tap and held casts that could leave a hand stranded in a casting state. Released held casts now exit through the game's normal end state, completed taps recover through the intended idle state, and stale channel tracking is cleared without disturbing the other hand or changing cast-speed behavior.
+Fixed corpse-leech ritual audio competing for FMOD's SFX-bus lock. It now reuses an available mixer group or safely borrows an existing lock so other Grailwright sounds cannot silence it.

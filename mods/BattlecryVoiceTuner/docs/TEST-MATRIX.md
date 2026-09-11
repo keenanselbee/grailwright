@@ -1,6 +1,6 @@
 # Battlecry Voice Tuner Test Matrix
 
-Version under test: 1.4.3
+Version under test: 1.4.6
 
 ## Focused release smoke
 

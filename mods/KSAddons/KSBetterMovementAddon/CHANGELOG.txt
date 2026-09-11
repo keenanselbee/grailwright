@@ -1,3 +1,17 @@
+Version 0.2.4
+Reused an available SFX mixer channel group before requesting a bus lock and
+safely borrowed an already-locked group, preventing another Grailwright audio
+mod from leaving slide sounds in their startup retry loop.
+Kept ConfigSchemaVersion 4 because no stored setting changed.
+
+Version 0.2.3
+Waits for the game's SFX mixer bus before loading slide audio instead of
+permanently falling back to FMOD's master channel group during early startup.
+Retries SFX attachment at a throttled interval and keeps the rest of the addon
+available while audio waits, so slide sounds follow the game's SFX volume and
+mute controls once playback becomes ready.
+Kept ConfigSchemaVersion 4 because no stored setting changed.
+
 Version 0.2.2
 Added a HalfSpeedBonuses combat mode that retains exactly half of each positive Better Movement walk, jog, sprint, and swim bonus; for example, 1.20x becomes 1.10x.
 Kept every transition into, out of, or between speed tiers at one full second instead of allowing the half-strength tier to complete in half a second.

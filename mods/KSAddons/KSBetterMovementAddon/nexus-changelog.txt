@@ -1,3 +1,4 @@
-TargetVersion=0.2.2
-BaselineVersion=0.2.1
-Added a Half Speed Bonuses combat tier that retains exactly half of each positive movement-speed bonus. Every transition into, out of, or between speed tiers still takes one full second.
+TargetVersion=0.2.4
+BaselineVersion=0.2.3
+
+Slide audio now reuses an available SFX mixer group or safely borrows an existing bus lock, so another Grailwright audio mod cannot leave it waiting indefinitely.

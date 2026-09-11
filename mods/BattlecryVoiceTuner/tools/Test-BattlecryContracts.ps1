@@ -24,6 +24,8 @@ foreach ($required in @(
     ': _maleBattlecryPitchOffsetSemitones.Value',
     'BusGroup.SFX.TryGetBus(out sfxBus)',
     'sfxBus.lockChannelGroup()',
+    'RESULT.ERR_ALREADY_LOCKED',
+    'private bool _battlecryOwnsSfxBusLock;',
     'sfxBus.getChannelGroup(',
     '_battlecryVolumeMultiplier.Value',
     'typeof(VCRainChecker)',
@@ -73,6 +75,10 @@ foreach ($required in @(
 
 if ($source.Contains('getMasterChannelGroup(')) {
     throw "Battlecry playback must not bypass the game's SFX mixer bus through the master channel group."
+}
+if ($source.IndexOf('sfxBus.getChannelGroup(', [StringComparison]::Ordinal) -gt
+    $source.IndexOf('sfxBus.lockChannelGroup()', [StringComparison]::Ordinal)) {
+    throw "Battlecry audio must reuse an available SFX group before attempting to lock the bus."
 }
 
 if ($source -notmatch '(?s)"PitchSemitones",\s*0\.0f') {

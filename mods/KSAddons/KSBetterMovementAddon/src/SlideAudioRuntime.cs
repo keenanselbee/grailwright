@@ -13,6 +13,9 @@ namespace Keenan.TGFoA.BetterMovementAddon
 {
     internal sealed class SlideAudioRuntime : IDisposable
     {
+        private const float InitializationRetrySeconds = 0.25f;
+        private const float InitializationWarningDelaySeconds = 10f;
+
         private sealed class SurfaceAudioSet
         {
             internal readonly List<Sound> Loops = new List<Sound>();
@@ -55,10 +58,14 @@ namespace Keenan.TGFoA.BetterMovementAddon
 
         private ChannelGroup _channelGroup;
         private Bus _sfxBus;
-        private bool _sfxBusLocked;
+        private bool _ownsSfxBusLock;
         private bool _initialized;
         private bool _initializationFailed;
+        private bool _initializationStarted;
+        private bool _initializationWarningLogged;
         private bool _disposed;
+        private float _initializationStartedAt;
+        private float _nextInitializationAttemptAt;
         private string _currentSurface;
         private Vector3 _lastPosition;
         private int _playbackWarnings;
@@ -86,9 +93,32 @@ namespace Keenan.TGFoA.BetterMovementAddon
                 return;
             }
 
+            float now = Time.unscaledTime;
+            if (!_initializationStarted)
+            {
+                _initializationStarted = true;
+                _initializationStartedAt = now;
+            }
+            if (now < _nextInitializationAttemptAt)
+            {
+                return;
+            }
+            _nextInitializationAttemptAt = now + InitializationRetrySeconds;
+
             try
             {
-                ResolveChannelGroup();
+                if (!TryResolveSfxChannelGroup())
+                {
+                    if (!_initializationWarningLogged
+                        && now - _initializationStartedAt
+                            >= InitializationWarningDelaySeconds)
+                    {
+                        _initializationWarningLogged = true;
+                        _logger.LogWarning(
+                            "The game's SFX bus is not ready; slide audio is waiting and will keep retrying.");
+                    }
+                    return;
+                }
                 LoadSurfaceAudio();
                 _initialized = true;
                 _logger.LogInfo(
@@ -252,49 +282,50 @@ namespace Keenan.TGFoA.BetterMovementAddon
             _ownedSounds.Clear();
             _sets.Clear();
 
-            if (_sfxBusLocked && _sfxBus.isValid())
+            if (_ownsSfxBusLock && _sfxBus.isValid())
             {
                 _sfxBus.unlockChannelGroup();
             }
-            _sfxBusLocked = false;
+            _ownsSfxBusLock = false;
             _sfxBus = default(Bus);
             _channelGroup = default(ChannelGroup);
         }
 
-        private void ResolveChannelGroup()
+        private bool TryResolveSfxChannelGroup()
         {
             Bus sfxBus;
             if (BusGroup.SFX.TryGetBus(out sfxBus))
             {
-                RESULT lockResult = sfxBus.lockChannelGroup();
-                if (lockResult == RESULT.OK)
+                ChannelGroup sfxGroup;
+                RESULT groupResult = sfxBus.getChannelGroup(out sfxGroup);
+                bool ownsLock = false;
+                if (groupResult != RESULT.OK || !sfxGroup.hasHandle())
                 {
-                    ChannelGroup sfxGroup;
-                    RESULT groupResult = sfxBus.getChannelGroup(out sfxGroup);
-                    if (groupResult == RESULT.OK && sfxGroup.hasHandle())
+                    RESULT lockResult = sfxBus.lockChannelGroup();
+                    ownsLock = lockResult == RESULT.OK;
+                    if (!ownsLock
+                        && lockResult != RESULT.ERR_ALREADY_LOCKED)
                     {
-                        _sfxBus = sfxBus;
-                        _sfxBusLocked = true;
-                        _channelGroup = sfxGroup;
-                        return;
+                        return false;
                     }
 
-                    sfxBus.unlockChannelGroup();
+                    groupResult = sfxBus.getChannelGroup(out sfxGroup);
+                    if (groupResult != RESULT.OK || !sfxGroup.hasHandle())
+                    {
+                        if (ownsLock)
+                        {
+                            sfxBus.unlockChannelGroup();
+                        }
+                        return false;
+                    }
                 }
-            }
 
-            RESULT masterResult = RuntimeManager.CoreSystem.getMasterChannelGroup(
-                out _channelGroup);
-            if (masterResult != RESULT.OK || !_channelGroup.hasHandle())
-            {
-                throw new InvalidOperationException(
-                    "Could not access the game's SFX or master FMOD channel group: "
-                    + masterResult
-                    + ".");
+                _sfxBus = sfxBus;
+                _ownsSfxBusLock = ownsLock;
+                _channelGroup = sfxGroup;
+                return true;
             }
-
-            _logger.LogWarning(
-                "Could not attach slide audio directly to the SFX bus; using the FMOD master channel group.");
+            return false;
         }
 
         private void LoadSurfaceAudio()

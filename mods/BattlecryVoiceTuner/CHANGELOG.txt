@@ -1,3 +1,23 @@
+Version 1.4.6
+Workflow validation build only. Please ignore this version; it exercises the
+shared Nexus Automation dry-run and Vortex Development Bridge staging workflow
+without adding gameplay changes beyond version 1.4.5.
+
+Version 1.4.5
+Avoided taking an exclusive SFX-bus lock when FMOD's channel group is already
+available, while retaining the safe shared-lock fallback added in 1.4.4.
+Battlecries and summon-command voices now use the same cooperative mixer lease
+as the other Grailwright custom-audio mods regardless of startup order.
+Kept BattlecryVoiceTunerApi at version 2 and ConfigSchemaVersion at 11 because
+the command contract and stored settings are unchanged.
+
+Version 1.4.4
+Fixed battlecry and summon-command playback when another audio mod already owns
+FMOD's shared SFX-bus lock. Battlecry Voice Tuner now borrows the existing
+channel group and only unlocks the bus when it acquired the lock itself.
+Kept BattlecryVoiceTunerApi at version 2 and ConfigSchemaVersion at 11 because
+the command contract and stored settings are unchanged.
+
 Version 1.4.3
 Reworked Minimal, Demonic, and Abyssal into applied presets that write all nine
 curve, pitch, distortion, low-pass, echo, and shadow targets into visible FoA

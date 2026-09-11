@@ -1,3 +1,23 @@
+Version 2.2.6
+Kept the existing bounded title-screen retry active until both native muting
+and replacement playback are ready, allowing the Music bank to finish loading
+after an early ERR_STUDIO_NOT_LOADED result.
+Kept ConfigSchemaVersion 17 because no stored setting changed.
+
+Version 2.2.5
+Reused an available Music mixer channel group before requesting a bus lock and
+safely borrowed an already-locked group without owning its cleanup, matching
+the cooperative routing used by Grailwright's SFX audio mods.
+Kept ConfigSchemaVersion 17 because no stored setting changed.
+
+Version 2.2.4
+Resolved the game's Music mixer bus by its stable FMOD GUID before falling back
+to its text path, so replacement title music starts when the release runtime
+has not loaded FMOD's strings lookup bank.
+Kept the existing Music-bus channel-group routing so the Master and Music volume
+controls and mute states still apply.
+Kept ConfigSchemaVersion 17 because no stored setting changed.
+
 Version 2.2.3
 Routed every replacement layer - base music, fire, wind, and custom files -
 through the game's Music mixer so the Master and Music volume controls and mute

@@ -10,6 +10,8 @@ $source = Get-Content -Raw -LiteralPath (Join-Path $modRoot "src\BloodMagicExpan
 foreach ($required in @(
     'BusGroup.SFX.TryGetBus(out sfxBus)',
     'sfxBus.lockChannelGroup()',
+    'FMOD.RESULT.ERR_ALREADY_LOCKED',
+    'private bool _corpseLeechOwnsSfxBusLock;',
     'sfxBus.getChannelGroup(',
     'RuntimeManager.CoreSystem.playSound(sound, channelGroup, true, out channel)',
     'private bool TryGetCorpseLeechSfxChannelGroup(',
@@ -23,6 +25,10 @@ foreach ($required in @(
 
 if ($source.IndexOf('getMasterChannelGroup(', [StringComparison]::Ordinal) -ge 0) {
     throw 'Corpse leech playback must not use FMOD Core master routing.'
+}
+if ($source.IndexOf('sfxBus.getChannelGroup(', [StringComparison]::Ordinal) -gt
+    $source.IndexOf('sfxBus.lockChannelGroup()', [StringComparison]::Ordinal)) {
+    throw 'Corpse leech audio must reuse an available SFX group before attempting to lock the bus.'
 }
 
 Write-Output 'Blood Magic Expansion corpse leech audio routing contracts passed.'

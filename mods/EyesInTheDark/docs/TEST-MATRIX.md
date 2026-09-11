@@ -1,15 +1,15 @@
-# Eyes in the Dark 1.4.0 in-game matrix
+# Eyes in the Dark 1.4.4 in-game matrix
 
 Candidate:
 
-- Eyes in the Dark `1.4.0`
+- Eyes in the Dark `1.4.4`
 - Blood Magic Expansion `2.8.7` when the corpse-drain cases call for it
 - Battlecry Voice Tuner `1.1.4` when the battlecry cases call for it
 - Glorious UI `1.7.6` when the integration case calls for it
 - Grail Floating Text `2.5.7` when the notification case calls for it
 - Tainted Grail Mono patch `1.25`
 
-Run the release smoke gate first against the staged `1.4.0` candidate. Keep
+Run the release smoke gate first against the staged `1.4.4` candidate. Keep
 Wyrd Hunt,
 Custom Timescale, and KS Wyrd Hunt Addon absent except for isolated
 incompatibility-notice cases.
@@ -58,14 +58,14 @@ matrix remains below for deeper feature and soak coverage.
 | ID | Setup and action | Expected result | Status |
 | --- | --- | --- | --- |
 | B1 | Daylight exterior | Threat meter hidden; no boundary override attachment | Pending |
-| B2 | Valid exterior Wyrdnight without Glorious | Meter visible above health, mirrored horizontally and vertically | Pending |
-| B3 | Same state with Glorious enabled | Same Eyes-owned meter appears below resource bars; no duplicate | Pending |
-| B4 | Disable and re-enable Glorious layout control | Meter falls back above health, then returns below bars without duplication | Pending |
+| B2 | Valid exterior Wyrdnight without Glorious and at least one active summon | Meter is visible above health, mirrored horizontally and vertically; the summon row rises by one resource-bar row without overlap | Pending |
+| B3 | Same state with Glorious enabled | Same Eyes-owned meter appears below resource bars with no duplicate; the summon row remains at Glorious/vanilla placement | Pending |
+| B4 | Disable and re-enable Glorious layout control while summons and the meter remain visible | Meter falls back above health and raises the summon row, then returns below the bars and restores the summon row without duplication or accumulated movement | Pending |
 | B5 | Enter a protected outdoor area during Wyrdnight | Meter remains visible; threat decays at the protected rate; no hunt advances | Pending |
-| B6 | Enter an interior during Wyrdnight | Meter hides; threat decays slowly instead of resetting | Pending |
-| B7 | Exit the interior | Meter returns with retained threat; activity grace prevents an immediate surge or hunt | Pending |
+| B6 | Enter an interior during Wyrdnight with active summons | Meter hides, the summon row returns to its unmodified position, and threat decays slowly instead of resetting | Pending |
+| B7 | Exit the interior | Meter and automatic summon-row clearance return with retained threat; activity grace prevents an immediate surge or hunt | Pending |
 | B8 | Fast travel, portal, and loading-screen transitions | Meter fails hidden during transitions and returns once the exterior state is valid | Pending |
-| B9 | HUD rebuild, resolution change, and non-default UI scale | One correctly positioned meter remains readable and attached | Pending |
+| B9 | With active summons, rebuild the HUD and change resolution, UI scale, Adjust Summon UI, and Extra Summon UI Vertical Offset | One correctly positioned meter remains readable and attached; automatic clearance tracks one live resource-bar row, the -10 default preserves its 1440p-reference physical spacing, the extra offset responds without drift, and disabling the adjustment restores the current external baseline | Pending |
 | B10 | Observe the default layered boundary at normalized brightness 1.0, then change brightness and each ring's radius, brightness, and thickness | The 1.0 default retains the prior vanilla-equivalent HDR peak; three distinct near/middle/outer rings respond independently; protection behavior, gameplay detection, and native mask intensity do not change | Pending |
 | B11 | Raise and lower threat, then test pulse amounts 0, 0.8, and 1.0 | Every ring has its own smoothly changing target and timing; threat response remains shared and no ring radius moves; 1.0 stays within dim-to-double brightness | Pending |
 | B12 | Pause, resume, select Single Ring, disable customization, then re-enable Three Rings | Pulses freeze while paused; native presentation is restored cleanly in single/disabled modes; no duplicate pass or material leak appears after re-enable | Pending |
@@ -74,10 +74,10 @@ matrix remains below for deeper feature and soak coverage.
 | B15 | Apply Cursed Night, then target and repeatedly use an exposed bed or fireplace during an active outdoor Wyrdnight; also trigger an upgraded-bonfire action refresh | REST uses the game's greyed-out, inactive presentation before and after refresh; the clock never opens and Eyes queues no warning message | Pending |
 | B16 | During an active Wyrdnight, rest at a fueled protective point | Rest proceeds using the native safe-rest and interruption checks; if nothing interrupts it, the Hero may sleep through the Wyrdnight | Pending |
 | B17 | Start from a schema-12 config with the old untouched false unprotected-rest default and genuine customized gameplay, HUD, and sky values | A beside-config backup is created; the current schema adopts the true Watchful rest default and palette-preserving brightness behavior while restoring compatible durable values | Pending |
-| B18 | Purple palette at 0, 50, and 100 threat | Moon surface, corona, moonlight, bubble, boundary, and meter retain their configured purple tint strength while brightness scales from 0.8 through 1.0 to 1.2 and red-shifted layers smoothly approach the configured red | Pending |
+| B18 | Purple palette at 0, 50, and 100 threat; compare Purple Wyrdness Saturation at 0, 0.75, and 1 | Moon surface, corona, moonlight, sky, bubble, and boundary move from grayscale through three-quarter configured saturation to full configured saturation while preserving Rec.709 linear-light luminance and exposure; red-shifted world layers still approach the unchanged threat-red target, and the independently configured meter is unaffected | Pending |
 | B19 | Observe NightSkyAmbientColor at 0, 50, and 100 threat | The complete visible sky retains its configured tint strength and selected purple hue while the tinted color brightness follows the shared scale; original sky emission, fog, clouds, terrain lighting, and reflections are not directly changed | Pending |
 | B25 | Compare the same scene with Light Control enabled and disabled | EITD retains visible-sky tint ownership; Light Control independently changes intensity and volumetrics, runs before Eyes for shared exposure paths, and neither mod fights over _SkyTint | Pending |
-| B20 | Orange Wyrdness palette at low threat in each open-world region | Moon, corona, moonlight, sky, bubble, and boundary derive their base hue from that region's original game values rather than using a hard-coded orange | Pending |
+| B20 | Orange Wyrdness palette at low threat in each open-world region; change Purple Wyrdness Saturation from 0 to 1 | Moon, corona, moonlight, sky, bubble, and boundary derive their base hue from that region's original game values rather than using a hard-coded orange, and the Purple-only saturation control changes nothing | Pending |
 | B21 | Set distinct Purple and Orange threat-meter base colors, red targets, and brightness values; switch palettes and compare low and high threat | Meter selects the active palette's complete color pair and brightness, responds live across the 0-to-3 range, applies 3x RGB per setting point, retains a clearly visible Purple or Orange base without mana-blue contamination, and shifts smoothly toward its configured red target | Pending |
 | B22 | Disable Wyrdnight visuals, enter an interior, return outside, and re-enable | Disablement and the interior restore game-owned environment values immediately; the boundary returns to its base response while the independently configured meter retains its palette, brightness response, and color shift without stale state | Pending |
 | B23 | Change every moon, sky, bubble, scale, and red-shift setting live | The next stable visual update adopts the value without cumulative HDR gain, duplicate materials, or a restart | Pending |
@@ -86,7 +86,7 @@ matrix remains below for deeper feature and soak coverage.
 | B27 | Pause halfway through a natural presentation transition, then resume | The visual blend freezes while paused and completes over the remaining active real time without a visible jump | Pending |
 | B28 | Load between scenes, enter an interior, disable Eyes, and set transition duration to 0 in isolated checks | Short loads hold the last confirmed presentation; confirmed interiors/disablement restore immediately; zero duration snaps at the natural phase boundary without stale materials or ownership | Pending |
 | B29 | During active Cursed Wyrdnight exposure, compare Show Wyrdnight Rest Availability enabled and disabled at the same unprotected fireplace | Enabled greys out REST; disabled leaves the native button state; neither setting changes the final accepted-rest guard or interruption policy | Pending |
-| B30 | Install Glorious UI 1.7.6 with Eyes 1.4.0 and use mouse, keyboard, and controller in its Sensible Rest Menu | Glorious alone rotates and labels the clock, Eyes alone updates Wyrdnight REST-button availability, and all input and gameplay rules remain aligned | Pending |
+| B30 | Install Glorious UI 1.7.6 with Eyes 1.4.4 and use mouse, keyboard, and controller in its Sensible Rest Menu | Glorious alone rotates and labels the clock, Eyes alone updates Wyrdnight REST-button availability, and all input and gameplay rules remain aligned | Pending |
 | B31 | Disable Glorious UI's Sensible Rest Menu while Eyes remains enabled | The native clock layout and time text return while Eyes continues to show Wyrdnight REST-button availability | Pending |
 | B32 | Use an exposed rest point during active Watchful Night | REST remains available if the game otherwise permits it; native interruption is checked first and Eyes then applies 45-to-75-percent threat-scaled cumulative risk | Pending |
 | B33 | Load directly into an exterior Wyrdnight from the title screen and through a same-night fast travel | The first visible rendered frame retains/applies the Wyrdnight palette without a brighter vanilla flash; no stale purple survives a confirmed daylight or interior destination | Pending |
@@ -248,7 +248,7 @@ matrix remains below for deeper feature and soak coverage.
 | --- | --- | --- | --- |
 | H1 | Complete a 12-minute maximum-threat night with Diagnostics off | No repeated exceptions, per-poll log spam, duplicate meter, uninterrupted chain of hunts, or ambient/official lane overlap | Pending |
 | H2 | Review the full session log | No startup, placement, transition, ambient listener, movement, HUD, boundary, or GFT exception loop; every spent cost has a confirmed official composition | Pending |
-| H3 | Inspect the staged archive and live candidate version | One top-level folder; only DLL, README, and changelog; assembly reports `1.4.0.0`; no standalone Purple Moon Test package or config remains | Pending |
+| H3 | Inspect the staged archive and live candidate version | One top-level folder; only DLL, README, and changelog; assembly reports `1.4.4.0`; no standalone Purple Moon Test package or config remains | Pending |
 | H4 | Complete a long diagnostics-on default-cycle soak | No per-frame warnings, passive-threat log flood, repeated clock setters, movement transition flood, or stale GFT diagnostics | Pending |
 | H5 | Profile an active Wyrdnight with stable threat and no transition | Visual calculations run about five times per second; environment refreshes do not exceed four per second; the per-frame native-lighting postfix only reapplies cached values | Pending |
 | H6 | Compare an absent boundary, an inactive boundary, Native single ring, and active layered rings | The custom layered pass performs no fullscreen draws at zero native intensity; active boundaries still animate and respond within 0.2 seconds | Pending |

@@ -30,10 +30,11 @@ foreach ($required in @(
 }
 
 foreach ($required in @(
-    'private const int ConfigSchemaVersion = 23;',
+    'private const int ConfigSchemaVersion = 24;',
     'DefaultMinimumWorldThreatBrightnessScale = 0.8f;',
     'DefaultMaximumWorldThreatBrightnessScale = 1.2f;',
     'DefaultWyrdnightBrightness = 1.0f;',
+    'DefaultPurpleWyrdnessSaturation = 0.75f;',
     'DefaultThreatVisualSmoothingSeconds = 2.0f;',
     'DefaultThreatMeterBrightness = 1.0f;',
     'DefaultWorldThreatTargetColor = "#FF3028";',
@@ -53,6 +54,7 @@ foreach ($required in @(
     '"WyrdVisualTransitionSeconds"',
     '"WyrdnessPalette"',
     '"WyrdnightBrightness"',
+    '"PurpleWyrdnessSaturation"',
     '"PurpleThreatMeterColor"',
     '"OrangeThreatMeterColor"',
     '"PurpleThreatMeterRedColor"',
@@ -120,6 +122,18 @@ foreach ($required in @(
     'activeSeconds / halfLifeSeconds',
     'settings.ThreatSmoothingHalfLifeSeconds',
     'WyrdVisualMath.ScaleRgbLinear(',
+    'public static Color ScaleSaturation(',
+    'float retainedSaturation = Mathf.Clamp01(',
+    'Color linear = color.linear;',
+    'linear.r * 0.2126f',
+    'linear.g * 0.7152f',
+    'linear.b * 0.0722f',
+    'linear.r = Mathf.Lerp(',
+    'linear.g = Mathf.Lerp(',
+    'linear.b = Mathf.Lerp(',
+    'Color adjusted = linear.gamma;',
+    'PurpleWyrdnessSaturation',
+    '_lastReportedPurpleSaturation',
     'BeginLoadThreatTransition(',
     '_loadThreatTransitionActive',
     '_visualBlend',
@@ -136,6 +150,30 @@ foreach ($required in @(
     'RestoreProtectionBubbles();')) {
     Assert-VisualContract ($visual.Contains($required)) "integrated runtime omits $required"
 }
+
+$sampleLinear = @(0.18, 0.04, 0.72)
+$sampleLuminance = $sampleLinear[0] * 0.2126 `
+    + $sampleLinear[1] * 0.7152 `
+    + $sampleLinear[2] * 0.0722
+$halfSaturation = @(
+    ($sampleLuminance + ($sampleLinear[0] - $sampleLuminance) * 0.5),
+    ($sampleLuminance + ($sampleLinear[1] - $sampleLuminance) * 0.5),
+    ($sampleLuminance + ($sampleLinear[2] - $sampleLuminance) * 0.5))
+$halfLuminance = $halfSaturation[0] * 0.2126 `
+    + $halfSaturation[1] * 0.7152 `
+    + $halfSaturation[2] * 0.0722
+$originalChroma = (
+    ($sampleLinear | Measure-Object -Maximum).Maximum `
+        - ($sampleLinear | Measure-Object -Minimum).Minimum)
+$halfChroma = (
+    ($halfSaturation | Measure-Object -Maximum).Maximum `
+        - ($halfSaturation | Measure-Object -Minimum).Minimum)
+Assert-VisualContract ([Math]::Abs($halfLuminance - $sampleLuminance) -lt 0.000001) `
+    "half saturation does not preserve linear-light luminance"
+Assert-VisualContract ([Math]::Abs($halfChroma - $originalChroma * 0.5) -lt 0.000001) `
+    "half saturation does not halve linear-light chroma"
+Assert-VisualContract (!$visual.Contains('Color.RGBToHSV(')) `
+    "HSV-value saturation scaling can still brighten the world palette"
 
 $twoSecondBlend = 1.0 - [Math]::Pow(0.5, 2.0 / 2.0)
 $sixSecondBlend = 1.0 - [Math]::Pow(0.5, 6.0 / 2.0)
@@ -207,6 +245,12 @@ Assert-VisualContract (!$visual.Contains('GammaSetting')) "Eyes still modifies H
 Assert-VisualContract (!$visual.Contains('VolumeProfile')) "Eyes still owns a global volume profile"
 Assert-VisualContract ($visual.Contains('Shader.PropertyToID("_SkyTint")')) "night sky does not use the full-sky tint"
 Assert-VisualContract (!$visual.Contains('Shader.PropertyToID("_NightSkyTint")')) "narrow night-texture tint remains"
+Assert-VisualContract ($visual.Contains("WyrdVisualMath.ScaleSaturation(`r`n                    ReadColor(") -or $visual.Contains("WyrdVisualMath.ScaleSaturation(`n                    ReadColor(")) `
+    "Purple saturation is not applied to configured world base colors"
+Assert-VisualContract ($boundary.Contains('WyrdVisualMath.ScaleSaturation(')) `
+    "Purple saturation is not applied to the configured boundary base color"
+Assert-VisualContract (!$meter.Contains('PurpleWyrdnessSaturation')) `
+    "world saturation incorrectly changes the independently configured threat meter"
 
 foreach ($required in @(
     'Mathf.Max(0f, brightness)',

@@ -18,6 +18,7 @@ namespace EyesInTheDark
     {
         public BoundaryRenderMode RenderMode;
         public WyrdnessPalette Palette;
+        public float PurpleWyrdnessSaturation;
         public Color Color;
         public Color ThreatRedColor;
         public float MaximumRedBlend;
@@ -421,7 +422,9 @@ namespace EyesInTheDark
             Color baseColor = _settings.Palette
                 == WyrdnessPalette.NativeOrange
                     ? WyrdVisualMath.NormalizeHdrHue(_originalColor)
-                    : _settings.Color;
+                    : WyrdVisualMath.ScaleSaturation(
+                        _settings.Color,
+                        _settings.PurpleWyrdnessSaturation);
             return WyrdVisualMath.ShiftTowardRed(
                 baseColor,
                 _settings.ThreatRedColor,

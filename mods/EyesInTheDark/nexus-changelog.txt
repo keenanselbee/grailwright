@@ -1,3 +1,7 @@
-TargetVersion=1.4.0
-BaselineVersion=1.3.9
-Gameplay presets are now durable and transparent in FoA Mod Manager. Uneasy Night, Watchful Night, and Cursed Night write every governed value shown in three adjacent preset sections; editing any of those values switches the selector to Custom, and choosing Custom directly changes nothing. The manager refreshes after a preset change so the displayed values stay current. Existing customized gameplay tuning is retained conservatively as Custom through the schema update.
+TargetVersion=1.4.4
+BaselineVersion=1.4.0
+The Extra Summon UI Vertical Offset now defaults to -10 at the authored 2560x1440 presentation and scales by screen height through the active HUD canvas, preserving nearly the same proportional spacing across resolutions and UI scales.
+
+The vanilla summon portraits now rise by one automatically measured resource-bar row while Eyes' standalone Wyrd Threat meter is visible, preventing overlap across HUD scales and layout changes. Their original position is restored whenever the meter hides or Glorious UI owns the active HUD layout. The adjustment is enabled by default, with an opt-out and an additional vertical fine-tuning control.
+
+Purple Wyrdness now defaults to three quarters of each configured world and boundary base color's saturation, reducing the overwhelming chroma while preserving Rec.709 linear-light luminance instead of HSV value. Exposure, configured brightness multipliers, the high-threat red target, Orange Wyrdness, and the independently configured HUD meter remain unchanged; the saturation control ranges from grayscale to the complete configured palette.

@@ -19,6 +19,7 @@ namespace EyesInTheDark
         public const string DefaultOrangeColorText = "#FFB87A";
         public const string DefaultPurpleRedColorText = "#FF3028";
         public const string DefaultOrangeRedColorText = "#FF3028";
+        private const float ReferenceScreenHeight = 1440f;
         private const float BrightnessScale = 3.0f;
         private const string AnimatedBarShaderName =
             "Shader Graphs/VFX_UI";
@@ -71,6 +72,10 @@ namespace EyesInTheDark
         private float _lastOffsetX;
         private float _lastOffsetY;
         private bool _lastPlaceBelowResourceBars;
+        private RectTransform _summonParent;
+        private Vector2 _summonBaselinePosition;
+        private Vector2 _lastAppliedSummonPosition;
+        private bool _hasSummonPositionSnapshot;
 
         public ThreatMeterController(ManualLogSource log)
         {
@@ -211,8 +216,15 @@ namespace EyesInTheDark
             bool showExactValue,
             float offsetX,
             float offsetY,
-            bool placeBelowResourceBars)
+            bool placeBelowResourceBars,
+            bool adjustSummonUiForThreatMeter,
+            float summonUiExtraOffsetY)
         {
+            UpdateSummonUiPosition(
+                visible,
+                placeBelowResourceBars,
+                adjustSummonUiForThreatMeter,
+                summonUiExtraOffsetY);
             if (_root == null || _bar == null)
             {
                 return;
@@ -287,6 +299,7 @@ namespace EyesInTheDark
 
         public void Release()
         {
+            RestoreSummonUiPosition();
             if (_root != null)
             {
                 UnityEngine.Object.Destroy(_root);
@@ -325,6 +338,147 @@ namespace EyesInTheDark
             _visible = false;
             _hasPositionSnapshot = false;
             _lastPositionParent = null;
+        }
+
+        private void UpdateSummonUiPosition(
+            bool visible,
+            bool placeBelowResourceBars,
+            bool adjustSummonUiForThreatMeter,
+            float summonUiExtraOffsetY)
+        {
+            bool shouldAdjust = visible
+                && !placeBelowResourceBars
+                && adjustSummonUiForThreatMeter;
+            RectTransform summonParent = _heroHud == null
+                ? null
+                : _heroHud.HeroSummonsParent as RectTransform;
+            if (!shouldAdjust || summonParent == null)
+            {
+                RestoreSummonUiPosition();
+                return;
+            }
+
+            if (_hasSummonPositionSnapshot
+                && !ReferenceEquals(summonParent, _summonParent))
+            {
+                RestoreSummonUiPosition();
+            }
+
+            if (!_hasSummonPositionSnapshot)
+            {
+                _summonParent = summonParent;
+                _summonBaselinePosition = summonParent.anchoredPosition;
+                _hasSummonPositionSnapshot = true;
+            }
+            else if (!Approximately(
+                summonParent.anchoredPosition,
+                _lastAppliedSummonPosition))
+            {
+                // Another HUD owner or layout pass has established a new
+                // baseline. Preserve it, then layer our offset on top.
+                _summonBaselinePosition = summonParent.anchoredPosition;
+            }
+
+            float rowHeight = ResourceBarRowHeightInSummonParentLocal(
+                summonParent);
+            Vector2 appliedPosition = _summonBaselinePosition
+                + Vector2.up * (rowHeight
+                    + Reference1440pOffsetInLocalUnits(
+                        summonParent,
+                        summonUiExtraOffsetY));
+            if (!Approximately(
+                summonParent.anchoredPosition,
+                appliedPosition))
+            {
+                summonParent.anchoredPosition = appliedPosition;
+            }
+
+            _lastAppliedSummonPosition = appliedPosition;
+        }
+
+        private void RestoreSummonUiPosition()
+        {
+            if (!_hasSummonPositionSnapshot)
+            {
+                return;
+            }
+
+            if (_summonParent != null
+                && Approximately(
+                    _summonParent.anchoredPosition,
+                    _lastAppliedSummonPosition))
+            {
+                _summonParent.anchoredPosition = _summonBaselinePosition;
+            }
+
+            _summonParent = null;
+            _summonBaselinePosition = Vector2.zero;
+            _lastAppliedSummonPosition = Vector2.zero;
+            _hasSummonPositionSnapshot = false;
+        }
+
+        private float ResourceBarRowHeightInSummonParentLocal(
+            RectTransform summonParent)
+        {
+            RectTransform health = _sourceHealth == null
+                ? null
+                : _sourceHealth.transform as RectTransform;
+            RectTransform mana = _sourceMana == null
+                ? null
+                : _sourceMana.transform as RectTransform;
+            RectTransform stamina = _sourceStamina == null
+                ? null
+                : _sourceStamina.transform as RectTransform;
+            Vector3 worldSpacing = health != null && mana != null
+                ? health.position - mana.position
+                : mana != null && stamina != null
+                    ? mana.position - stamina.position
+                    : Vector3.zero;
+            Transform summonLayoutParent = summonParent.parent;
+            if (summonLayoutParent == null)
+            {
+                return 0f;
+            }
+
+            float localHeight = Mathf.Abs(
+                summonLayoutParent.InverseTransformVector(worldSpacing).y);
+            if (localHeight > 0.01f)
+            {
+                return localHeight;
+            }
+
+            RectTransform source = health ?? mana ?? stamina;
+            if (source == null)
+            {
+                return 0f;
+            }
+
+            Vector3 worldHeight = source.TransformVector(
+                Vector3.up * Mathf.Abs(source.rect.height));
+            return Mathf.Abs(
+                summonLayoutParent.InverseTransformVector(worldHeight).y);
+        }
+
+        private static float Reference1440pOffsetInLocalUnits(
+            RectTransform target,
+            float referencePixels)
+        {
+            Canvas canvas = target == null
+                ? null
+                : target.GetComponentInParent<Canvas>();
+            Canvas rootCanvas = canvas == null ? null : canvas.rootCanvas;
+            float canvasScale = rootCanvas != null
+                ? rootCanvas.scaleFactor
+                : canvas != null ? canvas.scaleFactor : 1f;
+            if (canvasScale <= 0.0001f)
+            {
+                canvasScale = 1f;
+            }
+
+            return SafeOffset(referencePixels)
+                * Mathf.Max(Screen.height, 1)
+                / ReferenceScreenHeight
+                / canvasScale;
         }
 
         private bool NeedsPosition(

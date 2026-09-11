@@ -37,6 +37,26 @@ foreach ($setting in @("MeterOffsetX", "MeterOffsetY")) {
     }
 }
 
+if ($eyesSource -notmatch '"AdjustSummonUiForThreatMeter",\s*true,') {
+    throw "Eyes in the Dark summon UI adjustment no longer defaults to enabled."
+}
+
+if (!$eyesSource.Contains('private const float DefaultSummonUiExtraOffsetY = -10f;') -or
+    $eyesSource -notmatch '"SummonUiExtraOffsetY",\s*DefaultSummonUiExtraOffsetY,') {
+    throw "Eyes in the Dark summon UI fine-tuning offset no longer defaults to -10."
+}
+
+foreach ($required in @(
+    '_adjustSummonUiForThreatMeter == null',
+    '|| _adjustSummonUiForThreatMeter.Value',
+    'ValueOrDefault(',
+    '_summonUiExtraOffsetY,',
+    'DefaultSummonUiExtraOffsetY')) {
+    if (!$eyesSource.Contains($required)) {
+        throw "Eyes in the Dark is missing summon UI configuration wiring: $required"
+    }
+}
+
 foreach ($required in @(
     '[BepInDependency("ks.tgfoa.eyes-in-the-dark"',
     '"EyesInTheDark.EyesInTheDarkHudApi"',
@@ -82,6 +102,33 @@ foreach ($required in @(
     'rounded != _lastExactThreatValue')) {
     if (!$meterSource.Contains($required)) {
         throw "Eyes in the Dark meter still lacks its exact-text allocation guard: $required"
+    }
+}
+
+foreach ($required in @(
+    '_heroHud.HeroSummonsParent as RectTransform',
+    'bool shouldAdjust = visible',
+    '&& !placeBelowResourceBars',
+    '&& adjustSummonUiForThreatMeter',
+    'ResourceBarRowHeightInSummonParentLocal(',
+    'summonParent.parent',
+    'summonLayoutParent.InverseTransformVector(worldSpacing)',
+    'Vector2.up * (rowHeight',
+    'Reference1440pOffsetInLocalUnits(',
+    'private const float ReferenceScreenHeight = 1440f;',
+    'target.GetComponentInParent<Canvas>()',
+    'rootCanvas.scaleFactor',
+    'Mathf.Max(Screen.height, 1)',
+    '/ ReferenceScreenHeight',
+    '/ canvasScale',
+    'RestoreSummonUiPosition();',
+    '_summonBaselinePosition',
+    '_lastAppliedSummonPosition',
+    'if (_summonParent != null',
+    '_summonParent.anchoredPosition = _summonBaselinePosition;',
+    '_hasSummonPositionSnapshot = false;')) {
+    if (!$meterSource.Contains($required)) {
+        throw "Eyes in the Dark is missing summon UI placement contract token: $required"
     }
 }
 

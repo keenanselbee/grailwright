@@ -1,3 +1,19 @@
+Version 1.4.4
+Changed Purple Wyrdness Saturation to preserve Rec.709 linear-light luminance instead of HSV value while desaturating configured world and boundary colors.
+ConfigSchemaVersion remains 24 because only color math changed.
+
+Version 1.4.3
+Changed Extra Summon UI Vertical Offset to a -10 default calibrated at 2560x1440, then converted its screen-height scaling through the active HUD canvas so the fine-tuning distance remains proportional across resolutions and UI scales.
+Advanced ConfigSchemaVersion from 23 to 24 because SummonUiExtraOffsetY changed from raw local Hero HUD units with a zero default to 1440p-reference pixels with a -10 default. Schema-23 values adopt the new calibrated default instead of restoring values with the old unit meaning.
+
+Version 1.4.2
+Added Purple Wyrdness Saturation with a 0.75 default, reducing every configured Purple world and boundary base color's saturation by one quarter before threat shifts it toward red.
+Preserved the existing brightness, HDR intensity, exposure, threat-red target, Orange Wyrdness, and independently configured HUD meter behavior. ConfigSchemaVersion remains 23 because the saturation setting is additive.
+
+Version 1.4.1
+Raised the vanilla summon portraits by one automatically derived resource-bar row while the standalone Wyrd Threat meter is visible, preventing the added meter from crowding or overlapping summons across HUD scale and layout changes.
+Restored the summon container whenever the meter hides or Glorious UI owns the active HUD layout, with an opt-out and an additional vertical adjustment for unusual layouts. ConfigSchemaVersion remains 23 because both settings are additive.
+
 Version 1.4.0
 Converted the gameplay preset selector from a one-shot action into a durable applied preset. Uneasy Night, Watchful Night, and Cursed Night now write every governed value shown in three adjacent preset sections; manually editing any governed value selects Custom, and choosing Custom directly changes nothing.
 Deferred FoA Mod Manager refresh until the next frame after preset changes so the manager shows the applied live values instead of stale originals marked as modified.

@@ -1,7 +1,7 @@
 Eyes in the Dark - Wyrdnight Overhaul
 =====================================
 
-Version: 1.4.0
+Version: 1.4.4
 Platforms: Windows and Linux through Proton.
 
 Eyes in the Dark is a timescale-aware overhaul of outdoor Wyrdnights in
@@ -35,6 +35,10 @@ Current Features
   HUD. It remains visible outdoors throughout a valid Wyrdnight, including
   protected areas, and hides during daylight, interiors, loading, and
   missing-Hero states.
+- While that standalone meter is visible, Eyes automatically raises the
+  vanilla summon portraits by one live resource-bar row. It restores their
+  normal position whenever the meter hides or Glorious UI owns the active HUD
+  layout; the adjustment can be disabled or fine-tuned vertically.
 - Purple and Orange Wyrdness each have separate threat-meter base colors,
   target colors, constant RGB brightness, and maximum color-shift strengths.
   Independent low- and high-threat brightness scales control how strongly the
@@ -56,6 +60,10 @@ Current Features
   physical-camera exposure add EV, while fixed exposure subtracts it. Eyes
   applies after Light Control and does not modify HDRP post-exposure, gamma,
   colors, indirect diffuse lighting, or global volumes.
+- Purple Wyrdness world and boundary colors use a 0.75 saturation multiplier
+  by default, reducing their configured saturation by one quarter without
+  changing Rec.709 linear-light luminance, exposure, the threat-red target,
+  Orange Wyrdness, or the independently configured HUD meter.
 - Moon, moonlight, bubble, and boundary colors smoothly move toward a shared
   configurable world target as threat rises. Their low- and high-threat
   brightness scales and maximum color shift are independent of the meter. The
@@ -181,7 +189,7 @@ Requirements
 ------------
 
 - Tainted Grail: The Fall of Avalon on the Mono branch.
-- BepInEx 5 Mono.
+- [BepInEx 5 Mono](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description).
 
 Plugin GUID: ks.tgfoa.eyes-in-the-dark
 
@@ -230,6 +238,8 @@ Defaults:
 - Purple / Orange maximum meter color shift: 0.8 / 0.8
 - Meter brightness at zero / maximum threat: 0.8 / 1.2
 - Meter offset adjustments: 0, 0 (standalone vanilla-HUD baseline: +9, -9)
+- Adjust summon UI for the standalone meter: enabled; automatic one-row lift
+  with a -10 additional vertical offset in 1440p-reference pixels
 - Base nightly encounter budget: 30
 - Long-night bonus scale: 0.35
 - Maximum long-night bonus: 0.75, for a maximum total budget of 52.5
@@ -278,6 +288,9 @@ Defaults:
 - Wyrdness palette: Purple Wyrdness; Orange Wyrdness is available
 - Wyrdnight brightness: 1; configurable from 0 to 2. At 1, Purple uses 1.75x
   exposure plus +0.35 EV and Orange retains native 1x exposure with 0 EV
+- Purple Wyrdness saturation: 0.75; configurable from grayscale at 0 to the
+  complete configured world and boundary saturation at 1 while preserving
+  Rec.709 linear-light luminance
 - World brightness at zero / maximum threat: 0.8 / 1.2
 - Threat lighting smoothing half-life: 2 active real-time seconds
 - World threat target color / maximum world color shift: #FF3028 / 0.8

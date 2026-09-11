@@ -39,9 +39,9 @@ using UnityEngine;
 [assembly: AssemblyDescription("A timescale-aware Wyrdnight threat and encounter overhaul")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Eyes in the Dark - Wyrdnight Overhaul")]
-[assembly: AssemblyVersion("1.4.0.0")]
-[assembly: AssemblyFileVersion("1.4.0.0")]
-[assembly: AssemblyInformationalVersion("1.4.0")]
+[assembly: AssemblyVersion("1.4.4.0")]
+[assembly: AssemblyFileVersion("1.4.4.0")]
+[assembly: AssemblyInformationalVersion("1.4.4")]
 
 namespace EyesInTheDark
 {
@@ -115,7 +115,7 @@ namespace EyesInTheDark
     {
         public const string PluginGuid = "ks.tgfoa.eyes-in-the-dark";
         public const string PluginName = "Eyes in the Dark";
-        public const string PluginVersion = "1.4.0";
+        public const string PluginVersion = "1.4.4";
         private static readonly FieldInfo FireplaceRestControlField =
             AccessTools.Field(typeof(VFireplaceUI), "goToSleep");
         private static readonly PropertyInfo FireplaceRestButtonProperty =
@@ -127,7 +127,7 @@ namespace EyesInTheDark
         private const string GloriousUiPluginGuid =
             "ks.tgfoa.glorious-ui";
 
-        private const int ConfigSchemaVersion = 23;
+        private const int ConfigSchemaVersion = 24;
         private const int ConfigRecoveryBaselineSchema = 1;
         private static readonly Grailwright.Shared.ConfigRecoveryKeepCurrentDefaultRule[]
             ConfigRecoveryKeepCurrentDefaultRules =
@@ -162,7 +162,12 @@ namespace EyesInTheDark
                         17,
                         "7. Threat Meter",
                         "OrangeThreatMeterBrightness",
-                        "The recalibrated brightness control gives 1.0 a new 3x RGB meaning, so older same-name values are unsafe to preserve.")
+                        "The recalibrated brightness control gives 1.0 a new 3x RGB meaning, so older same-name values are unsafe to preserve."),
+                    new Grailwright.Shared.ConfigRecoveryKeepCurrentDefaultRule(
+                        24,
+                        "7. Threat Meter",
+                        "SummonUiExtraOffsetY",
+                        "The offset now uses 1440p-reference physical pixels and defaults to -10, so older raw local-unit values are unsafe to preserve.")
                 };
         private static readonly ConfigDefinition[]
             ConfigRecoveryPermanentExclusions =
@@ -266,10 +271,12 @@ namespace EyesInTheDark
         private const float DefaultMinimumWorldThreatBrightnessScale = 0.8f;
         private const float DefaultMaximumWorldThreatBrightnessScale = 1.2f;
         private const float DefaultWyrdnightBrightness = 1.0f;
+        private const float DefaultPurpleWyrdnessSaturation = 0.75f;
         private const float DefaultThreatVisualSmoothingSeconds = 2.0f;
         private const float DefaultThreatMeterBrightness = 1.0f;
         private const float DefaultMinimumThreatMeterBrightnessScale = 0.8f;
         private const float DefaultMaximumThreatMeterBrightnessScale = 1.2f;
+        private const float DefaultSummonUiExtraOffsetY = -10f;
         private const float DefaultThreatMeterColorShift = 0.8f;
         private const string DefaultWorldThreatTargetColor = "#FF3028";
         private const float DefaultMaximumWorldThreatColorShift = 0.8f;
@@ -356,6 +363,8 @@ namespace EyesInTheDark
         private ConfigEntry<bool> _showExactThreat;
         private ConfigEntry<float> _meterOffsetX;
         private ConfigEntry<float> _meterOffsetY;
+        private ConfigEntry<bool> _adjustSummonUiForThreatMeter;
+        private ConfigEntry<float> _summonUiExtraOffsetY;
         private ConfigEntry<float> _baseDangerBudget;
         private ConfigEntry<float> _longNightBonusScale;
         private ConfigEntry<float> _maximumLongNightBonus;
@@ -410,6 +419,7 @@ namespace EyesInTheDark
         private ConfigEntry<bool> _wyrdVisualsEnabled;
         private ConfigEntry<WyrdnessPalette> _wyrdnessPalette;
         private ConfigEntry<float> _wyrdnightBrightness;
+        private ConfigEntry<float> _purpleWyrdnessSaturation;
         private ConfigEntry<float> _threatVisualSmoothingSeconds;
         private ConfigEntry<float> _minimumWorldThreatBrightnessScale;
         private ConfigEntry<float> _maximumWorldThreatBrightnessScale;
@@ -1840,7 +1850,12 @@ namespace EyesInTheDark
                         && _showExactThreat.Value,
                     meterOffsetX,
                     meterOffsetY,
-                    _placeMeterBelowResourceBars);
+                    _placeMeterBelowResourceBars,
+                    _adjustSummonUiForThreatMeter == null
+                        || _adjustSummonUiForThreatMeter.Value,
+                    ValueOrDefault(
+                        _summonUiExtraOffsetY,
+                        DefaultSummonUiExtraOffsetY));
             }
             catch (Exception exception)
             {
@@ -3655,6 +3670,9 @@ namespace EyesInTheDark
                 WyrdnightBrightness = ValueOrDefault(
                     _wyrdnightBrightness,
                     DefaultWyrdnightBrightness),
+                PurpleWyrdnessSaturation = ValueOrDefault(
+                    _purpleWyrdnessSaturation,
+                    DefaultPurpleWyrdnessSaturation),
                 ThreatSmoothingHalfLifeSeconds = ValueOrDefault(
                     _threatVisualSmoothingSeconds,
                     DefaultThreatVisualSmoothingSeconds),
@@ -3810,6 +3828,9 @@ namespace EyesInTheDark
                     && _wyrdnessPalette != null
                         ? _wyrdnessPalette.Value
                         : WyrdnessPalette.Purple,
+                PurpleWyrdnessSaturation = ValueOrDefault(
+                    _purpleWyrdnessSaturation,
+                    DefaultPurpleWyrdnessSaturation),
                 Color = _parsedBoundaryColor,
                 ThreatRedColor = ParsedWorldThreatTargetColor(),
                 MaximumRedBlend = WyrdVisualResponseEnabled()
@@ -5941,6 +5962,21 @@ namespace EyesInTheDark
                     "Vertical adjustment from the automatic placement baseline in local Hero HUD pixels. Positive values move it upward.",
                     "HUD - Threat Meter", "Vertical Offset", 70, 130,
                     new AcceptableValueRange<float>(-500f, 500f)));
+            _adjustSummonUiForThreatMeter = Config.Bind(
+                "Threat Meter",
+                "AdjustSummonUiForThreatMeter",
+                true,
+                UiDescription(
+                    "Raise the vanilla summon portraits by one resource-bar row while the standalone Wyrd Threat meter is visible. This adjustment is released while Glorious UI owns the active HUD layout.",
+                    "HUD - Threat Meter", "Adjust Summon UI", 70, 140));
+            _summonUiExtraOffsetY = Config.Bind(
+                "Threat Meter",
+                "SummonUiExtraOffsetY",
+                DefaultSummonUiExtraOffsetY,
+                UiDescription(
+                    "Additional vertical adjustment for the automatically raised summon portraits in 1440p-reference pixels. The value scales with screen height and is converted through the active HUD canvas; positive values move the portraits farther upward. This has no effect while the automatic adjustment is disabled or Glorious UI owns the active HUD layout.",
+                    "HUD - Threat Meter", "Extra Summon UI Vertical Offset", 70, 150,
+                    new AcceptableValueRange<float>(-250f, 250f)));
 
             _boundaryEnabled = Config.Bind(
                 "Wyrd Boundary",
@@ -6170,6 +6206,17 @@ namespace EyesInTheDark
                     90,
                     25,
                     new AcceptableValueRange<float>(0f, 2f)));
+            _purpleWyrdnessSaturation = Config.Bind(
+                "Wyrd Visuals",
+                "PurpleWyrdnessSaturation",
+                DefaultPurpleWyrdnessSaturation,
+                UiDescription(
+                    "Saturation multiplier for Purple Wyrdness world colors before threat shifts them toward red. 0 is grayscale, 0.75 removes one quarter of the configured saturation, and 1 preserves the configured colors. Desaturation preserves Rec.709 linear-light luminance; exposure, Orange Wyrdness, and the independently configured HUD meter are unchanged.",
+                    "Wyrdnight Appearance",
+                    "Purple Wyrdness Saturation",
+                    90,
+                    30,
+                    new AcceptableValueRange<float>(0f, 1f)));
             _threatVisualSmoothingSeconds = Config.Bind(
                 "Wyrd Visuals",
                 "ThreatVisualSmoothingSeconds",
@@ -6744,6 +6791,8 @@ namespace EyesInTheDark
             CapturePreservedValue<bool>(profile, "7. Threat Meter", "ShowExactThreatValue");
             CapturePreservedValue<float>(profile, "7. Threat Meter", "MeterOffsetX");
             CapturePreservedValue<float>(profile, "7. Threat Meter", "MeterOffsetY");
+            CapturePreservedValue<bool>(profile, "7. Threat Meter", "AdjustSummonUiForThreatMeter");
+            CapturePreservedValue<float>(profile, "7. Threat Meter", "SummonUiExtraOffsetY");
             CapturePreservedValue<bool>(profile, "8. Wyrd Boundary", "EnableBoundaryCustomization");
             CapturePreservedValue<BoundaryRenderMode>(profile, "8. Wyrd Boundary", "BoundaryRenderMode");
             CapturePreservedValue<string>(profile, "8. Wyrd Boundary", "BoundaryColor");
@@ -6765,6 +6814,7 @@ namespace EyesInTheDark
             CapturePreservedValue<float>(profile, "8. Wyrd Visuals", "WyrdVisualTransitionSeconds");
             CapturePreservedValue<WyrdnessPalette>(profile, "8. Wyrd Visuals", "WyrdnessPalette");
             CapturePreservedValue<float>(profile, "8. Wyrd Visuals", "WyrdnightBrightness");
+            CapturePreservedValue<float>(profile, "8. Wyrd Visuals", "PurpleWyrdnessSaturation");
             CapturePreservedValue<float>(profile, "8. Wyrd Visuals", "ThreatVisualSmoothingSeconds");
             CapturePreservedValue<float>(profile, "8. Wyrd Visuals", "MinimumWorldThreatBrightnessScale");
             CapturePreservedValue<float>(profile, "8. Wyrd Visuals", "MaximumWorldThreatBrightnessScale");
@@ -6925,6 +6975,8 @@ namespace EyesInTheDark
             RestorePreservedValue(_showExactThreat, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_meterOffsetX, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_meterOffsetY, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_adjustSummonUiForThreatMeter, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_summonUiExtraOffsetY, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_boundaryEnabled, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_boundaryColor, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_boundaryBrightness, ref restored, ref clamped, ref invalid);
@@ -6934,6 +6986,7 @@ namespace EyesInTheDark
             RestorePreservedValue(_wyrdVisualTransitionSeconds, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_wyrdnessPalette, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_wyrdnightBrightness, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_purpleWyrdnessSaturation, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_threatVisualSmoothingSeconds, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_minimumWorldThreatBrightnessScale, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_maximumWorldThreatBrightnessScale, ref restored, ref clamped, ref invalid);

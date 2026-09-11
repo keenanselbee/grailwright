@@ -19,6 +19,7 @@ namespace EyesInTheDark
     {
         public WyrdnessPalette Palette;
         public float WyrdnightBrightness;
+        public float PurpleWyrdnessSaturation;
         public float ThreatSmoothingHalfLifeSeconds;
         public float MinimumWorldThreatBrightnessScale;
         public float MaximumWorldThreatBrightnessScale;
@@ -121,6 +122,38 @@ namespace EyesInTheDark
                 color.g / peak,
                 color.b / peak,
                 color.a);
+        }
+
+        public static Color ScaleSaturation(
+            Color color,
+            float saturationMultiplier)
+        {
+            float retainedSaturation = Mathf.Clamp01(
+                saturationMultiplier);
+            if (retainedSaturation >= 1f)
+            {
+                return color;
+            }
+
+            Color linear = color.linear;
+            float luminance = linear.r * 0.2126f
+                + linear.g * 0.7152f
+                + linear.b * 0.0722f;
+            linear.r = Mathf.Lerp(
+                luminance,
+                linear.r,
+                retainedSaturation);
+            linear.g = Mathf.Lerp(
+                luminance,
+                linear.g,
+                retainedSaturation);
+            linear.b = Mathf.Lerp(
+                luminance,
+                linear.b,
+                retainedSaturation);
+            Color adjusted = linear.gamma;
+            adjusted.a = color.a;
+            return adjusted;
         }
 
         public static Color ScaleRgb(Color color, float scale)
@@ -285,6 +318,7 @@ namespace EyesInTheDark
         private bool _lastReportedActive;
         private WyrdnessPalette _lastReportedPalette;
         private float _lastReportedWyrdnightBrightness;
+        private float _lastReportedPurpleSaturation;
         private float _lastReportedThreatSmoothingSeconds;
         private float _lastReportedMinimumThreatScale;
         private float _lastReportedMaximumThreatScale;
@@ -516,6 +550,9 @@ namespace EyesInTheDark
                     settings.WyrdnightBrightness
                         - _lastReportedWyrdnightBrightness) <= 0.0001f
                 && Mathf.Abs(
+                    settings.PurpleWyrdnessSaturation
+                        - _lastReportedPurpleSaturation) <= 0.0001f
+                && Mathf.Abs(
                     settings.ThreatSmoothingHalfLifeSeconds
                         - _lastReportedThreatSmoothingSeconds) <= 0.0001f
                 && Mathf.Abs(
@@ -560,6 +597,10 @@ namespace EyesInTheDark
                         + settings.WyrdnightBrightness.ToString(
                             "0.00",
                             CultureInfo.InvariantCulture)
+                        + "; purpleSaturation="
+                        + settings.PurpleWyrdnessSaturation.ToString(
+                            "0.00",
+                            CultureInfo.InvariantCulture)
                         + "; exposure="
                         + ExposureMultiplier(settings).ToString(
                             "0.00",
@@ -587,6 +628,8 @@ namespace EyesInTheDark
             _lastReportedPalette = settings.Palette;
             _lastReportedWyrdnightBrightness =
                 settings.WyrdnightBrightness;
+            _lastReportedPurpleSaturation =
+                settings.PurpleWyrdnessSaturation;
             _lastReportedThreatSmoothingSeconds =
                 settings.ThreatSmoothingHalfLifeSeconds;
             _lastReportedMinimumThreatScale =
@@ -994,7 +1037,9 @@ namespace EyesInTheDark
         {
             return _settings.Palette == WyrdnessPalette.NativeOrange
                 ? WyrdVisualMath.NormalizeHdrHue(original)
-                : ReadColor(configured, fallback, settingName);
+                : WyrdVisualMath.ScaleSaturation(
+                    ReadColor(configured, fallback, settingName),
+                    _settings.PurpleWyrdnessSaturation);
         }
 
         private void RegisterProtectionBubble(object repeller)

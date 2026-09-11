@@ -25,8 +25,8 @@ function Get-Block {
     return $match.Value
 }
 
-if ($plugin -notmatch 'private const int ConfigSchemaVersion = 23;') {
-    throw 'Applied gameplay presets require config schema 23.'
+if ($plugin -notmatch 'private const int ConfigSchemaVersion = 24;') {
+    throw 'Applied gameplay presets require current config schema 24.'
 }
 if ($catalog -notmatch
     'internal enum GameplayTuningPreset\s*\{\s*UneasyNight,\s*WatchfulNight,\s*CursedNight,\s*Custom\s*\}') {

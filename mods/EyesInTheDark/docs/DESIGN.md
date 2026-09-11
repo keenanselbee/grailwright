@@ -2,7 +2,7 @@
 
 ## Status
 
-This is the living design document for `EyesInTheDark`. Version `1.4.0` is the
+This is the living design document for `EyesInTheDark`. Version `1.4.4` is the
 current implementation and acceptance target.
 
 ## Product identity
@@ -652,6 +652,12 @@ Threat meter.
   remain 0, 0; Glorious UI placement does not use the standalone baseline.
 - Glorious UI may request placement below its bars through a small versioned
   Eyes in the Dark HUD API. Eyes in the Dark remains the sole meter owner.
+- While the standalone meter is visible, Eyes raises the vanilla summon
+  container by one live resource-bar row plus an optional configured vertical
+  adjustment. The summon container returns to its unmodified position when
+  the meter hides or Glorious UI owns the active HUD layout.
+- Automatic summon adjustment is enabled by default and can be disabled
+  without changing the threat meter itself.
 - If the Glorious layout request disappears or fails, the meter returns to its
   default position.
 - The meter replaces inherited blue mana artwork with the game-owned neutral
@@ -709,6 +715,13 @@ Two independent palette choices are available:
 - **Purple Wyrdness**, the default, uses the configured purple values;
 - **Orange Wyrdness** derives each low-threat hue from the active region's
   original game-owned value instead of hard-coding one orange.
+
+Purple world and boundary base colors pass through one saturation multiplier
+before threat shifts them toward red. The default `0.75` removes one quarter
+of their configured saturation while preserving Rec.709 linear-light
+luminance, exposure, the threat-red target, and every existing brightness and
+tint-strength multiplier.
+Orange Wyrdness and the independently configured HUD meter are unaffected.
 
 The promoted Purple defaults are moon surface `#3200FF`, tint `0.75`, intensity
 `2`; corona `#8000FF`, intensity `2`; moonlight `#7E47FF`, tint `0.9`; full-sky

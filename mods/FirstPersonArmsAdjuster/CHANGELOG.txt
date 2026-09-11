@@ -1,3 +1,93 @@
+Version 1.0.4
+Updated the Killing Blow Mastery finisher guard to require execution-visual API
+v2 and removed compatibility with API v1.
+Kept ConfigSchemaVersion at 23 because this integration contract change alters
+no setting or default.
+
+Version 1.0.3
+Changed the validated finisher defaults to 50 percent Move Toward Vanilla,
+0.50 metre Shoulder Retraction, 100 percent Torso Emphasis, and enabled torso
+renderer hiding.
+Started the eased return to configured viewmodel and shoulder offsets during
+the final 0.50 seconds reported by a valid, actively playing finisher animation
+and lengthened that return from 0.25 to 0.50 seconds.
+Rejected invalid, stopped, zero-or-negative, and non-finite animation timing so
+stale duplicate Finisher states cannot trigger the early return. The hero's
+FinisherMovement end remains authoritative and starts the same gradual return
+when usable animation timing is unavailable.
+Kept the torso renderer hidden until the finisher session ends, so the earlier
+offset settling does not expose the torso during the finishing animation.
+Advanced ConfigSchemaVersion from 22 to 23 because three finisher defaults
+changed. Untouched old defaults receive the new values while compatible custom
+values remain conservatively recoverable.
+
+Version 1.0.2
+Reworked finisher handling into one logical presentation session using the
+hero's FinisherMovement state as the authoritative normal start and exit signal,
+instead of trusting duplicate native animator listeners whose normalized time
+can remain at zero.
+Suppressed stale native and KBM signals after a session ends while allowing a
+new movement transition or KBM sequence to begin the next finisher cleanly.
+Retained four-second post-death and eight-second start-based ceilings only as
+last-resort recovery paths for missing or contradictory lifecycle signals.
+Kept Hide Torso Renderer During Finishers active through the complete 0.25-second
+offset and shoulder-retraction restoration blend, then restored the renderer in
+the settled configured pose.
+Expanded transition diagnostics with movement ownership, session and suppression
+state, both timeout paths, and the exact completion reason.
+Kept ConfigSchemaVersion at 22 because this corrects runtime lifecycle ownership
+without changing a setting, default, type, section, or meaning.
+
+Version 1.0.1
+Added a four-second post-death ceiling for an observed native Finisher state
+that never advances or emits OnExit, restoring both the torso renderer and the
+configured viewmodel offset after the normal animation window.
+Kept normal native completion and the shorter KBM-only fallback intact.
+Kept ConfigSchemaVersion at 22 because this corrects finisher lifecycle handling
+without changing a setting, default, type, section, or meaning.
+
+Version 1.0.0
+Kept finisher correction and Hide Torso Renderer During Finishers active until
+the active native Finisher animation reaches normalized completion instead of
+ending 0.25 seconds after the target's early death event.
+Used the short target-death grace only for KBM Executions that never expose a
+native Finisher state, while completed native animation playback overrides a
+lingering KBM presentation signal so configured offsets still restore.
+Kept ConfigSchemaVersion at 22 because this corrects finisher lifecycle handling
+without changing a setting, default, type, section, or meaning.
+
+Version 0.9.9
+Latched Killing Blow Mastery target-death completion per execution and let its 0.25-second grace suppress both a stale native Finisher state and a lingering KBM visual signal, while resetting the latch for each new execution.
+Added a chest-heavy finisher retraction profile for the dedicated Torso/Cloth2 rig: full emphasis on Spine2 and chest helpers, 70 percent on Spine1, 50 percent on the lower torso, 40 percent on shoulders and shoulder helpers, 20 percent on upper arms, 7.5 percent on forearms, and zero on hands and weapons.
+Added Finisher Torso Emphasis with a 100 percent default and 0 to 200 percent range, retained Hide Torso Renderer During Finishers as an off-by-default fallback, and expanded diagnostics to distinguish uniform torso movement from the finisher bone profile.
+Kept ConfigSchemaVersion at 22 because the torso-emphasis control is additive and the existing setting names, types, defaults, sections, and meanings remain compatible.
+
+Version 0.9.8
+Released Killing Blow Mastery finisher correction 0.25 seconds after target death is confirmed and no native Finisher state remains, including executions that never exposed a native Finisher state to FPAA, instead of waiting for KBM's delayed visual OnExit.
+Added transition-only diagnostics for the finisher decision, reporting the sequence, native and KBM signals, target-death confirmation, native-state observation, grace state, timeout result, and final active state without repeating unchanged decisions every frame.
+Kept ConfigSchemaVersion at 22 because this corrects finisher lifecycle handling and diagnostics without changing a setting, default, type, section, or meaning.
+
+Version 0.9.7
+Replaced Hide Torso Renderer During Sprint with Sprint Shoulder Retraction, a configurable 0.12 metre minimum by default with a 0.00 to 1.00 metre range and zero as the opt-out.
+Faded sprint retraction in over 0.50 seconds and restored normal retraction over 0.25 seconds after sprinting ends, composing by strongest correction with dodge and finisher retraction instead of stacking their distances.
+Advanced ConfigSchemaVersion from 21 to 22 because the sprint setting changed from a renderer-visibility boolean to a shoulder-retraction distance. The stale config is backed up and regenerated; the removed visibility key is skipped, while compatible settings with unchanged raw section and key names remain eligible for recovery.
+
+Version 0.9.6
+Added Hide Torso Renderer During Sprint under Animation Guards, enabled by default, using the established semantic Torso renderer with Cloth2 fallback and restoring only FPAA-owned visibility when sprinting ends or another guard no longer needs it.
+Kept one shared torso-visibility owner across sprint and finisher requests so overlapping guards cannot restore the renderer prematurely.
+Kept ConfigSchemaVersion at 21 because the sprint option is additive and existing settings retain their names, types, defaults, sections, and meanings.
+
+Version 0.9.5
+Required the generalized native Finisher guard to remain active only while an active animator layer's current state is Finisher, ignoring a stale pending Finisher state so the arms reliably restore to their configured offset afterward.
+Kept ConfigSchemaVersion at 21 because this corrects finisher exit detection without changing a setting, default, type, section, or meaning.
+
+Version 0.9.4
+Generalized the Execution guard into a Finisher guard that activates for native combat finishers as well as Killing Blow Mastery Executions, while retaining Killing Blow Mastery's explicit lifecycle signal and stale-state fallback.
+Renamed the two Execution settings to Finisher Move Toward Vanilla and Finisher Shoulder Retraction, raised the latter's supported maximum from 0.25 to 1.00 metres, and kept its 0.12 metre default.
+Added an off-by-default Hide Torso Renderer During Finishers option that targets the established semantic Torso renderer with Cloth2 fallback and restores its prior enabled state after the finisher, interruption, plugin disable, unload, or scene transition.
+Reorganized FoA Mod Manager so everyday Head Bob, Animation Guard, and Finisher controls precede uniquely ordered advanced tuning, retraction, rendering, effects, and diagnostic sections; clarified controls overridden by shared guard targeting or forced viewmodel stabilization.
+Advanced ConfigSchemaVersion from 20 to 21 because the Execution settings were renamed and expanded to all finishers. The stale config is backed up and regenerated; the renamed Finisher settings start from their current defaults, while compatible settings with unchanged raw section and key names remain eligible for recovery.
+
 Version 0.9.2
 Added Execution Move Toward Vanilla and Execution Shoulder Retraction controls
 under Advanced - Animation Guards. Executions now smoothly reach the full

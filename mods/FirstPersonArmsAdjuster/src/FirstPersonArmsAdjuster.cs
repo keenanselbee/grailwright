@@ -18,6 +18,7 @@ using Awaken.TG.Assets;
 using Awaken.TG.Main.Heroes;
 using Awaken.TG.Main.Heroes.Combat;
 using Awaken.TG.Main.Heroes.Items;
+using Awaken.TG.Main.Heroes.MovementSystems;
 using Awaken.TG.Main.Settings.Accessibility;
 using Awaken.Utility.LowLevel;
 using Awaken.Utility.LowLevel.Collections;
@@ -41,8 +42,8 @@ using UnityEngine.VFX;
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("First Person Arms Adjuster")]
 [assembly: AssemblyCopyright("Copyright 2026")]
-[assembly: AssemblyVersion("0.9.2.0")]
-[assembly: AssemblyFileVersion("0.9.2.0")]
+[assembly: AssemblyVersion("1.0.4.0")]
+[assembly: AssemblyFileVersion("1.0.4.0")]
 
 namespace FirstPersonArmsAdjuster
 {
@@ -87,7 +88,7 @@ namespace FirstPersonArmsAdjuster
         public const string PluginGuid =
             "ks.tgfoa.first-person-arms-adjuster";
         public const string PluginName = "First Person Arms Adjuster";
-        public const string PluginVersion = "0.9.2";
+        public const string PluginVersion = "1.0.4";
         public const string TrueThirdPersonPluginGuid =
             "kane.tgfoa.true-third-person";
         public const string KillingBlowMasteryPluginGuid =
@@ -95,7 +96,7 @@ namespace FirstPersonArmsAdjuster
         private const string KillingBlowMasteryExecutionVisualApiTypeName =
             "KillingBlowMastery.ExecutionVisualApi";
 
-        private const int ConfigSchemaVersion = 20;
+        private const int ConfigSchemaVersion = 23;
         private const int ConfigRecoveryBaselineSchema = 1;
         private const int SceneTransitionSuspensionFrames = 45;
         private const float FireplaceBlendOutSeconds = 0.25f;
@@ -114,10 +115,24 @@ namespace FirstPersonArmsAdjuster
         private const float DodgeRetractionBlendOutSeconds = 0.20f;
         private const float DodgeRetractionHoldSeconds = 0.12f;
         private const float DodgeActivitySignalGraceSeconds = 0.05f;
-        private const float ExecutionGuardBlendInSeconds = 0.15f;
-        private const float ExecutionGuardBlendOutSeconds = 0.25f;
-        private const float ExecutionNativeStateGraceSeconds = 0.25f;
-        private const int ExecutionPhaseActive = 2;
+        private const float SprintRetractionBlendInSeconds = 0.50f;
+        private const float SprintRetractionBlendOutSeconds = 0.25f;
+        private const float FinisherGuardBlendInSeconds = 0.15f;
+        private const float FinisherGuardBlendOutSeconds = 0.50f;
+        private const float FinisherPreExitLeadSeconds = 0.50f;
+        private const float FinisherPostDeathTimeoutSeconds = 4.0f;
+        private const float FinisherStartTimeoutSeconds = 8.0f;
+        private const float FinisherSpineRetractionWeight = 0.50f;
+        private const float FinisherSpine1RetractionWeight = 0.70f;
+        private const float FinisherSpine2RetractionWeight = 1.00f;
+        private const float FinisherShoulderRetractionWeight = 0.40f;
+        private const float FinisherUpperArmRetractionWeight = 0.20f;
+        private const float FinisherForearmRetractionWeight = 0.075f;
+        private const float FinisherLowerTorsoRetractionWeight = 0.50f;
+        private const float FinisherChestHelperRetractionWeight = 1.00f;
+        private const float FinisherShoulderFixRetractionWeight = 0.40f;
+        private const float FinisherNativeClothRetractionWeight = 0.50f;
+        private const int KillingBlowMasteryExecutionPhaseActive = 2;
         private const float HeadBobSpeedThreshold = 0.05f;
         private const float HeadBobMaximumDeltaTime = 0.05f;
         private const float HeadBobBlendInSeconds = 0.18f;
@@ -183,6 +198,8 @@ namespace FirstPersonArmsAdjuster
             public float ShoulderFixRetractionWeight;
             public float NativeClothRetractionWeight;
             public float TestBoneRetractionWeight;
+            public float FinisherProfileBlend;
+            public float FinisherProfileScale;
             public int TestBoneIndex;
             public int HipsIndex;
             public int LeftBreastBaseIndex;
@@ -208,65 +225,138 @@ namespace FirstPersonArmsAdjuster
             {
                 int boneIndex = StartIndex + index;
                 Bone bone = Bones[boneIndex];
-                float shoulderWeight = 0.0f;
+                float standardShoulderWeight = 0.0f;
                 if (ApplyShoulderRetraction)
                 {
                     if (index == SpineIndex)
                     {
-                        shoulderWeight = SpineRetractionWeight;
+                        standardShoulderWeight = SpineRetractionWeight;
                     }
                     else if (index == Spine1Index)
                     {
-                        shoulderWeight = Spine1RetractionWeight;
+                        standardShoulderWeight = Spine1RetractionWeight;
                     }
                     else if (index == Spine2Index)
                     {
-                        shoulderWeight = Spine2RetractionWeight;
+                        standardShoulderWeight = Spine2RetractionWeight;
                     }
                     else if (index == LeftShoulderIndex)
                     {
-                        shoulderWeight = LeftShoulderRetractionWeight;
+                        standardShoulderWeight =
+                            LeftShoulderRetractionWeight;
                     }
                     else if (index == RightShoulderIndex)
                     {
-                        shoulderWeight = RightShoulderRetractionWeight;
+                        standardShoulderWeight =
+                            RightShoulderRetractionWeight;
                     }
                     else if (index == LeftUpperArmIndex
                         || index == RightUpperArmIndex)
                     {
-                        shoulderWeight = UpperArmRetractionWeight;
+                        standardShoulderWeight =
+                            UpperArmRetractionWeight;
                     }
                     else if (index == LeftForearmIndex
                         || index == RightForearmIndex)
                     {
-                        shoulderWeight = ForearmRetractionWeight;
+                        standardShoulderWeight = ForearmRetractionWeight;
                     }
-                }
-                if (index == TestBoneIndex)
-                {
-                    shoulderWeight += TestBoneRetractionWeight;
                 }
                 if (index == HipsIndex)
                 {
-                    shoulderWeight += LowerTorsoRetractionWeight;
+                    standardShoulderWeight +=
+                        LowerTorsoRetractionWeight;
                 }
                 if (index == LeftBreastBaseIndex
                     || index == RightBreastBaseIndex
                     || index == LeftBreastIndex
                     || index == RightBreastIndex)
                 {
-                    shoulderWeight += ChestHelperRetractionWeight;
+                    standardShoulderWeight +=
+                        ChestHelperRetractionWeight;
                 }
                 if (index == LeftShoulderFixIndex
                     || index == RightShoulderFixIndex)
                 {
-                    shoulderWeight += ShoulderFixRetractionWeight;
+                    standardShoulderWeight +=
+                        ShoulderFixRetractionWeight;
                 }
                 if (NativeClothIndicesContiguous
                     && index >= NativeClothStartIndex
                     && index <= NativeClothEndIndex)
                 {
-                    shoulderWeight += NativeClothRetractionWeight;
+                    standardShoulderWeight +=
+                        NativeClothRetractionWeight;
+                }
+
+                float finisherShoulderWeight = 0.0f;
+                if (index == SpineIndex)
+                {
+                    finisherShoulderWeight =
+                        FinisherSpineRetractionWeight;
+                }
+                else if (index == Spine1Index)
+                {
+                    finisherShoulderWeight =
+                        FinisherSpine1RetractionWeight;
+                }
+                else if (index == Spine2Index)
+                {
+                    finisherShoulderWeight =
+                        FinisherSpine2RetractionWeight;
+                }
+                else if (index == LeftShoulderIndex
+                    || index == RightShoulderIndex)
+                {
+                    finisherShoulderWeight =
+                        FinisherShoulderRetractionWeight;
+                }
+                else if (index == LeftUpperArmIndex
+                    || index == RightUpperArmIndex)
+                {
+                    finisherShoulderWeight =
+                        FinisherUpperArmRetractionWeight;
+                }
+                else if (index == LeftForearmIndex
+                    || index == RightForearmIndex)
+                {
+                    finisherShoulderWeight =
+                        FinisherForearmRetractionWeight;
+                }
+                else if (index == HipsIndex)
+                {
+                    finisherShoulderWeight =
+                        FinisherLowerTorsoRetractionWeight;
+                }
+                else if (index == LeftBreastBaseIndex
+                    || index == RightBreastBaseIndex
+                    || index == LeftBreastIndex
+                    || index == RightBreastIndex)
+                {
+                    finisherShoulderWeight =
+                        FinisherChestHelperRetractionWeight;
+                }
+                else if (index == LeftShoulderFixIndex
+                    || index == RightShoulderFixIndex)
+                {
+                    finisherShoulderWeight =
+                        FinisherShoulderFixRetractionWeight;
+                }
+                else if (NativeClothIndicesContiguous
+                    && index >= NativeClothStartIndex
+                    && index <= NativeClothEndIndex)
+                {
+                    finisherShoulderWeight =
+                        FinisherNativeClothRetractionWeight;
+                }
+
+                float shoulderWeight = math.lerp(
+                    standardShoulderWeight,
+                    finisherShoulderWeight * FinisherProfileScale,
+                    FinisherProfileBlend);
+                if (index == TestBoneIndex)
+                {
+                    shoulderWeight += TestBoneRetractionWeight;
                 }
                 bone.boneTransform.c3 =
                     bone.boneTransform.c3
@@ -331,8 +421,11 @@ namespace FirstPersonArmsAdjuster
         private ConfigEntry<float> _bowDrawMaximumOffsetPercent;
         private ConfigEntry<bool> _useSharedGuardTarget;
         private ConfigEntry<float> _sharedMoveTowardVanillaPercent;
-        private ConfigEntry<float> _executionMoveTowardVanillaPercent;
-        private ConfigEntry<float> _executionShoulderRetraction;
+        private ConfigEntry<float> _finisherMoveTowardVanillaPercent;
+        private ConfigEntry<float> _finisherShoulderRetraction;
+        private ConfigEntry<float> _finisherTorsoEmphasisPercent;
+        private ConfigEntry<bool> _hideTorsoRendererDuringFinishers;
+        private ConfigEntry<float> _sprintShoulderRetraction;
         private ConfigEntry<float> _meleeForwardOffset;
         private ConfigEntry<float> _bowForwardOffset;
         private ConfigEntry<float> _magicForwardOffset;
@@ -368,10 +461,16 @@ namespace FirstPersonArmsAdjuster
         private bool _pendingUseSharedGuardTarget;
         private bool _hasPendingSharedMoveTowardVanillaPercent;
         private float _pendingSharedMoveTowardVanillaPercent;
-        private bool _hasPendingExecutionMoveTowardVanillaPercent;
-        private float _pendingExecutionMoveTowardVanillaPercent;
-        private bool _hasPendingExecutionShoulderRetraction;
-        private float _pendingExecutionShoulderRetraction;
+        private bool _hasPendingFinisherMoveTowardVanillaPercent;
+        private float _pendingFinisherMoveTowardVanillaPercent;
+        private bool _hasPendingFinisherShoulderRetraction;
+        private float _pendingFinisherShoulderRetraction;
+        private bool _hasPendingFinisherTorsoEmphasisPercent;
+        private float _pendingFinisherTorsoEmphasisPercent;
+        private bool _hasPendingHideTorsoRendererDuringFinishers;
+        private bool _pendingHideTorsoRendererDuringFinishers;
+        private bool _hasPendingSprintShoulderRetraction;
+        private float _pendingSprintShoulderRetraction;
         private bool _hasPendingForwardOffset;
         private float _pendingForwardOffset;
         private bool _hasPendingHorizontalOffset;
@@ -542,19 +641,32 @@ namespace FirstPersonArmsAdjuster
         private float _lastDodgeActivitySignalTime = float.NegativeInfinity;
         private bool _dodgeActive;
         private int _dodgeRetractionUpdateFrame = -1;
+        private float _sprintShoulderRetractionBlend;
+        private bool _sprintRetractionActive;
+        private int _sprintRetractionUpdateFrame = -1;
         private MethodInfo _killingBlowMasteryTryGetExecutionVisualStateMethod;
         private float _nextKillingBlowMasteryApiResolveTime;
         private bool _killingBlowMasteryApiUnavailableForSession;
         private bool _killingBlowMasteryApiFailureLogged;
-        private float _executionGuardBlend;
-        private float _executionGuardBlendStart;
-        private float _executionGuardBlendTarget;
-        private float _executionGuardBlendStartedAt;
-        private bool _executionGuardActive;
-        private int _executionGuardSequence;
-        private bool _executionNativeFinisherObserved;
-        private float _executionNativeStateMissingSince = float.NegativeInfinity;
-        private int _executionGuardUpdateFrame = -1;
+        private float _finisherGuardBlend;
+        private float _finisherGuardBlendStart;
+        private float _finisherGuardBlendTarget;
+        private float _finisherGuardBlendStartedAt;
+        private bool _finisherGuardActive;
+        private int _finisherGuardSequence;
+        private bool _finisherSessionTracked;
+        private bool _finisherSignalsSuppressedUntilClear;
+        private bool _finisherNativeStateObserved;
+        private bool _finisherMovementObserved;
+        private bool _finisherMovementActiveLastFrame;
+        private bool _finisherPreExitBlendStarted;
+        private float _finisherSessionStartedAt = float.NegativeInfinity;
+        private bool _finisherTargetDeathLatched;
+        private float _finisherTargetDeathObservedAt = float.NegativeInfinity;
+        private int _finisherGuardUpdateFrame = -1;
+        private string _finisherGuardDiagnosticSignature;
+        private KandraRenderer _finisherHiddenTorsoRenderer;
+        private bool _finisherHiddenTorsoRendererWasEnabled;
         private float _sheathingOffsetBlend = 1.0f;
         private int _sheathingBlendUpdateFrame = -1;
         private bool _sheathingActive;
@@ -695,14 +807,16 @@ namespace FirstPersonArmsAdjuster
             // body displaced during gameplay or physics updates.
             RestoreHeadBob();
             RestoreRenderOffset();
+            UpdateFinisherGuardBlend();
+            UpdateSprintShoulderRetractionBlend();
             UpdateTorsoRendererRetractionRig();
+            UpdateFinisherTorsoRendererVisibility();
             UpdateHeadBob();
             UpdateFireplaceOffsetBlend();
             UpdateBowDrawGuardBlend();
             UpdateHeldMeleeOffsetBlend();
             UpdateSprintAttackOffsetBlend();
             UpdateDodgeShoulderRetractionBlend();
-            UpdateExecutionGuardBlend();
             UpdateSheathingOffsetBlend();
         }
 
@@ -783,6 +897,7 @@ namespace FirstPersonArmsAdjuster
 
         private void ClearSceneCaches()
         {
+            RestoreFinisherTorsoRendererVisibility();
             CancelPendingTorsoRendererRigSwap();
             RestoreAttachedEffectOffsets();
             _lastReportedRoot = null;
@@ -832,15 +947,26 @@ namespace FirstPersonArmsAdjuster
             _lastDodgeActivitySignalTime = float.NegativeInfinity;
             _dodgeActive = false;
             _dodgeRetractionUpdateFrame = -1;
-            _executionGuardBlend = 0.0f;
-            _executionGuardBlendStart = 0.0f;
-            _executionGuardBlendTarget = 0.0f;
-            _executionGuardBlendStartedAt = 0.0f;
-            _executionGuardActive = false;
-            _executionGuardSequence = 0;
-            _executionNativeFinisherObserved = false;
-            _executionNativeStateMissingSince = float.NegativeInfinity;
-            _executionGuardUpdateFrame = -1;
+            _sprintShoulderRetractionBlend = 0.0f;
+            _sprintRetractionActive = false;
+            _sprintRetractionUpdateFrame = -1;
+            _finisherGuardBlend = 0.0f;
+            _finisherGuardBlendStart = 0.0f;
+            _finisherGuardBlendTarget = 0.0f;
+            _finisherGuardBlendStartedAt = 0.0f;
+            _finisherGuardActive = false;
+            _finisherGuardSequence = 0;
+            _finisherSessionTracked = false;
+            _finisherSignalsSuppressedUntilClear = false;
+            _finisherNativeStateObserved = false;
+            _finisherMovementObserved = false;
+            _finisherMovementActiveLastFrame = false;
+            _finisherPreExitBlendStarted = false;
+            _finisherSessionStartedAt = float.NegativeInfinity;
+            _finisherTargetDeathLatched = false;
+            _finisherTargetDeathObservedAt = float.NegativeInfinity;
+            _finisherGuardUpdateFrame = -1;
+            _finisherGuardDiagnosticSignature = null;
             _sheathingOffsetBlend = 1.0f;
             _sheathingBlendUpdateFrame = -1;
             _sheathingActive = false;
@@ -1266,6 +1392,51 @@ namespace FirstPersonArmsAdjuster
             }
         }
 
+        private void UpdateSprintShoulderRetractionBlend()
+        {
+            if (_sprintRetractionUpdateFrame == Time.frameCount)
+            {
+                return;
+            }
+
+            _sprintRetractionUpdateFrame = Time.frameCount;
+            Hero hero = Hero.Current;
+            bool active = isActiveAndEnabled
+                && _enabled != null
+                && _enabled.Value
+                && _enableAnimationGuards != null
+                && _enableAnimationGuards.Value
+                && _sprintShoulderRetraction != null
+                && _sprintShoulderRetraction.Value > 0.0f
+                && hero != null
+                && !Hero.TppActive
+                && hero.IsSprinting;
+            float target = active ? 1.0f : 0.0f;
+            float duration = target
+                    > _sprintShoulderRetractionBlend
+                ? SprintRetractionBlendInSeconds
+                : SprintRetractionBlendOutSeconds;
+            float maxDelta = duration <= 0.0f
+                ? 1.0f
+                : Time.unscaledDeltaTime / duration;
+            _sprintShoulderRetractionBlend = Mathf.MoveTowards(
+                _sprintShoulderRetractionBlend,
+                target,
+                maxDelta);
+
+            if (active != _sprintRetractionActive)
+            {
+                _sprintRetractionActive = active;
+                if (_diagnostics != null && _diagnostics.Value)
+                {
+                    Logger.LogInfo(
+                        active
+                            ? "Fading shoulder retraction toward the configured sprint target over 0.5 seconds."
+                            : "Restoring configured shoulder retraction over 0.25 seconds after sprinting ended.");
+                }
+            }
+        }
+
         internal void NotifyDodgeActivity()
         {
             _lastDodgeActivitySignalTime = Time.unscaledTime;
@@ -1278,94 +1449,333 @@ namespace FirstPersonArmsAdjuster
                 && state <= HeroStateType.DashBackRight;
         }
 
-        private void UpdateExecutionGuardBlend()
+        private void UpdateFinisherGuardBlend()
         {
-            if (_executionGuardUpdateFrame == Time.frameCount)
+            if (_finisherGuardUpdateFrame == Time.frameCount)
             {
                 return;
             }
 
-            _executionGuardUpdateFrame = Time.frameCount;
+            _finisherGuardUpdateFrame = Time.frameCount;
             int sequence = 0;
             bool targetDeathConfirmed = false;
-            bool apiActive = _enableAnimationGuards != null
-                && _enableAnimationGuards.Value
-                && TryReadExecutionVisualState(
+            bool guardsEnabled = _enableAnimationGuards != null
+                && _enableAnimationGuards.Value;
+            bool nativeFinisherActive = guardsEnabled
+                && IsNativeFinisherStateActive(Hero.Current);
+            bool killingBlowMasteryActive = guardsEnabled
+                && TryReadKillingBlowMasteryExecutionVisualState(
                     out sequence,
                     out targetDeathConfirmed);
-            if (apiActive && sequence != _executionGuardSequence)
+            Hero hero = Hero.Current;
+            bool finisherMovementActive = guardsEnabled
+                && hero != null
+                && hero.MovementSystem is FinisherMovement;
+            bool finisherMovementStarted = finisherMovementActive
+                && !_finisherMovementActiveLastFrame;
+            bool rawSignalsActive = nativeFinisherActive
+                || killingBlowMasteryActive
+                || finisherMovementActive;
+            bool newKillingBlowMasterySequence =
+                killingBlowMasteryActive
+                && sequence != 0
+                && sequence != _finisherGuardSequence;
+
+            if (newKillingBlowMasterySequence
+                || (!_finisherSessionTracked
+                    && rawSignalsActive
+                    && (!_finisherSignalsSuppressedUntilClear
+                        || finisherMovementStarted)))
             {
-                _executionGuardSequence = sequence;
-                _executionNativeFinisherObserved = false;
-                _executionNativeStateMissingSince =
+                BeginFinisherSession(
+                    sequence,
+                    nativeFinisherActive,
+                    finisherMovementActive,
+                    targetDeathConfirmed);
+            }
+            else if (_finisherSignalsSuppressedUntilClear
+                && !rawSignalsActive)
+            {
+                _finisherSignalsSuppressedUntilClear = false;
+                _finisherNativeStateObserved = false;
+                _finisherMovementObserved = false;
+                _finisherTargetDeathLatched = false;
+                _finisherTargetDeathObservedAt =
                     float.NegativeInfinity;
             }
 
-            bool nativeFinisherActive = apiActive
-                && IsNativeFinisherStateActive(Hero.Current);
-            if (nativeFinisherActive)
+            if (_finisherSessionTracked)
             {
-                _executionNativeFinisherObserved = true;
-                _executionNativeStateMissingSince =
-                    float.NegativeInfinity;
-            }
-            else if (apiActive
-                && targetDeathConfirmed
-                && _executionNativeFinisherObserved
-                && float.IsNegativeInfinity(
-                    _executionNativeStateMissingSince))
-            {
-                _executionNativeStateMissingSince = Time.unscaledTime;
+                _finisherNativeStateObserved =
+                    _finisherNativeStateObserved
+                    || nativeFinisherActive;
+                _finisherMovementObserved =
+                    _finisherMovementObserved
+                    || finisherMovementActive;
+                if (targetDeathConfirmed
+                    && !_finisherTargetDeathLatched)
+                {
+                    _finisherTargetDeathLatched = true;
+                    _finisherTargetDeathObservedAt =
+                        Time.unscaledTime;
+                }
             }
 
-            bool nativeStateTimedOut = apiActive
-                && targetDeathConfirmed
-                && _executionNativeFinisherObserved
+            float finisherRemainingDuration = float.PositiveInfinity;
+            bool finisherTimingAvailable = _finisherSessionTracked
+                && finisherMovementActive
+                && TryGetActiveFinisherRemainingDuration(
+                    hero,
+                    out finisherRemainingDuration);
+            if (!_finisherPreExitBlendStarted
+                && finisherTimingAvailable
+                && finisherRemainingDuration
+                    <= FinisherPreExitLeadSeconds)
+            {
+                _finisherPreExitBlendStarted = true;
+                if (_diagnostics != null && _diagnostics.Value)
+                {
+                    Logger.LogInfo(
+                        "Beginning the finisher return before animation completion: remainingDuration="
+                        + finisherRemainingDuration.ToString(
+                            "F3",
+                            CultureInfo.InvariantCulture)
+                        + "s, blendDuration="
+                        + FinisherGuardBlendOutSeconds.ToString(
+                            "F3",
+                            CultureInfo.InvariantCulture)
+                        + "s.");
+                }
+            }
+
+            bool postDeathTimedOut = _finisherSessionTracked
+                && _finisherTargetDeathLatched
                 && !float.IsNegativeInfinity(
-                    _executionNativeStateMissingSince)
+                    _finisherTargetDeathObservedAt)
                 && Time.unscaledTime
-                    - _executionNativeStateMissingSince
-                    >= ExecutionNativeStateGraceSeconds;
-            bool active = apiActive && !nativeStateTimedOut;
-            float target = active ? 1.0f : 0.0f;
+                    - _finisherTargetDeathObservedAt
+                    >= FinisherPostDeathTimeoutSeconds;
+            bool startTimedOut = _finisherSessionTracked
+                && !float.IsNegativeInfinity(
+                    _finisherSessionStartedAt)
+                && Time.unscaledTime
+                    - _finisherSessionStartedAt
+                    >= FinisherStartTimeoutSeconds;
+            string endReason = null;
+            if (_finisherSessionTracked)
+            {
+                if (postDeathTimedOut)
+                {
+                    endReason = "post-death safety timeout";
+                }
+                else if (startTimedOut)
+                {
+                    endReason = "start-based safety timeout";
+                }
+                else if (_finisherMovementObserved
+                    && !finisherMovementActive)
+                {
+                    endReason = "FinisherMovement ended";
+                }
+                else if (!_finisherMovementObserved
+                    && _finisherNativeStateObserved
+                    && !nativeFinisherActive
+                    && !killingBlowMasteryActive)
+                {
+                    endReason = "native Finisher signal ended";
+                }
+                else if (!_finisherMovementObserved
+                    && !_finisherNativeStateObserved
+                    && !killingBlowMasteryActive)
+                {
+                    endReason = "KBM-only lifecycle completed";
+                }
+            }
+            if (endReason != null)
+            {
+                EndFinisherSession(endReason, rawSignalsActive);
+            }
+
+            bool active = _finisherSessionTracked;
+            ReportFinisherGuardDecision(
+                sequence,
+                nativeFinisherActive,
+                killingBlowMasteryActive,
+                finisherMovementActive,
+                targetDeathConfirmed,
+                postDeathTimedOut,
+                startTimedOut,
+                endReason,
+                active);
+            _finisherMovementActiveLastFrame =
+                finisherMovementActive;
+            float target = active && !_finisherPreExitBlendStarted
+                ? 1.0f
+                : 0.0f;
             if (!Mathf.Approximately(
                     target,
-                    _executionGuardBlendTarget))
+                    _finisherGuardBlendTarget))
             {
-                _executionGuardBlendStart = _executionGuardBlend;
-                _executionGuardBlendTarget = target;
-                _executionGuardBlendStartedAt = Time.unscaledTime;
+                _finisherGuardBlendStart = _finisherGuardBlend;
+                _finisherGuardBlendTarget = target;
+                _finisherGuardBlendStartedAt = Time.unscaledTime;
             }
 
-            float duration = _executionGuardBlendTarget
-                    > _executionGuardBlendStart
-                ? ExecutionGuardBlendInSeconds
-                : ExecutionGuardBlendOutSeconds;
+            float duration = _finisherGuardBlendTarget
+                    > _finisherGuardBlendStart
+                ? FinisherGuardBlendInSeconds
+                : FinisherGuardBlendOutSeconds;
             float progress = duration <= 0.0f
                 ? 1.0f
                 : Mathf.Clamp01(
                     (Time.unscaledTime
-                        - _executionGuardBlendStartedAt)
+                        - _finisherGuardBlendStartedAt)
                     / duration);
             float easedProgress = progress
                 * progress
                 * (3.0f - (2.0f * progress));
-            _executionGuardBlend = Mathf.LerpUnclamped(
-                _executionGuardBlendStart,
-                _executionGuardBlendTarget,
+            _finisherGuardBlend = Mathf.LerpUnclamped(
+                _finisherGuardBlendStart,
+                _finisherGuardBlendTarget,
                 easedProgress);
 
-            if (active != _executionGuardActive)
+            if (active != _finisherGuardActive)
             {
-                _executionGuardActive = active;
+                _finisherGuardActive = active;
                 if (_diagnostics != null && _diagnostics.Value)
                 {
                     Logger.LogInfo(
                         active
-                            ? "Blending the execution viewmodel toward its configured vanilla-offset target with additional shoulder retraction."
-                            : "Restoring the configured viewmodel after the execution guard.");
+                            ? "Blending the finisher viewmodel toward its configured vanilla-offset target with additional shoulder retraction."
+                            : "Restoring the configured viewmodel after the finisher guard.");
                 }
             }
+        }
+
+        private void BeginFinisherSession(
+            int sequence,
+            bool nativeFinisherActive,
+            bool finisherMovementActive,
+            bool targetDeathConfirmed)
+        {
+            _finisherSessionTracked = true;
+            _finisherSignalsSuppressedUntilClear = false;
+            _finisherGuardSequence = sequence;
+            _finisherNativeStateObserved = nativeFinisherActive;
+            _finisherMovementObserved = finisherMovementActive;
+            _finisherPreExitBlendStarted = false;
+            _finisherSessionStartedAt = Time.unscaledTime;
+            _finisherTargetDeathLatched = targetDeathConfirmed;
+            _finisherTargetDeathObservedAt = targetDeathConfirmed
+                ? Time.unscaledTime
+                : float.NegativeInfinity;
+            _finisherGuardDiagnosticSignature = null;
+        }
+
+        private void EndFinisherSession(
+            string reason,
+            bool rawSignalsActive)
+        {
+            _finisherSessionTracked = false;
+            _finisherSignalsSuppressedUntilClear = rawSignalsActive;
+            if (_diagnostics != null && _diagnostics.Value)
+            {
+                Logger.LogInfo(
+                    "Finisher presentation session ended: reason="
+                    + reason
+                    + ", staleSignalsSuppressed="
+                    + rawSignalsActive
+                    + ".");
+            }
+        }
+
+        private void ReportFinisherGuardDecision(
+            int sequence,
+            bool nativeFinisherActive,
+            bool killingBlowMasteryActive,
+            bool finisherMovementActive,
+            bool targetDeathConfirmed,
+            bool postDeathTimedOut,
+            bool startTimedOut,
+            string endReason,
+            bool active)
+        {
+            if (_diagnostics == null || !_diagnostics.Value)
+            {
+                return;
+            }
+
+            string signature = sequence.ToString(
+                    CultureInfo.InvariantCulture)
+                + "|"
+                + nativeFinisherActive
+                + "|"
+                + killingBlowMasteryActive
+                + "|"
+                + finisherMovementActive
+                + "|"
+                + targetDeathConfirmed
+                + "|"
+                + _finisherSessionTracked
+                + "|"
+                + _finisherSignalsSuppressedUntilClear
+                + "|"
+                + _finisherTargetDeathLatched
+                + "|"
+                + _finisherNativeStateObserved
+                + "|"
+                + _finisherMovementObserved
+                + "|"
+                + _finisherPreExitBlendStarted
+                + "|"
+                + postDeathTimedOut
+                + "|"
+                + startTimedOut
+                + "|"
+                + (endReason ?? "none")
+                + "|"
+                + active;
+            if (string.Equals(
+                    signature,
+                    _finisherGuardDiagnosticSignature,
+                    StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _finisherGuardDiagnosticSignature = signature;
+            Logger.LogInfo(
+                "Finisher guard decision: sequence="
+                + sequence.ToString(CultureInfo.InvariantCulture)
+                + ", native="
+                + nativeFinisherActive
+                + ", kbm="
+                + killingBlowMasteryActive
+                + ", movement="
+                + finisherMovementActive
+                + ", targetDeath="
+                + targetDeathConfirmed
+                + ", session="
+                + _finisherSessionTracked
+                + ", suppressed="
+                + _finisherSignalsSuppressedUntilClear
+                + ", deathLatched="
+                + _finisherTargetDeathLatched
+                + ", nativeObserved="
+                + _finisherNativeStateObserved
+                + ", movementObserved="
+                + _finisherMovementObserved
+                + ", preExitBlend="
+                + _finisherPreExitBlendStarted
+                + ", postDeathTimedOut="
+                + postDeathTimedOut
+                + ", startTimedOut="
+                + startTimedOut
+                + ", endReason="
+                + (endReason ?? "none")
+                + ", active="
+                + active
+                + ".");
         }
 
         private static bool IsNativeFinisherStateActive(Hero hero)
@@ -1379,9 +1789,8 @@ namespace FirstPersonArmsAdjuster
                 in hero.Elements<HeroAnimatorSubstateMachine>())
             {
                 if (fsm != null
-                    && (fsm.CurrentStateType == HeroStateType.Finisher
-                        || fsm.CurrentStateToEnterType
-                            == HeroStateType.Finisher))
+                    && fsm.IsLayerActive
+                    && fsm.CurrentStateType == HeroStateType.Finisher)
                 {
                     return true;
                 }
@@ -1389,7 +1798,54 @@ namespace FirstPersonArmsAdjuster
             return false;
         }
 
-        private bool TryReadExecutionVisualState(
+        private static bool TryGetActiveFinisherRemainingDuration(
+            Hero hero,
+            out float remainingDuration)
+        {
+            remainingDuration = float.PositiveInfinity;
+            if (hero == null || Time.timeScale <= 0.0001f)
+            {
+                return false;
+            }
+
+            bool found = false;
+            foreach (HeroAnimatorSubstateMachine fsm
+                in hero.Elements<HeroAnimatorSubstateMachine>())
+            {
+                if (fsm == null
+                    || !fsm.IsLayerActive
+                    || fsm.CurrentStateType != HeroStateType.Finisher
+                    || fsm.CurrentAnimatorState == null)
+                {
+                    continue;
+                }
+
+                var currentState = fsm.CurrentAnimatorState.CurrentState;
+                if (currentState == null
+                    || !currentState.IsValid
+                    || !currentState.IsPlaying)
+                {
+                    continue;
+                }
+
+                float candidate = currentState.RemainingDuration
+                    / Time.timeScale;
+                if (candidate <= 0.0f
+                    || float.IsNaN(candidate)
+                    || float.IsInfinity(candidate))
+                {
+                    continue;
+                }
+
+                remainingDuration = Mathf.Min(
+                    remainingDuration,
+                    candidate);
+                found = true;
+            }
+            return found;
+        }
+
+        private bool TryReadKillingBlowMasteryExecutionVisualState(
             out int sequence,
             out bool targetDeathConfirmed)
         {
@@ -1419,7 +1875,7 @@ namespace FirstPersonArmsAdjuster
                     CultureInfo.InvariantCulture);
                 targetDeathConfirmed = arguments[4] is bool
                     && (bool)arguments[4];
-                return phase == ExecutionPhaseActive
+                return phase == KillingBlowMasteryExecutionPhaseActive
                     && arguments[2] != null;
             }
             catch (Exception exception)
@@ -1475,12 +1931,12 @@ namespace FirstPersonArmsAdjuster
             if (apiVersionField == null
                 || !object.Equals(
                     apiVersionField.GetRawConstantValue(),
-                    1)
+                    2)
                 || tryGetStateMethod == null)
             {
                 _killingBlowMasteryApiUnavailableForSession = true;
                 LogKillingBlowMasteryApiFailure(
-                    "Killing Blow Mastery is loaded without execution-visual API v1; the execution guard is unavailable.");
+                    "Killing Blow Mastery is loaded without execution-visual API v2; its finisher integration is unavailable.");
                 return false;
             }
 
@@ -1489,7 +1945,7 @@ namespace FirstPersonArmsAdjuster
             if (_diagnostics != null && _diagnostics.Value)
             {
                 Logger.LogInfo(
-                    "Killing Blow Mastery execution-guard integration is active.");
+                    "Killing Blow Mastery finisher integration is active.");
             }
             return true;
         }
@@ -2185,6 +2641,7 @@ namespace FirstPersonArmsAdjuster
             int shoulderRigCount = 0;
             int shoulderBoneCount = 0;
             int torsoRendererBoneCount = 0;
+            int finisherTorsoProfileBoneCount = 0;
             float spineRetractionWeight = GetRetractionWeight(
                 _spineRetractionPercent,
                 DefaultShoulderSpineRetractionWeight);
@@ -2226,6 +2683,15 @@ namespace FirstPersonArmsAdjuster
                 _torsoRendererRetractionPercent,
                 1.0f,
                 400.0f);
+            float finisherProfileBlend = Mathf.Clamp01(
+                _finisherGuardBlend);
+            float finisherProfileScale =
+                _finisherTorsoEmphasisPercent == null
+                    ? 1.0f
+                    : Mathf.Clamp(
+                        _finisherTorsoEmphasisPercent.Value,
+                        0.0f,
+                        200.0f) / 100.0f;
             float testBoneRetractionWeight = GetRetractionWeight(
                 _testBoneRetractionPercent,
                 0.0f,
@@ -2258,10 +2724,14 @@ namespace FirstPersonArmsAdjuster
 
                 ShoulderBoneProfile shoulderProfile =
                     GetShoulderBoneProfile(rig);
+                bool useFinisherTorsoProfile =
+                    rig == _torsoRetractionDedicatedRig
+                    && finisherProfileBlend > 0.001f;
                 float3 rendererRetraction =
                     rig == _torsoRetractionDedicatedRig
                         ? shoulderRetraction
                             * torsoRendererRetractionWeight
+                            * (1.0f - finisherProfileBlend)
                         : float3.zero;
                 bool applyShoulderRetraction =
                     math.lengthsq(shoulderRetraction) > 0.00000001f
@@ -2303,6 +2773,10 @@ namespace FirstPersonArmsAdjuster
                         nativeClothRetractionWeight,
                     TestBoneRetractionWeight =
                         testBoneRetractionWeight,
+                    FinisherProfileBlend = useFinisherTorsoProfile
+                        ? finisherProfileBlend
+                        : 0.0f,
+                    FinisherProfileScale = finisherProfileScale,
                     TestBoneIndex = shoulderProfile.TestBoneIndex,
                     HipsIndex = shoulderProfile.HipsIndex,
                     LeftBreastBaseIndex =
@@ -2342,6 +2816,17 @@ namespace FirstPersonArmsAdjuster
                 if (math.lengthsq(rendererRetraction) > 0.00000001f)
                 {
                     torsoRendererBoneCount += length;
+                }
+                if (useFinisherTorsoProfile
+                    && math.lengthsq(shoulderRetraction)
+                        > 0.00000001f)
+                {
+                    finisherTorsoProfileBoneCount +=
+                        shoulderProfile.AffectedBoneCount
+                        + (shoulderProfile.HipsIndex >= 0 ? 1 : 0)
+                        + shoulderProfile.ChestHelperBoneCount
+                        + shoulderProfile.ShoulderFixBoneCount
+                        + shoulderProfile.NativeClothBoneCount;
                 }
                 if (applyShoulderRetraction)
                 {
@@ -2383,7 +2868,8 @@ namespace FirstPersonArmsAdjuster
                 _torsoRetractionDedicatedRig == null
                     ? float3.zero
                     : shoulderRetraction
-                        * torsoRendererRetractionWeight;
+                        * torsoRendererRetractionWeight
+                        * (1.0f - finisherProfileBlend);
             int cullingRendererCount =
                 ApplyKandraCullingOffset(
                     translation,
@@ -2392,6 +2878,7 @@ namespace FirstPersonArmsAdjuster
                 shoulderRigCount,
                 shoulderBoneCount,
                 torsoRendererBoneCount,
+                finisherTorsoProfileBoneCount,
                 rigCount);
             if (_diagnostics.Value
                 && _lastReportedKandraBodyData != bodyData)
@@ -2515,10 +3002,19 @@ namespace FirstPersonArmsAdjuster
 
         private void UpdateTorsoRendererRetractionRig()
         {
+            bool shoulderRetractionRequested = _shoulderRetraction != null
+                && _shoulderRetraction.Value > 0.0f;
+            shoulderRetractionRequested = shoulderRetractionRequested
+                || (_finisherGuardBlend > 0.001f
+                    && _finisherShoulderRetraction != null
+                    && _finisherShoulderRetraction.Value > 0.0f);
+            shoulderRetractionRequested = shoulderRetractionRequested
+                || (_sprintShoulderRetractionBlend > 0.001f
+                    && _sprintShoulderRetraction != null
+                    && _sprintShoulderRetraction.Value > 0.0f);
             bool requested = _enabled != null
                 && _enabled.Value
-                && _shoulderRetraction != null
-                && _shoulderRetraction.Value > 0.0f
+                && shoulderRetractionRequested
                 && GetRetractionWeight(
                     _torsoRendererRetractionPercent,
                     1.0f,
@@ -2657,6 +3153,92 @@ namespace FirstPersonArmsAdjuster
                 }
             }
             return cloth2Fallback;
+        }
+
+        private void UpdateFinisherTorsoRendererVisibility()
+        {
+            bool requested = isActiveAndEnabled
+                && !OffsetsSuspended()
+                && _enabled != null
+                && _enabled.Value
+                && _enableAnimationGuards != null
+                && _enableAnimationGuards.Value
+                && _hideTorsoRendererDuringFinishers != null
+                && _hideTorsoRendererDuringFinishers.Value
+                && (_finisherGuardActive
+                    || _finisherGuardBlend > 0.001f);
+            Hero hero = Hero.Current;
+            requested = requested
+                && hero != null
+                && !Hero.TppActive;
+
+            KandraRenderer target = null;
+            if (requested)
+            {
+                VHeroController controller = hero.VHeroController;
+                HeroBodyData bodyData = controller == null
+                    ? null
+                    : controller.BodyData;
+                if (bodyData != null)
+                {
+                    RefreshKandraRigs(bodyData);
+                    target = _torsoRetractionRenderer
+                        ?? FindTorsoRenderer(_cachedKandraRenderers);
+                    if (target == _pendingTorsoRetractionRenderer)
+                    {
+                        target = null;
+                    }
+                }
+            }
+
+            if (_finisherHiddenTorsoRenderer != null
+                && (!requested
+                    || _finisherHiddenTorsoRenderer != target))
+            {
+                RestoreFinisherTorsoRendererVisibility();
+            }
+            if (!requested
+                || target == null
+                || _finisherHiddenTorsoRenderer == target)
+            {
+                return;
+            }
+
+            _finisherHiddenTorsoRenderer = target;
+            _finisherHiddenTorsoRendererWasEnabled = target.enabled;
+            if (_finisherHiddenTorsoRendererWasEnabled)
+            {
+                target.enabled = false;
+            }
+            if (_diagnostics != null && _diagnostics.Value)
+            {
+                Logger.LogInfo(
+                    "Finisher torso renderer hidden: "
+                    + GetTransformPath(target.transform)
+                    + ".");
+            }
+        }
+
+        private void RestoreFinisherTorsoRendererVisibility()
+        {
+            KandraRenderer renderer = _finisherHiddenTorsoRenderer;
+            bool rendererWasEnabled =
+                _finisherHiddenTorsoRendererWasEnabled;
+            _finisherHiddenTorsoRenderer = null;
+            _finisherHiddenTorsoRendererWasEnabled = false;
+            if (renderer != null
+                && rendererWasEnabled
+                && !renderer.enabled)
+            {
+                renderer.enabled = true;
+                if (_diagnostics != null && _diagnostics.Value)
+                {
+                    Logger.LogInfo(
+                        "Finisher torso renderer restored: "
+                        + GetTransformPath(renderer.transform)
+                        + ".");
+                }
+            }
         }
 
         private void CompleteTorsoRendererRigSwap()
@@ -3045,12 +3627,16 @@ namespace FirstPersonArmsAdjuster
             int affectedRigCount,
             int affectedBoneCount,
             int torsoRendererBoneCount,
+            int finisherTorsoProfileBoneCount,
             int totalRigCount)
         {
             if (_diagnostics == null
                 || !_diagnostics.Value
                 || _shoulderRetraction == null
-                || _shoulderRetraction.Value <= 0.0f
+                || (_shoulderRetraction.Value <= 0.0f
+                    && _dodgeShoulderRetractionBlend <= 0.001f
+                    && _finisherGuardBlend <= 0.001f
+                    && _sprintShoulderRetractionBlend <= 0.001f)
                 || Time.unscaledTime
                     < _nextShoulderRetractionDiagnosticTime)
             {
@@ -3072,6 +3658,20 @@ namespace FirstPersonArmsAdjuster
                 + _dodgeShoulderRetractionBlend.ToString(
                     "0.###",
                     CultureInfo.InvariantCulture)
+                + "; sprintBlend="
+                + _sprintShoulderRetractionBlend.ToString(
+                    "0.###",
+                    CultureInfo.InvariantCulture)
+                + "; finisherProfile="
+                + _finisherGuardBlend.ToString(
+                    "0.###",
+                    CultureInfo.InvariantCulture)
+                + "@"
+                + (_finisherTorsoEmphasisPercent == null
+                    ? 100.0f
+                    : _finisherTorsoEmphasisPercent.Value).ToString(
+                        "0.###",
+                        CultureInfo.InvariantCulture)
                 + "; worldOffset="
                 + FormatVector3(
                     _currentShoulderRetractionWorldOffset)
@@ -3086,6 +3686,9 @@ namespace FirstPersonArmsAdjuster
                     CultureInfo.InvariantCulture)
                 + "; torsoRendererBones="
                 + torsoRendererBoneCount.ToString(
+                    CultureInfo.InvariantCulture)
+                + "; finisherTorsoProfileBones="
+                + finisherTorsoProfileBoneCount.ToString(
                     CultureInfo.InvariantCulture)
                 + "; torsoRendererMatched="
                 + (_torsoRetractionRenderer != null).ToString(
@@ -4691,7 +5294,9 @@ namespace FirstPersonArmsAdjuster
             UpdateHeldMeleeOffsetBlend();
             UpdateSprintAttackOffsetBlend();
             UpdateDodgeShoulderRetractionBlend();
-            UpdateExecutionGuardBlend();
+            UpdateFinisherGuardBlend();
+            UpdateSprintShoulderRetractionBlend();
+            UpdateFinisherTorsoRendererVisibility();
             UpdateSheathingOffsetBlend();
             float configuredForwardOffset =
                 GetEffectiveForwardOffset(hero);
@@ -4718,11 +5323,11 @@ namespace FirstPersonArmsAdjuster
             bool useSharedGuardTarget =
                 TryGetSharedAnimationGuardStrength(
                     out sharedGuardStrength);
-            float executionMoveTowardVanillaStrength =
-                _executionMoveTowardVanillaPercent == null
+            float finisherMoveTowardVanillaStrength =
+                _finisherMoveTowardVanillaPercent == null
                     ? 1.0f
                     : Mathf.Clamp01(
-                        _executionMoveTowardVanillaPercent.Value
+                        _finisherMoveTowardVanillaPercent.Value
                             / 100.0f);
             float retainedScale;
             Vector3 heldCorrection;
@@ -4742,8 +5347,8 @@ namespace FirstPersonArmsAdjuster
                     Mathf.Max(
                         (1.0f - _sheathingOffsetBlend)
                             * sharedGuardStrength,
-                        _executionGuardBlend
-                            * executionMoveTowardVanillaStrength));
+                        _finisherGuardBlend
+                            * finisherMoveTowardVanillaStrength));
                 retainedScale = 1.0f - Mathf.Clamp01(
                     strongestMoveTowardVanilla);
                 heldCorrection = Vector3.zero;
@@ -4773,8 +5378,8 @@ namespace FirstPersonArmsAdjuster
                 * (useSharedGuardTarget
                     ? 1.0f
                     : 1.0f
-                        - (_executionGuardBlend
-                            * executionMoveTowardVanillaStrength));
+                        - (_finisherGuardBlend
+                            * finisherMoveTowardVanillaStrength));
             ReportAnimationGuardOffsetDiagnostics(
                 configuredOffset,
                 effectiveOffset,
@@ -4800,7 +5405,8 @@ namespace FirstPersonArmsAdjuster
                 || _sheathingOffsetBlend < 0.999f
                 || _bowDrawGuardBlend > 0.001f
                 || _dodgeShoulderRetractionBlend > 0.001f
-                || _executionGuardBlend > 0.001f
+                || _sprintShoulderRetractionBlend > 0.001f
+                || _finisherGuardBlend > 0.001f
                 || _fireplaceOffsetBlend < 0.999f;
             float now = Time.unscaledTime;
             bool changed = guardActive
@@ -4831,8 +5437,12 @@ namespace FirstPersonArmsAdjuster
                 + _heldMeleeMitigationBlend.ToString(
                     "0.###",
                     CultureInfo.InvariantCulture)
-                + ", sprint="
+                + ", sprintAttack="
                 + _sprintAttackOffsetBlend.ToString(
+                    "0.###",
+                    CultureInfo.InvariantCulture)
+                + ", sprintRetraction="
+                + _sprintShoulderRetractionBlend.ToString(
                     "0.###",
                     CultureInfo.InvariantCulture)
                 + ", sheathing="
@@ -4847,8 +5457,8 @@ namespace FirstPersonArmsAdjuster
                 + _dodgeShoulderRetractionBlend.ToString(
                     "0.###",
                     CultureInfo.InvariantCulture)
-                + ", execution="
-                + _executionGuardBlend.ToString(
+                + ", finisher="
+                + _finisherGuardBlend.ToString(
                     "0.###",
                     CultureInfo.InvariantCulture)
                 + ", fireplace="
@@ -4973,20 +5583,33 @@ namespace FirstPersonArmsAdjuster
                     configuredShoulderRetraction,
                     DodgeRetractionMaximumMeters,
                     dodgeRetractionProgress);
-                float executionShoulderRetraction = Mathf.Lerp(
+                float finisherShoulderRetraction = Mathf.Lerp(
                     configuredShoulderRetraction,
                     Mathf.Max(
                         configuredShoulderRetraction,
-                        _executionShoulderRetraction == null
+                        _finisherShoulderRetraction == null
                             ? 0.12f
                             : Mathf.Clamp(
-                                _executionShoulderRetraction.Value,
+                                _finisherShoulderRetraction.Value,
                                 0.0f,
-                                0.25f)),
-                    _executionGuardBlend);
+                                1.0f)),
+                    _finisherGuardBlend);
+                float sprintShoulderRetraction = Mathf.Lerp(
+                    configuredShoulderRetraction,
+                    Mathf.Max(
+                        configuredShoulderRetraction,
+                        _sprintShoulderRetraction == null
+                            ? 0.12f
+                            : Mathf.Clamp(
+                                _sprintShoulderRetraction.Value,
+                                0.0f,
+                                1.0f)),
+                    _sprintShoulderRetractionBlend);
                 _currentShoulderRetractionMeters = Mathf.Max(
                     dodgeShoulderRetraction,
-                    executionShoulderRetraction);
+                    Mathf.Max(
+                        finisherShoulderRetraction,
+                        sprintShoulderRetraction));
                 _currentShoulderRetractionWorldOffset =
                     visualBasis.TransformVector(
                         new Vector3(
@@ -5645,7 +6268,7 @@ namespace FirstPersonArmsAdjuster
                 "UseCategoryForwardOffsets",
                 true,
                 new ConfigDescription(
-                    "Uses separate depth offsets for melee weapons, bows, and magic. When off, all equipment uses General / Unarmed Depth Offset. Changes apply immediately.",
+                    "Uses separate depth offsets for melee weapons, bows, and magic. When off, all equipment uses Base / Unarmed Depth Offset. Changes apply immediately.",
                     null,
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
@@ -5665,7 +6288,7 @@ namespace FirstPersonArmsAdjuster
                     {
                         DisplaySection = "Advanced - Effects",
                         DisplayName = "Keep Attached Effects Aligned",
-                        SectionOrder = 45,
+                        SectionOrder = 140,
                         Order = 0
                     }));
             _enableAnimationGuards = Config.Bind(
@@ -5673,13 +6296,13 @@ namespace FirstPersonArmsAdjuster
                 "EnableAnimationGuards",
                 true,
                 new ConfigDescription(
-                    "Master switch for FPAA's melee attack, dodge, all-equipment sheathing, and bow-draw presentation guards. Turning it off smoothly restores the normal configured offset without disabling positioning, retraction, effects, or head bob. Changes apply immediately.",
+                    "Master switch for FPAA's melee attack, dodge, sprint retraction, all-equipment sheathing, bow-draw, and finisher presentation guards. Turning it off smoothly restores the normal configured offset, shoulder retraction, and any torso renderer hidden during a finisher without disabling positioning, effects, or head bob. Changes apply immediately.",
                     null,
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Advanced - Animation Guards",
+                        DisplaySection = "Animation Guards",
                         DisplayName = "Enable Animation Guards",
-                        SectionOrder = 30,
+                        SectionOrder = 40,
                         Order = 0
                     }));
             _mitigateHeldMeleeBodyIntrusion = Config.Bind(
@@ -5691,9 +6314,9 @@ namespace FirstPersonArmsAdjuster
                     null,
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Advanced - Animation Guards",
+                        DisplaySection = "Animation Guards",
                         DisplayName = "Enable Attack Guards",
-                        SectionOrder = 30,
+                        SectionOrder = 40,
                         Order = 10
                     }));
             _enableDodgeGuard = Config.Bind(
@@ -5705,9 +6328,9 @@ namespace FirstPersonArmsAdjuster
                     null,
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Advanced - Animation Guards",
+                        DisplaySection = "Animation Guards",
                         DisplayName = "Enable Dodge Guard",
-                        SectionOrder = 30,
+                        SectionOrder = 40,
                         Order = 20
                     }));
             _enableSheathingGuard = Config.Bind(
@@ -5719,9 +6342,9 @@ namespace FirstPersonArmsAdjuster
                     null,
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Advanced - Animation Guards",
+                        DisplaySection = "Animation Guards",
                         DisplayName = "Enable Sheathing Guard",
-                        SectionOrder = 30,
+                        SectionOrder = 40,
                         Order = 30
                     }));
             _enableBowDrawGuard = Config.Bind(
@@ -5733,9 +6356,9 @@ namespace FirstPersonArmsAdjuster
                     null,
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Advanced - Animation Guards",
+                        DisplaySection = "Animation Guards",
                         DisplayName = "Enable Bow Draw Guard",
-                        SectionOrder = 30,
+                        SectionOrder = 40,
                         Order = 40
                     }));
             _bowDrawMaximumOffsetPercent = Config.Bind(
@@ -5747,10 +6370,24 @@ namespace FirstPersonArmsAdjuster
                     new AcceptableValueRange<float>(0.0f, 100.0f),
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Advanced - Animation Guards",
+                        DisplaySection = "Animation Guards",
                         DisplayName = "Bow Draw Maximum Offset (%)",
-                        SectionOrder = 30,
+                        SectionOrder = 40,
                         Order = 50
+                    }));
+            _sprintShoulderRetraction = Config.Bind(
+                "Advanced - Animation Guards",
+                "SprintShoulderRetraction",
+                0.12f,
+                new ConfigDescription(
+                    "Minimum total shoulder and chest retraction while sprinting in first person. It fades to this target over 0.5 seconds after sprinting starts and returns over 0.25 seconds after sprinting ends. This never reduces the normal Shoulder Retraction value. Set to 0 to disable. Changes apply immediately.",
+                    new AcceptableValueRange<float>(0.0f, 1.0f),
+                    new Grailwright.Shared.ConfigRecoveryUiMetadata
+                    {
+                        DisplaySection = "Animation Guards",
+                        DisplayName = "Sprint Shoulder Retraction (m)",
+                        SectionOrder = 40,
+                        Order = 60
                     }));
             _useSharedGuardTarget = Config.Bind(
                 "Advanced - Animation Guards",
@@ -5761,10 +6398,10 @@ namespace FirstPersonArmsAdjuster
                     null,
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Advanced - Animation Guards",
+                        DisplaySection = "Advanced - Guard Tuning",
                         DisplayName = "Use Shared Guard Target",
-                        SectionOrder = 30,
-                        Order = 60
+                        SectionOrder = 100,
+                        Order = 0
                     }));
             _sharedMoveTowardVanillaPercent = Config.Bind(
                 "Advanced - Animation Guards",
@@ -5775,38 +6412,66 @@ namespace FirstPersonArmsAdjuster
                     new AcceptableValueRange<float>(0.0f, 100.0f),
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Advanced - Animation Guards",
+                        DisplaySection = "Advanced - Guard Tuning",
                         DisplayName = "Shared Move Toward Vanilla (%)",
-                        SectionOrder = 30,
-                        Order = 70
+                        SectionOrder = 100,
+                        Order = 10
                     }));
-            _executionMoveTowardVanillaPercent = Config.Bind(
-                "Advanced - Animation Guards",
-                "ExecutionMoveTowardVanillaPercent",
-                100.0f,
+            _finisherMoveTowardVanillaPercent = Config.Bind(
+                "Finishers",
+                "FinisherMoveTowardVanillaPercent",
+                50.0f,
                 new ConfigDescription(
-                    "Percentage of the configured presentation offset removed during Killing Blow Mastery Executions. 0 keeps the configured position; 50 matches the previous behavior; 100 reaches vanilla. Changes apply immediately.",
+                    "Percentage of the configured presentation offset removed during native combat finishers and Killing Blow Mastery Executions. 0 keeps the configured position; 100 reaches vanilla. Changes apply immediately.",
                     new AcceptableValueRange<float>(0.0f, 100.0f),
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Advanced - Animation Guards",
-                        DisplayName = "Execution Move Toward Vanilla (%)",
-                        SectionOrder = 30,
-                        Order = 80
+                        DisplaySection = "Finishers",
+                        DisplayName = "Finisher Move Toward Vanilla (%)",
+                        SectionOrder = 50,
+                        Order = 0
                     }));
-            _executionShoulderRetraction = Config.Bind(
-                "Advanced - Animation Guards",
-                "ExecutionShoulderRetraction",
-                0.12f,
+            _finisherShoulderRetraction = Config.Bind(
+                "Finishers",
+                "FinisherShoulderRetraction",
+                0.50f,
                 new ConfigDescription(
-                    "Minimum total shoulder and chest retraction during Killing Blow Mastery Executions. This never reduces the normal Shoulder Retraction value. Changes apply immediately.",
-                    new AcceptableValueRange<float>(0.0f, 0.25f),
+                    "Minimum total shoulder and chest retraction during native combat finishers and Killing Blow Mastery Executions. This never reduces the normal Shoulder Retraction value. Changes apply immediately.",
+                    new AcceptableValueRange<float>(0.0f, 1.0f),
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Advanced - Animation Guards",
-                        DisplayName = "Execution Shoulder Retraction (m)",
-                        SectionOrder = 30,
-                        Order = 90
+                        DisplaySection = "Finishers",
+                        DisplayName = "Finisher Shoulder Retraction (m)",
+                        SectionOrder = 50,
+                        Order = 10
+                    }));
+            _finisherTorsoEmphasisPercent = Config.Bind(
+                "Finishers",
+                "FinisherTorsoEmphasisPercent",
+                100.0f,
+                new ConfigDescription(
+                    "Scales the finisher-only chest-heavy retraction profile. At 100 percent, Spine2 and chest helpers receive the full Finisher Shoulder Retraction distance, Spine1 and the lower torso receive less, shoulders and upper arms receive a tapered correction, forearms receive very little, and hands and weapons remain fixed. 0 disables the finisher-specific profile; changes apply immediately.",
+                    new AcceptableValueRange<float>(0.0f, 200.0f),
+                    new Grailwright.Shared.ConfigRecoveryUiMetadata
+                    {
+                        DisplaySection = "Finishers",
+                        DisplayName = "Finisher Torso Emphasis (%)",
+                        SectionOrder = 50,
+                        Order = 20
+                    }));
+            _hideTorsoRendererDuringFinishers = Config.Bind(
+                "Finishers",
+                "HideTorsoRendererDuringFinishers",
+                true,
+                new ConfigDescription(
+                    "Hides the matched native torso-garment renderer during native combat finishers and Killing Blow Mastery Executions. FPAA prefers a Torso mesh or material and uses the second Cloth renderer as a compatibility fallback, then restores its prior enabled state when the finisher ends. Changes apply immediately.",
+                    null,
+                    new Grailwright.Shared.ConfigRecoveryUiMetadata
+                    {
+                        DisplaySection = "Finishers",
+                        DisplayName = "Hide Torso Renderer During Finishers",
+                        SectionOrder = 50,
+                        Order = 30
                     }));
             _forwardOffset = Config.Bind(
                 "Position",
@@ -5818,7 +6483,7 @@ namespace FirstPersonArmsAdjuster
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
                         DisplaySection = "Position",
-                        DisplayName = "General / Unarmed Depth Offset (m)",
+                        DisplayName = "Base / Unarmed Depth Offset (m)",
                         SectionOrder = 10,
                         Order = 0
                     }));
@@ -5875,7 +6540,7 @@ namespace FirstPersonArmsAdjuster
                     {
                         DisplaySection = "Advanced - Retraction Profile",
                         DisplayName = "Spine Retraction (%)",
-                        SectionOrder = 25,
+                        SectionOrder = 110,
                         Order = 0
                     }));
             _spine1RetractionPercent = Config.Bind(
@@ -5889,7 +6554,7 @@ namespace FirstPersonArmsAdjuster
                     {
                         DisplaySection = "Advanced - Retraction Profile",
                         DisplayName = "Spine1 Retraction (%)",
-                        SectionOrder = 25,
+                        SectionOrder = 110,
                         Order = 10
                     }));
             _spine2RetractionPercent = Config.Bind(
@@ -5903,7 +6568,7 @@ namespace FirstPersonArmsAdjuster
                     {
                         DisplaySection = "Advanced - Retraction Profile",
                         DisplayName = "Spine2 Retraction (%)",
-                        SectionOrder = 25,
+                        SectionOrder = 110,
                         Order = 20
                     }));
             _leftShoulderRetractionPercent = Config.Bind(
@@ -5917,7 +6582,7 @@ namespace FirstPersonArmsAdjuster
                     {
                         DisplaySection = "Advanced - Retraction Profile",
                         DisplayName = "Left Shoulder Retraction (%)",
-                        SectionOrder = 25,
+                        SectionOrder = 110,
                         Order = 30
                     }));
             _rightShoulderRetractionPercent = Config.Bind(
@@ -5931,7 +6596,7 @@ namespace FirstPersonArmsAdjuster
                     {
                         DisplaySection = "Advanced - Retraction Profile",
                         DisplayName = "Right Shoulder Retraction (%)",
-                        SectionOrder = 25,
+                        SectionOrder = 110,
                         Order = 40
                     }));
             _upperArmRetractionPercent = Config.Bind(
@@ -5945,7 +6610,7 @@ namespace FirstPersonArmsAdjuster
                     {
                         DisplaySection = "Advanced - Retraction Profile",
                         DisplayName = "Upper-Arm Retraction (%)",
-                        SectionOrder = 25,
+                        SectionOrder = 110,
                         Order = 50
                     }));
             _forearmRetractionPercent = Config.Bind(
@@ -5959,7 +6624,7 @@ namespace FirstPersonArmsAdjuster
                     {
                         DisplaySection = "Advanced - Retraction Profile",
                         DisplayName = "Forearm Retraction (%)",
-                        SectionOrder = 25,
+                        SectionOrder = 110,
                         Order = 60
                     }));
             _lowerTorsoRetractionPercent = Config.Bind(
@@ -5971,10 +6636,10 @@ namespace FirstPersonArmsAdjuster
                     new AcceptableValueRange<float>(0.0f, 400.0f),
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Advanced - Retraction Profile",
+                        DisplaySection = "Advanced - Armor Retraction",
                         DisplayName = "Lower Torso Retraction (%)",
-                        SectionOrder = 25,
-                        Order = 70
+                        SectionOrder = 120,
+                        Order = 0
                     }));
             _chestHelperRetractionPercent = Config.Bind(
                 "Advanced - Retraction Profile",
@@ -5985,10 +6650,10 @@ namespace FirstPersonArmsAdjuster
                     new AcceptableValueRange<float>(0.0f, 400.0f),
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Advanced - Retraction Profile",
+                        DisplaySection = "Advanced - Armor Retraction",
                         DisplayName = "Chest Helper Retraction (%)",
-                        SectionOrder = 25,
-                        Order = 80
+                        SectionOrder = 120,
+                        Order = 10
                     }));
             _shoulderFixRetractionPercent = Config.Bind(
                 "Advanced - Retraction Profile",
@@ -5999,10 +6664,10 @@ namespace FirstPersonArmsAdjuster
                     new AcceptableValueRange<float>(0.0f, 400.0f),
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Advanced - Retraction Profile",
+                        DisplaySection = "Advanced - Armor Retraction",
                         DisplayName = "Shoulder-Fix Retraction (%)",
-                        SectionOrder = 25,
-                        Order = 90
+                        SectionOrder = 120,
+                        Order = 20
                     }));
             _nativeClothRetractionPercent = Config.Bind(
                 "Advanced - Retraction Profile",
@@ -6013,10 +6678,10 @@ namespace FirstPersonArmsAdjuster
                     new AcceptableValueRange<float>(0.0f, 400.0f),
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Advanced - Retraction Profile",
+                        DisplaySection = "Advanced - Armor Retraction",
                         DisplayName = "Native Cloth Retraction (%)",
-                        SectionOrder = 25,
-                        Order = 100
+                        SectionOrder = 120,
+                        Order = 30
                     }));
             _torsoRendererRetractionPercent = Config.Bind(
                 "Advanced - Retraction Profile",
@@ -6027,10 +6692,10 @@ namespace FirstPersonArmsAdjuster
                     new AcceptableValueRange<float>(0.0f, 400.0f),
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Advanced - Retraction Profile",
+                        DisplaySection = "Advanced - Armor Retraction",
                         DisplayName = "Torso Renderer Retraction (%)",
-                        SectionOrder = 25,
-                        Order = 110
+                        SectionOrder = 120,
+                        Order = 40
                     }));
             _testRetractionBoneName = Config.Bind(
                 "Advanced - Retraction Profile",
@@ -6041,10 +6706,10 @@ namespace FirstPersonArmsAdjuster
                     null,
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Advanced - Retraction Profile",
+                        DisplaySection = "Diagnostics",
                         DisplayName = "Test Retraction Bone Name",
-                        SectionOrder = 25,
-                        Order = 120
+                        SectionOrder = Grailwright.Shared.ConfigUiDescription.DiagnosticsSectionOrder,
+                        Order = 10
                     }));
             _testBoneRetractionPercent = Config.Bind(
                 "Advanced - Retraction Profile",
@@ -6055,10 +6720,10 @@ namespace FirstPersonArmsAdjuster
                     new AcceptableValueRange<float>(0.0f, 400.0f),
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Advanced - Retraction Profile",
+                        DisplaySection = "Diagnostics",
                         DisplayName = "Test Bone Retraction (%)",
-                        SectionOrder = 25,
-                        Order = 130
+                        SectionOrder = Grailwright.Shared.ConfigUiDescription.DiagnosticsSectionOrder,
+                        Order = 20
                     }));
             _meleeForwardOffset = Config.Bind(
                 "Equipment Depth",
@@ -6107,42 +6772,42 @@ namespace FirstPersonArmsAdjuster
                 "HeldMeleeOffsetScale",
                 1.0f,
                 new ConfigDescription(
-                    "Amount of the normal viewmodel offset retained while a melee heavy attack is raised or held. 0 uses the vanilla position; 1 retains the full normal offset. Changes apply immediately.",
+                    "Used only when Use Shared Guard Target is off. Amount of the normal viewmodel offset retained while a melee heavy attack is raised or held. 0 uses the vanilla position; 1 retains the full normal offset. Changes apply immediately.",
                     new AcceptableValueRange<float>(0.0f, 1.0f),
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Advanced - Animation Guards",
-                        DisplayName = "Normal Offset Retained (0-1)",
-                        SectionOrder = 30,
-                        Order = 80
+                        DisplaySection = "Advanced - Guard Tuning",
+                        DisplayName = "Normal Offset Retained - Shared Target Off (0-1)",
+                        SectionOrder = 100,
+                        Order = 20
                     }));
             _heldMeleeExtraForwardOffset = Config.Bind(
                 "Advanced - Animation Guards",
                 "HeldMeleeExtraForwardOffset",
                 -0.05f,
                 new ConfigDescription(
-                    "Additional depth correction while a melee heavy attack is raised or held, after Normal Offset Retained. Positive moves the viewmodel farther from the camera; negative moves it closer to hide body intrusion. Changes apply immediately.",
+                    "Used only when Use Shared Guard Target is off. Additional depth correction while a melee heavy attack is raised or held, after Normal Offset Retained. Positive moves the viewmodel farther from the camera; negative moves it closer to hide body intrusion. Changes apply immediately.",
                     new AcceptableValueRange<float>(-0.50f, 0.50f),
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Advanced - Animation Guards",
-                        DisplayName = "Extra Depth Correction (m)",
-                        SectionOrder = 30,
-                        Order = 90
+                        DisplaySection = "Advanced - Guard Tuning",
+                        DisplayName = "Extra Depth - Shared Target Off (m)",
+                        SectionOrder = 100,
+                        Order = 30
                     }));
             _heldMeleeExtraVerticalOffset = Config.Bind(
                 "Advanced - Animation Guards",
                 "HeldMeleeExtraVerticalOffset",
                 -0.05f,
                 new ConfigDescription(
-                    "Additional vertical correction while a melee heavy attack is raised or held, after Normal Offset Retained. Positive moves the viewmodel up; negative moves it down. Changes apply immediately.",
+                    "Used only when Use Shared Guard Target is off. Additional vertical correction while a melee heavy attack is raised or held, after Normal Offset Retained. Positive moves the viewmodel up; negative moves it down. Changes apply immediately.",
                     new AcceptableValueRange<float>(-0.50f, 0.50f),
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Advanced - Animation Guards",
-                        DisplayName = "Extra Vertical Correction (m)",
-                        SectionOrder = 30,
-                        Order = 100
+                        DisplaySection = "Advanced - Guard Tuning",
+                        DisplayName = "Extra Vertical - Shared Target Off (m)",
+                        SectionOrder = 100,
+                        Order = 40
                     }));
             _enableHeadBob = Config.Bind(
                 "Head Bob",
@@ -6155,7 +6820,7 @@ namespace FirstPersonArmsAdjuster
                     {
                         DisplaySection = "Head Bob",
                         DisplayName = "Enable Head Bob",
-                        SectionOrder = 25,
+                        SectionOrder = 30,
                         Order = 0
                     }));
             _headBobPreset = Config.Bind(
@@ -6169,7 +6834,7 @@ namespace FirstPersonArmsAdjuster
                     {
                         DisplaySection = "Head Bob",
                         DisplayName = "Head Bob Strength",
-                        SectionOrder = 25,
+                        SectionOrder = 30,
                         Order = 10
                     }));
             _headBobSmoothness = Config.Bind(
@@ -6183,7 +6848,7 @@ namespace FirstPersonArmsAdjuster
                     {
                         DisplaySection = "Head Bob",
                         DisplayName = "Head Bob Smoothness",
-                        SectionOrder = 25,
+                        SectionOrder = 30,
                         Order = 20
                     }));
             _sprintEmphasis = Config.Bind(
@@ -6197,7 +6862,7 @@ namespace FirstPersonArmsAdjuster
                     {
                         DisplaySection = "Head Bob",
                         DisplayName = "Sprint Emphasis",
-                        SectionOrder = 25,
+                        SectionOrder = 30,
                         Order = 30
                     }));
             _headBobSpeedPercent = Config.Bind(
@@ -6211,7 +6876,7 @@ namespace FirstPersonArmsAdjuster
                     {
                         DisplaySection = "Head Bob",
                         DisplayName = "Head Bob Speed (%)",
-                        SectionOrder = 25,
+                        SectionOrder = 30,
                         Order = 40
                     }));
             _stabilizeViewmodelDuringHeadBob = Config.Bind(
@@ -6219,13 +6884,13 @@ namespace FirstPersonArmsAdjuster
                 "StabilizeViewmodelDuringHeadBob",
                 true,
                 new ConfigDescription(
-                    "When enabled, first-person arms, weapons, and presentation effects follow the exact camera-space head-bob translation, overriding Viewmodel Head-Bob Follow so FPAA's bob causes no relative viewmodel motion. This cannot remove movement built into native weapon animations. Changes apply immediately.",
+                    "Forces full viewmodel stabilization during FPAA head bob and overrides Viewmodel Stabilization. This removes relative motion caused by FPAA's camera bob but cannot remove movement built into native weapon animations. Changes apply immediately.",
                     null,
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
                         DisplaySection = "Head Bob",
-                        DisplayName = "Stabilize Viewmodel During Head Bob",
-                        SectionOrder = 25,
+                        DisplayName = "Force Full Viewmodel Stabilization",
+                        SectionOrder = 30,
                         Order = 50
                     }));
             _viewmodelHeadBobFollowPercent = Config.Bind(
@@ -6233,13 +6898,13 @@ namespace FirstPersonArmsAdjuster
                 "ViewmodelHeadBobFollowPercent",
                 100.0f,
                 new ConfigDescription(
-                    "Percentage of FPAA camera head-bob translation followed exactly in camera space by the first-person arms, weapons, and presentation effects. 0 leaves the full relative arm motion; 75 leaves one quarter of it; 100 removes FPAA's relative viewmodel bob. Stabilize Viewmodel During Head Bob overrides this value. This is render-only and never changes aim, attacks, colliders, or projectiles. Changes apply immediately.",
+                    "Used only when Force Full Viewmodel Stabilization is off. Percentage of FPAA camera head-bob translation followed in camera space by the first-person arms, weapons, and effects. 0 leaves full relative motion; 100 removes FPAA's relative viewmodel bob. This is render-only and never changes aim, attacks, colliders, or projectiles. Changes apply immediately.",
                     new AcceptableValueRange<float>(0.0f, 100.0f),
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
                         DisplaySection = "Head Bob",
-                        DisplayName = "Viewmodel Head-Bob Follow (%)",
-                        SectionOrder = 25,
+                        DisplayName = "Viewmodel Stabilization (%)",
+                        SectionOrder = 30,
                         Order = 60
                     }));
             _suppressMotionBlurDuringHeadBob = Config.Bind(
@@ -6251,10 +6916,10 @@ namespace FirstPersonArmsAdjuster
                     null,
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Head Bob",
+                        DisplaySection = "Advanced - Head Bob",
                         DisplayName = "Suppress Motion Blur During Head Bob",
-                        SectionOrder = 25,
-                        Order = 70
+                        SectionOrder = 130,
+                        Order = 0
                     }));
             _temporalSafeHeadBobTiming = Config.Bind(
                 "Head Bob",
@@ -6265,10 +6930,10 @@ namespace FirstPersonArmsAdjuster
                     null,
                     new Grailwright.Shared.ConfigRecoveryUiMetadata
                     {
-                        DisplaySection = "Head Bob",
+                        DisplaySection = "Advanced - Head Bob",
                         DisplayName = "Temporal-Safe Head Bob Timing (Test)",
-                        SectionOrder = 25,
-                        Order = 80
+                        SectionOrder = 130,
+                        Order = 10
                     }));
             _diagnostics = Config.Bind(
                 "Diagnostics",
@@ -6281,7 +6946,7 @@ namespace FirstPersonArmsAdjuster
                     {
                         DisplaySection = "Diagnostics",
                         DisplayName = "Diagnostics",
-                        SectionOrder = 50,
+                        SectionOrder = Grailwright.Shared.ConfigUiDescription.DiagnosticsSectionOrder,
                         Order = 0
                     }));
 
@@ -6463,16 +7128,31 @@ namespace FirstPersonArmsAdjuster
                     "Advanced - Animation Guards",
                     "SharedMoveTowardVanillaPercent",
                     out _pendingSharedMoveTowardVanillaPercent);
-            _hasPendingExecutionMoveTowardVanillaPercent =
+            _hasPendingFinisherMoveTowardVanillaPercent =
+                profile.TryGetCustomizedValue(
+                    "Finishers",
+                    "FinisherMoveTowardVanillaPercent",
+                    out _pendingFinisherMoveTowardVanillaPercent);
+            _hasPendingFinisherShoulderRetraction =
+                profile.TryGetCustomizedValue(
+                    "Finishers",
+                    "FinisherShoulderRetraction",
+                    out _pendingFinisherShoulderRetraction);
+            _hasPendingFinisherTorsoEmphasisPercent =
+                profile.TryGetCustomizedValue(
+                    "Finishers",
+                    "FinisherTorsoEmphasisPercent",
+                    out _pendingFinisherTorsoEmphasisPercent);
+            _hasPendingHideTorsoRendererDuringFinishers =
+                profile.TryGetCustomizedValue(
+                    "Finishers",
+                    "HideTorsoRendererDuringFinishers",
+                    out _pendingHideTorsoRendererDuringFinishers);
+            _hasPendingSprintShoulderRetraction =
                 profile.TryGetCustomizedValue(
                     "Advanced - Animation Guards",
-                    "ExecutionMoveTowardVanillaPercent",
-                    out _pendingExecutionMoveTowardVanillaPercent);
-            _hasPendingExecutionShoulderRetraction =
-                profile.TryGetCustomizedValue(
-                    "Advanced - Animation Guards",
-                    "ExecutionShoulderRetraction",
-                    out _pendingExecutionShoulderRetraction);
+                    "SprintShoulderRetraction",
+                    out _pendingSprintShoulderRetraction);
             _hasPendingForwardOffset = profile.TryGetCustomizedValue(
                 "Position",
                 "ForwardOffset",
@@ -6740,15 +7420,39 @@ namespace FirstPersonArmsAdjuster
                 ref restoredCount,
                 ref clampedCount);
             RestorePreservedFloat(
-                _hasPendingExecutionMoveTowardVanillaPercent,
-                _executionMoveTowardVanillaPercent,
-                _pendingExecutionMoveTowardVanillaPercent,
+                _hasPendingFinisherMoveTowardVanillaPercent,
+                _finisherMoveTowardVanillaPercent,
+                _pendingFinisherMoveTowardVanillaPercent,
                 ref restoredCount,
                 ref clampedCount);
             RestorePreservedFloat(
-                _hasPendingExecutionShoulderRetraction,
-                _executionShoulderRetraction,
-                _pendingExecutionShoulderRetraction,
+                _hasPendingFinisherShoulderRetraction,
+                _finisherShoulderRetraction,
+                _pendingFinisherShoulderRetraction,
+                ref restoredCount,
+                ref clampedCount);
+            RestorePreservedFloat(
+                _hasPendingFinisherTorsoEmphasisPercent,
+                _finisherTorsoEmphasisPercent,
+                _pendingFinisherTorsoEmphasisPercent,
+                ref restoredCount,
+                ref clampedCount);
+            if (_hasPendingHideTorsoRendererDuringFinishers
+                && Grailwright.Shared.ConfigPreviousSettingsRecovery.TryRestore(
+                    _hideTorsoRendererDuringFinishers,
+                    _pendingHideTorsoRendererDuringFinishers,
+                    out clamped))
+            {
+                restoredCount++;
+                if (clamped)
+                {
+                    clampedCount++;
+                }
+            }
+            RestorePreservedFloat(
+                _hasPendingSprintShoulderRetraction,
+                _sprintShoulderRetraction,
+                _pendingSprintShoulderRetraction,
                 ref restoredCount,
                 ref clampedCount);
             RestorePreservedFloat(
@@ -7050,8 +7754,11 @@ namespace FirstPersonArmsAdjuster
             _hasPendingBowDrawMaximumOffsetPercent = false;
             _hasPendingUseSharedGuardTarget = false;
             _hasPendingSharedMoveTowardVanillaPercent = false;
-            _hasPendingExecutionMoveTowardVanillaPercent = false;
-            _hasPendingExecutionShoulderRetraction = false;
+            _hasPendingFinisherMoveTowardVanillaPercent = false;
+            _hasPendingFinisherShoulderRetraction = false;
+            _hasPendingFinisherTorsoEmphasisPercent = false;
+            _hasPendingHideTorsoRendererDuringFinishers = false;
+            _hasPendingSprintShoulderRetraction = false;
             _hasPendingForwardOffset = false;
             _hasPendingHorizontalOffset = false;
             _hasPendingVerticalOffset = false;

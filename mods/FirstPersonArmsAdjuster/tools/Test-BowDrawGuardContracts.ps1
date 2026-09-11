@@ -54,7 +54,7 @@ if ($source -notmatch '(?s)IsHeldMeleeAttackActive\(Hero hero\).+?!melee\.IsLaye
     throw "Melee guards must ignore inactive FSM layers that can retain stale attack states."
 }
 
-if ($source -notmatch '(?s)"EnableBowDrawGuard",\s*true,.+?DisplaySection = "Advanced - Animation Guards".+?DisplayName = "Enable Bow Draw Guard"' -or
+if ($source -notmatch '(?s)"EnableBowDrawGuard",\s*true,.+?DisplaySection = "Animation Guards".+?DisplayName = "Enable Bow Draw Guard"' -or
     $source -notmatch '(?s)"BowDrawMaximumOffsetPercent",\s*33\.0f,.+?AcceptableValueRange<float>\(0\.0f, 100\.0f\).+?DisplayName = "Bow Draw Maximum Offset \(%\)"' -or
     $source -notmatch '(?s)"BowForwardOffset",\s*0\.30f,.+?DisplayName = "Bow Depth Offset \(m\)"') {
     throw "Bow-draw controls must remain enabled by default and tied to a 0-100 percent bow-depth ceiling."

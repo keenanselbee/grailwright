@@ -1,8 +1,10 @@
-TargetVersion=0.9.2
-BaselineVersion=0.8.8
+TargetVersion=1.0.4
+BaselineVersion=1.0.3
 
-Added configurable Execution move-toward-vanilla and shoulder-retraction targets, with a full vanilla presentation offset and the existing 0.12 metre minimum retraction as defaults.
+Updated the Killing Blow Mastery finisher guard to require execution-visual API v2 and removed API v1 compatibility.
 
-Improved animation-guard ownership so inactive FSM layers and stale melee attack states no longer pin or halve first-person arm offsets after magic casts, while valid guards remain intact in mixed magic/melee loadouts.
+Added configurable sprint shoulder retraction, defaulting to a 0.12 metre minimum, which fades in over 0.50 seconds and returns over 0.25 seconds after sprinting ends.
 
-Expanded diagnostics for guarded offsets with the responsible FSM layer, active and pending states, animation timing, retained blend, and configured versus effective local offset.
+Generalized finisher protection to native combat finishers as well as Killing Blow Mastery Executions, with configurable offset correction, up to 1.00 metre of shoulder retraction, and temporary hiding of the matched torso renderer. Torso visibility remains protected through the finisher lifecycle and restores only after the presentation settles.
+
+Reorganized FoA Mod Manager into clearly ordered everyday, finisher, advanced tuning, armor retraction, rendering, effects, and diagnostic sections, with explicit labels for controls overridden by another setting.

@@ -1,4 +1,4 @@
-First Person Arms Adjuster 0.9.2
+First Person Arms Adjuster 1.0.4
 ================================
 
 Platforms: Windows and Linux through Proton.
@@ -15,12 +15,11 @@ Config
 Config file:
 BepInEx/config/ks.tgfoa.first-person-arms-adjuster.cfg
 
-FoA Mod Manager and the generated config organize the live controls into
-General, Position, Equipment Depth, Advanced - Retraction Profile, Head Bob,
-Advanced - Animation Guards, Advanced - Effects,
-Diagnostics, and the final Import Previous Settings section.
-Friendly labels show metres and signed directions. Guard controls now share one
-raw section as well as one FoA Mod Manager section.
+FoA Mod Manager organizes everyday controls into General, Position, Equipment
+Depth, Head Bob, Animation Guards, and Finishers before the advanced guard,
+retraction, head-bob, effect, and diagnostic sections. Diagnostics remains
+second-to-last and Import Previous Settings remains last. Friendly labels show
+metres, signed directions, and when another setting overrides a control.
 
 Defaults:
 Enabled = true
@@ -62,10 +61,13 @@ EnableDodgeGuard = true
 EnableSheathingGuard = true
 EnableBowDrawGuard = true
 BowDrawMaximumOffsetPercent = 33
+SprintShoulderRetraction = 0.12
 UseSharedGuardTarget = true
 SharedMoveTowardVanillaPercent = 50
-ExecutionMoveTowardVanillaPercent = 100
-ExecutionShoulderRetraction = 0.12
+FinisherMoveTowardVanillaPercent = 50
+FinisherShoulderRetraction = 0.50
+FinisherTorsoEmphasisPercent = 100
+HideTorsoRendererDuringFinishers = true
 HeldMeleeOffsetScale = 1.0
 HeldMeleeExtraForwardOffset = -0.05
 HeldMeleeExtraVerticalOffset = -0.05
@@ -100,8 +102,9 @@ of 0.25, 200 percent moves that region 0.50 metres. Defaults use the validated
 reasonably close when possible because large discontinuities can stretch
 vertices blended across adjacent bones.
 
-Four off-by-default grouped controls cover native FppArms geometry outside the
-normal taper. LowerTorsoRetractionPercent targets Hips;
+Advanced - Armor Retraction contains four off-by-default grouped controls for
+native FppArms geometry outside the normal taper.
+LowerTorsoRetractionPercent targets Hips;
 ChestHelperRetractionPercent targets both Breast_Base and Breast pairs;
 ShoulderFixRetractionPercent targets both ShoulderFix helpers; and
 NativeClothRetractionPercent targets every contiguous Cloth_Skirt bone. Each
@@ -184,7 +187,7 @@ receive the offset once. Gameplay item roots, lights, colliders, rigidbodies,
 character controllers, sockets, and projectile origins remain unchanged.
 Disable it if another mod intentionally owns the same equipped effect transforms.
 
-Advanced - Animation Guards provides a master switch plus independent attack,
+Animation Guards provides a master switch plus independent attack,
 dodge, all-equipment sheathing, and bow-draw toggles. Shared targeting is enabled
 by default and makes every normal melee attack and sheathing state use
 SharedMoveTowardVanillaPercent. At 0 the configured FPAA position remains, at 50
@@ -193,14 +196,47 @@ Overlapping guards use the strongest influence instead of multiplying together.
 Shared mode overrides held-melee retained-scale and extra-correction tuning.
 Dodge guarding instead changes only Shoulder Retraction.
 
-When Killing Blow Mastery is installed, active Executions smoothly use the
-configurable ExecutionMoveTowardVanillaPercent target, which reaches the full
-vanilla presentation offset at its 100 percent default. The configurable
-ExecutionShoulderRetraction target defaults to a 0.12 metre minimum and never
-reduces the normal Shoulder Retraction value. The two corrections share one
-eased guard, compose by strongest influence with other guards, and restore when
-the native finisher ends. A target-death state fallback prevents a missing
-native exit from leaving the viewmodel guarded indefinitely.
+SprintShoulderRetraction defaults to a 0.12 metre minimum, fades in over 0.50
+seconds while sprinting in first person, and restores normal retraction over
+0.25 seconds after sprinting ends. It accepts 0.00 to 1.00 metres, with zero as
+the opt-out, and never reduces normal Shoulder Retraction. Sprint, dodge, and
+finisher targets compose by strongest correction instead of adding together.
+
+Native combat finishers and Killing Blow Mastery 2.0.5 Executions smoothly use
+the
+configurable FinisherMoveTowardVanillaPercent target, which moves halfway to
+the vanilla presentation offset at its 50 percent default. The configurable
+FinisherShoulderRetraction target defaults to a 0.50 metre minimum, accepts up
+to 1.00 metre, and never reduces normal Shoulder Retraction. On the dedicated
+Torso/Cloth2 rig, FinisherTorsoEmphasisPercent replaces uniform whole-renderer
+movement with a chest-heavy skinning profile: Spine2 and chest helpers receive
+full emphasis, Spine1 and the lower torso receive less, shoulders and upper
+arms taper sharply, forearms receive very little, and hands and weapons remain
+fixed. This keeps the renderer and its upper-arm geometry visible while moving
+the chest away from the camera. HideTorsoRendererDuringFinishers is enabled by
+default and restores the renderer's prior enabled state afterward. The
+corrections share one eased
+guard, compose by strongest influence with other guards, and restore when the
+finisher ends.
+FPAA tracks each finisher as one presentation session. The hero's single
+FinisherMovement state owns normal completion, avoiding duplicate native
+Finisher listeners whose animator progress can remain at zero after gameplay
+has resumed. Native and Killing Blow Mastery signals provide startup and
+fallback coverage, but stale signals are suppressed after a completed session
+until they clear or genuinely new movement or a new KBM sequence begins. A
+four-second post-death ceiling and an eight-second no-death ceiling remain only
+as final recovery paths for broken lifecycle combinations. When the active,
+valid finisher animation reaches its final 0.50 seconds, FPAA begins a
+0.50-second eased return to the configured offset. Stale or stopped duplicate
+animation states cannot start that early return; if usable timing is absent,
+the authoritative FinisherMovement end starts the same gradual restoration.
+
+When HideTorsoRendererDuringFinishers is enabled, the renderer remains hidden
+through the finisher session while the viewmodel and shoulder retraction begin
+settling during the final 0.50 seconds. It is re-enabled only when the finisher
+ends and the configured presentation is settled, while plugin
+disable, scene transition, third-person switching, and invalid ownership retain
+their immediate safety restoration.
 
 The bow-draw guard follows normalized pull progress so its correction enters
 gradually while the arrow is nocked and holds through the held pose. Release
@@ -240,7 +276,27 @@ covers melee, dual-wield, bows, and magic through their shared unequip states.
 If sheathing is interrupted, the configured offset returns smoothly over 0.20
 seconds.
 
-Version 0.9.2 adds configurable Execution offset and shoulder-retraction
+Version 1.0.4 retains the validated finisher defaults of 50 percent move toward
+vanilla, 0.50 metre shoulder retraction, 100 percent torso emphasis, and enabled
+torso hiding. It also begins a slower 0.50-second return during the final 0.50
+seconds of a valid playing finisher animation, falling back to the authoritative
+movement end when animation timing is unavailable. Version 1.0.2 makes the hero's FinisherMovement lifecycle authoritative,
+suppresses stale duplicate signals between sessions, and restores the hidden
+torso only after the viewmodel settling blend. Version 1.0.1 bounds a native Finisher state that never advances or exits to
+four seconds after target death, restoring both renderer visibility and the
+configured offset. Version 1.0.0 keeps finisher torso hiding active until native
+animation playback completes while retaining target-death recovery for KBM-only signals. Version
+0.9.9 added chest-heavy finisher torso retraction. Version 0.9.8 added the
+transition diagnostics and initial target-death grace. Version 0.9.7 replaces
+sprint torso hiding with configurable shoulder
+retraction that fades in over 0.50 seconds and returns over 0.25 seconds.
+Version 0.9.5
+ensures native finishers restore the configured arm offset instead
+of remaining near vanilla when an animator retains a stale pending state. Version
+0.9.4 generalizes the Finisher guard to native finishers and Killing
+Blow Mastery Executions, adds optional torso-renderer hiding, permits up to 1.00
+metre of Finisher Shoulder Retraction, and reorganizes FoA Mod Manager. Version
+0.9.2 adds configurable Execution offset and shoulder-retraction
 targets and reaches the vanilla presentation offset by default. Version 0.9.1
 prevents stale melee attack states owned by equipped magic from
 pulling the viewmodel toward vanilla after held casts, while preserving guards

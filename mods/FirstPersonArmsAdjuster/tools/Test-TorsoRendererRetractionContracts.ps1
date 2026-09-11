@@ -17,7 +17,7 @@ if ($source.Contains('RendererIsolationTarget') -or
     throw "The completed renderer-isolation selector must not remain in runtime source."
 }
 
-if ($source -notmatch '(?s)"TorsoRendererRetractionPercent",\s*50\.0f,.+?AcceptableValueRange<float>\(0\.0f, 400\.0f\).+?DisplaySection = "Advanced - Retraction Profile".+?DisplayName = "Torso Renderer Retraction \(%\)"') {
+if ($source -notmatch '(?s)"TorsoRendererRetractionPercent",\s*50\.0f,.+?AcceptableValueRange<float>\(0\.0f, 400\.0f\).+?DisplaySection = "Advanced - Armor Retraction".+?DisplayName = "Torso Renderer Retraction \(%\)"') {
     throw "Torso renderer retraction must expose a live 0-400 percent control defaulting to the validated 50 percent."
 }
 
@@ -68,6 +68,69 @@ if ([regex]::Matches($source, 'new OffsetKandraBonesJob').Count -ne 1) {
 if ($source -match 'AddComponent<KandraRenderer>' -or
     $source -match 'new Camera\(') {
     throw "Torso renderer retraction must not add another renderer or camera."
+}
+
+if ($source -notmatch '(?s)"HideTorsoRendererDuringFinishers",\s*true,.+?DisplaySection = "Finishers".+?DisplayName = "Hide Torso Renderer During Finishers"' -or
+    $source -notmatch '(?s)TryGetCustomizedValue\(.+?"Finishers",\s*"HideTorsoRendererDuringFinishers"' -or
+    $source -notmatch '(?s)TryRestore\(\s*_hideTorsoRendererDuringFinishers,\s*_pendingHideTorsoRendererDuringFinishers') {
+    throw "Finisher torso hiding must be enabled by default and participate in typed preservation."
+}
+if ($source -notmatch '(?s)"FinisherTorsoEmphasisPercent",\s*100\.0f,.+?AcceptableValueRange<float>\(0\.0f, 200\.0f\).+?DisplaySection = "Finishers".+?DisplayName = "Finisher Torso Emphasis \(%\)"' -or
+    $source -notmatch '(?s)TryGetCustomizedValue\(.+?"Finishers",\s*"FinisherTorsoEmphasisPercent"' -or
+    $source -notmatch '(?s)RestorePreservedFloat\(\s*_hasPendingFinisherTorsoEmphasisPercent,\s*_finisherTorsoEmphasisPercent') {
+    throw "Finisher torso emphasis must default to 100 percent and participate in typed preservation."
+}
+
+$finisherVisibilityMethod = [regex]::Match(
+    $source,
+    '(?s)private void UpdateFinisherTorsoRendererVisibility\(.+?^        }',
+    [System.Text.RegularExpressions.RegexOptions]::Multiline
+).Value
+foreach ($fragment in @(
+    '_finisherGuardActive',
+    '_finisherGuardBlend > 0.001f',
+    'RefreshKandraRigs(bodyData);',
+    '_torsoRetractionRenderer',
+    'FindTorsoRenderer(_cachedKandraRenderers)',
+    'target == _pendingTorsoRetractionRenderer',
+    '_finisherHiddenTorsoRendererWasEnabled = target.enabled;',
+    'target.enabled = false;',
+    'RestoreFinisherTorsoRendererVisibility();'
+)) {
+    if (-not $finisherVisibilityMethod.Contains($fragment)) {
+        throw "Missing finisher torso-visibility ownership contract: $fragment"
+    }
+}
+if ($finisherVisibilityMethod -notmatch '(?s)\(_finisherGuardActive\s*\|\| _finisherGuardBlend > 0\.001f\)') {
+    throw "Finisher torso hiding must remain owned through the complete offset-restoration blend."
+}
+
+$finisherRestoreMethod = [regex]::Match(
+    $source,
+    '(?s)private void RestoreFinisherTorsoRendererVisibility\(.+?^        }',
+    [System.Text.RegularExpressions.RegexOptions]::Multiline
+).Value
+if ($finisherRestoreMethod -notmatch '(?s)rendererWasEnabled.+?!renderer\.enabled.+?renderer\.enabled = true;' -or
+    $source -notmatch '(?s)private void ClearSceneCaches\(\).+?RestoreFinisherTorsoRendererVisibility\(\);.+?CancelPendingTorsoRendererRigSwap\(\);') {
+    throw "Finisher torso hiding must restore only FPAA-owned enabled state before scene caches clear."
+}
+
+if ($source.Contains('HideTorsoRendererDuringSprint') -or
+    $source.Contains('UpdateGuardTorsoRendererVisibility')) {
+    throw "Removed sprint torso-hiding configuration or generic visibility ownership remains."
+}
+
+foreach ($fragment in @(
+    'rig == _torsoRetractionDedicatedRig',
+    'useFinisherTorsoProfile',
+    '* (1.0f - finisherProfileBlend)',
+    'FinisherProfileBlend = useFinisherTorsoProfile',
+    'FinisherProfileScale = finisherProfileScale',
+    'finisherTorsoProfileBones='
+)) {
+    if (-not $source.Contains($fragment)) {
+        throw "Missing finisher torso-profile ownership contract: $fragment"
+    }
 }
 
 Write-Host "First Person Arms Adjuster torso-renderer retraction contracts passed."

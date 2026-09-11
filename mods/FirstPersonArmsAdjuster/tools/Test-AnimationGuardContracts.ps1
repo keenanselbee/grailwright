@@ -23,12 +23,17 @@ foreach ($setting in $toggleSettings) {
     $key = [regex]::Escape($setting[0])
     $defaultValue = [regex]::Escape($setting[1])
     $label = [regex]::Escape($setting[2])
-    if ($source -notmatch ('(?s)"' + $key + '",\s*' + $defaultValue + '.+?DisplaySection = "Advanced - Animation Guards".+?DisplayName = "' + $label + '"')) {
+    $displaySection = if ($setting[0] -eq 'UseSharedGuardTarget') {
+        'Advanced - Guard Tuning'
+    } else {
+        'Animation Guards'
+    }
+    if ($source -notmatch ('(?s)"' + $key + '",\s*' + $defaultValue + '.+?DisplaySection = "' + [regex]::Escape($displaySection) + '".+?DisplayName = "' + $label + '"')) {
         throw "Missing animation-guard toggle: $($setting[0])"
     }
 }
 
-if ($source -notmatch '(?s)"MitigateHeldMeleeBodyIntrusion",\s*true,.+?DisplaySection = "Advanced - Animation Guards".+?DisplayName = "Enable Attack Guards"') {
+if ($source -notmatch '(?s)"MitigateHeldMeleeBodyIntrusion",\s*true,.+?DisplaySection = "Animation Guards".+?DisplayName = "Enable Attack Guards"') {
     throw "The established attack guard must remain compatible while appearing in the consolidated guard section."
 }
 if ($source -notmatch '(?s)"SharedMoveTowardVanillaPercent",\s*50\.0f,.+?AcceptableValueRange<float>\(0\.0f, 100\.0f\).+?DisplayName = "Shared Move Toward Vanilla \(%\)"') {
@@ -37,11 +42,17 @@ if ($source -notmatch '(?s)"SharedMoveTowardVanillaPercent",\s*50\.0f,.+?Accepta
 if ($source -notmatch '(?s)"BowDrawMaximumOffsetPercent",\s*33\.0f,.+?AcceptableValueRange<float>\(0\.0f, 100\.0f\).+?DisplayName = "Bow Draw Maximum Offset \(%\)"') {
     throw "Bow draw must default to a dynamic 33 percent ceiling based on BowForwardOffset."
 }
-if ($source -notmatch '(?s)"ExecutionMoveTowardVanillaPercent",\s*100\.0f,.+?AcceptableValueRange<float>\(0\.0f, 100\.0f\).+?DisplayName = "Execution Move Toward Vanilla \(%\)"') {
-    throw "Executions must default to a configurable full return to vanilla offsets."
+if ($source -notmatch '(?s)"FinisherMoveTowardVanillaPercent",\s*50\.0f,.+?AcceptableValueRange<float>\(0\.0f, 100\.0f\).+?DisplayName = "Finisher Move Toward Vanilla \(%\)"') {
+    throw "Finishers must default to the validated 50 percent move toward vanilla."
 }
-if ($source -notmatch '(?s)"ExecutionShoulderRetraction",\s*0\.12f,.+?AcceptableValueRange<float>\(0\.0f, 0\.25f\).+?DisplayName = "Execution Shoulder Retraction \(m\)"') {
-    throw "Execution shoulder retraction must retain its configurable 0.12 metre default."
+if ($source -notmatch '(?s)"FinisherShoulderRetraction",\s*0\.50f,.+?AcceptableValueRange<float>\(0\.0f, 1\.0f\).+?DisplayName = "Finisher Shoulder Retraction \(m\)"') {
+    throw "Finisher shoulder retraction must default to 0.50 metres with a 1.00 metre maximum."
+}
+if ($source -notmatch '(?s)"SprintShoulderRetraction",\s*0\.12f,.+?AcceptableValueRange<float>\(0\.0f, 1\.0f\).+?DisplayName = "Sprint Shoulder Retraction \(m\)"') {
+    throw "Sprint shoulder retraction must default to 0.12 metres with the requested timed transition."
+}
+if ($source -notmatch '(?s)"HideTorsoRendererDuringFinishers",\s*true,.+?DisplayName = "Hide Torso Renderer During Finishers"') {
+    throw "Finisher torso-renderer hiding must use the validated enabled default."
 }
 
 foreach ($fragment in @(
@@ -65,6 +76,10 @@ foreach ($fragment in @(
     if (-not $source.Contains($fragment)) {
         throw "Missing shared animation-guard behavior: $fragment"
     }
+}
+
+if ($source -notmatch 'KillingBlowMasteryExecutionVisualApiTypeName[\s\S]*?GetRawConstantValue\(\),\s*2\)[\s\S]*?tryGetStateMethod == null') {
+    throw "First Person Arms Adjuster does not require Killing Blow Mastery execution-visual API v2."
 }
 
 foreach ($meleeGuardMethodName in @(
@@ -99,28 +114,116 @@ foreach ($excludedType in @(
 
 foreach ($fragment in @(
     'KillingBlowMastery.ExecutionVisualApi',
-    'UpdateExecutionGuardBlend();',
-    '_executionMoveTowardVanillaPercent.Value',
-    '_executionShoulderRetraction.Value',
+    'UpdateFinisherGuardBlend();',
+    '_finisherMoveTowardVanillaPercent.Value',
+    '_finisherShoulderRetraction.Value',
     'float dodgeShoulderRetraction =',
-    'float executionShoulderRetraction =',
+    'float finisherShoulderRetraction =',
     'fsm.CurrentStateType == HeroStateType.Finisher',
-    'ExecutionNativeStateGraceSeconds = 0.25f'
+    'fsm.IsLayerActive',
+    'FinisherPostDeathTimeoutSeconds = 4.0f',
+    'FinisherStartTimeoutSeconds = 8.0f',
+    'FinisherGuardBlendOutSeconds = 0.50f',
+    'FinisherPreExitLeadSeconds = 0.50f',
+    'bool nativeFinisherActive = guardsEnabled',
+    'hero.MovementSystem is FinisherMovement',
+    'BeginFinisherSession(',
+    'EndFinisherSession(',
+    'bool active = _finisherSessionTracked;'
 )) {
     if (-not $source.Contains($fragment)) {
-        throw "Missing Killing Blow Mastery execution-guard behavior: $fragment"
+        throw "Missing native/Killing Blow Mastery finisher-guard behavior: $fragment"
     }
 }
 
-if ($source -notmatch '_executionGuardBlend\s*\*\s*executionMoveTowardVanillaStrength') {
-    throw "The execution guard does not apply its configurable move-toward-vanilla target."
+if ($source -notmatch '_finisherGuardBlend\s*\*\s*finisherMoveTowardVanillaStrength') {
+    throw "The finisher guard does not apply its configurable move-toward-vanilla target."
 }
-if ($source -notmatch '_currentShoulderRetractionMeters\s*=\s*Mathf\.Max\(\s*dodgeShoulderRetraction,\s*executionShoulderRetraction\s*\);') {
-    throw "Execution and dodge shoulder retraction do not compose by strongest correction."
+if ($source -notmatch '(?s)_currentShoulderRetractionMeters\s*=\s*Mathf\.Max\(.+?dodgeShoulderRetraction.+?finisherShoulderRetraction.+?sprintShoulderRetraction') {
+    throw "Sprint, finisher, and dodge shoulder retraction do not compose by strongest correction."
+}
+
+$finisherUpdateMethod = [regex]::Match(
+    $source,
+    '(?s)private void UpdateFinisherGuardBlend\(.+?\n        \}\n\n        private void ReportFinisherGuardDecision')
+if (-not $finisherUpdateMethod.Success -or
+    $finisherUpdateMethod.Value -notmatch '(?s)bool finisherMovementStarted = finisherMovementActive.+?!_finisherMovementActiveLastFrame;' -or
+    $finisherUpdateMethod.Value -notmatch '(?s)bool newKillingBlowMasterySequence =.+?sequence != _finisherGuardSequence;' -or
+    $finisherUpdateMethod.Value -notmatch '(?s)newKillingBlowMasterySequence.+?_finisherSignalsSuppressedUntilClear.+?finisherMovementStarted' -or
+    $finisherUpdateMethod.Value -notmatch '(?s)if \(targetDeathConfirmed.+?_finisherTargetDeathObservedAt =\s*Time\.unscaledTime;' -or
+    $finisherUpdateMethod.Value -notmatch '(?s)bool postDeathTimedOut = _finisherSessionTracked.+?>= FinisherPostDeathTimeoutSeconds;' -or
+    $finisherUpdateMethod.Value -notmatch '(?s)bool startTimedOut = _finisherSessionTracked.+?>= FinisherStartTimeoutSeconds;' -or
+    $finisherUpdateMethod.Value -notmatch '(?s)TryGetActiveFinisherRemainingDuration\(.+?_finisherPreExitBlendStarted = true;' -or
+    $finisherUpdateMethod.Value -notmatch '(?s)float target = active && !_finisherPreExitBlendStarted.+?\? 1\.0f.+?: 0\.0f;' -or
+    $finisherUpdateMethod.Value -notmatch '(?s)_finisherMovementObserved\s*&& !finisherMovementActive.+?endReason = "FinisherMovement ended";' -or
+    $finisherUpdateMethod.Value -notmatch '(?s)!_finisherMovementObserved.+?_finisherNativeStateObserved.+?!nativeFinisherActive.+?!killingBlowMasteryActive.+?endReason = "native Finisher signal ended";' -or
+    $finisherUpdateMethod.Value -notmatch '(?s)!_finisherMovementObserved.+?!_finisherNativeStateObserved.+?!killingBlowMasteryActive.+?endReason = "KBM-only lifecycle completed";' -or
+    $finisherUpdateMethod.Value -notmatch 'bool active = _finisherSessionTracked;') {
+    throw "Finisher sessions must prefer hero movement completion, recover signal-only sessions, suppress stale signals, and retain bounded safety timeouts."
+}
+
+$finisherRemainingDurationMethod = [regex]::Match(
+    $source,
+    '(?s)private static bool TryGetActiveFinisherRemainingDuration\(.+?\n        \}\n\n        private bool')
+foreach ($fragment in @(
+    'fsm.CurrentStateType != HeroStateType.Finisher',
+    'fsm.CurrentAnimatorState.CurrentState',
+    '!currentState.IsValid',
+    '!currentState.IsPlaying',
+    'currentState.RemainingDuration',
+    '/ Time.timeScale',
+    'candidate <= 0.0f',
+    'float.IsNaN(candidate)',
+    'float.IsInfinity(candidate)'
+)) {
+    if (-not $finisherRemainingDurationMethod.Success -or
+        -not $finisherRemainingDurationMethod.Value.Contains($fragment)) {
+        throw "Early finisher restoration must reject stale animation timing: $fragment"
+    }
+}
+
+$finisherDiagnosticMethod = [regex]::Match(
+    $source,
+    '(?s)private void ReportFinisherGuardDecision\(.+?\n        \}\n\n        private static bool IsNativeFinisherStateActive')
+foreach ($fragment in @(
+    '_finisherGuardDiagnosticSignature',
+    'string.Equals(',
+    'Finisher guard decision: sequence=',
+    ', native=',
+    ', kbm=',
+    ', movement=',
+    ', targetDeath=',
+    ', session=',
+    ', suppressed=',
+    ', deathLatched=',
+    ', nativeObserved=',
+    ', movementObserved=',
+    ', postDeathTimedOut=',
+    ', startTimedOut=',
+    ', endReason=',
+    ', active='
+)) {
+    if (-not $finisherDiagnosticMethod.Success -or
+        -not $finisherDiagnosticMethod.Value.Contains($fragment)) {
+        throw "Missing transition-only finisher decision diagnostic: $fragment"
+    }
+}
+if ($source -notmatch '(?s)private void ClearSceneCaches\(\).+?_finisherSessionTracked = false;.+?_finisherSignalsSuppressedUntilClear = false;.+?_finisherMovementObserved = false;.+?_finisherMovementActiveLastFrame = false;.+?_finisherSessionStartedAt = float\.NegativeInfinity;.+?_finisherTargetDeathObservedAt = float\.NegativeInfinity;.+?_finisherGuardDiagnosticSignature = null;') {
+    throw "Finisher decision diagnostics must reset with scene-owned guard state."
 }
 
 if ($source -match 'HeroStateType\.Finisher[\s\S]*?IsExpandedMeleeAttackState') {
-    throw "Execution guarding must remain independent from ordinary melee-state coverage."
+    throw "Finisher guarding must remain independent from ordinary melee-state coverage."
+}
+
+$nativeFinisherMethod = [regex]::Match(
+    $source,
+    '(?s)private static bool IsNativeFinisherStateActive\(Hero hero\).+?\n        \}\n\n        private bool')
+if (-not $nativeFinisherMethod.Success -or
+    $nativeFinisherMethod.Value -notmatch 'fsm != null\s*&& fsm\.IsLayerActive\s*&& fsm\.CurrentStateType == HeroStateType\.Finisher' -or
+    $nativeFinisherMethod.Value.Contains('TimeElapsedNormalized') -or
+    $nativeFinisherMethod.Value.Contains('CurrentStateToEnterType')) {
+    throw "Native finisher detection must remain a raw active-state fallback and must not trust stale pending or non-advancing normalized animation state."
 }
 
 foreach ($key in @(
@@ -129,13 +232,22 @@ foreach ($key in @(
     'EnableSheathingGuard',
     'EnableBowDrawGuard',
     'BowDrawMaximumOffsetPercent',
+    'SprintShoulderRetraction',
     'UseSharedGuardTarget',
-    'SharedMoveTowardVanillaPercent',
-    'ExecutionMoveTowardVanillaPercent',
-    'ExecutionShoulderRetraction'
+    'SharedMoveTowardVanillaPercent'
 )) {
     if ($source -notmatch ('(?s)TryGetCustomizedValue\(.+?"Advanced - Animation Guards",\s*"' + [regex]::Escape($key) + '"')) {
         throw "Animation-guard setting must participate in typed config preservation: $key"
+    }
+}
+
+foreach ($key in @(
+    'FinisherMoveTowardVanillaPercent',
+    'FinisherShoulderRetraction',
+    'HideTorsoRendererDuringFinishers'
+)) {
+    if ($source -notmatch ('(?s)TryGetCustomizedValue\(.+?"Finishers",\s*"' + [regex]::Escape($key) + '"')) {
+        throw "Finisher setting must participate in typed config preservation: $key"
     }
 }
 
@@ -197,8 +309,8 @@ if ($source.Contains('Advanced - Melee Guards') -or
     throw "Retired split animation-guard sections or dodge offset controls remain."
 }
 
-if ($source -notmatch 'private const int ConfigSchemaVersion = 20;') {
-    throw "The validated 33 percent bow-draw default must advance the schema to 20."
+if ($source -notmatch 'private const int ConfigSchemaVersion = 23;') {
+    throw "The new validated finisher defaults must advance the schema to 23."
 }
 
 Write-Host "First Person Arms Adjuster animation-guard contracts passed."

@@ -128,8 +128,8 @@ if ($source -notmatch '(?s)"EnableHeadBob",\s*true,.+?Accessibility / Head Bob s
     $source -notmatch '(?s)"HeadBobSpeedPercent",\s*75\.0f,.+?AcceptableValueRange<float>\(50\.0f, 150\.0f\).+?DisplaySection = "Head Bob"' -or
     $source -notmatch '(?s)"StabilizeViewmodelDuringHeadBob",\s*true,.+?DisplaySection = "Head Bob"' -or
     $source -notmatch '(?s)"ViewmodelHeadBobFollowPercent",\s*100\.0f,.+?AcceptableValueRange<float>\(0\.0f, 100\.0f\).+?DisplaySection = "Head Bob"' -or
-    $source -notmatch '(?s)"SuppressMotionBlurDuringHeadBob",\s*false,.+?DisplaySection = "Head Bob"' -or
-    $source -notmatch '(?s)"TemporalSafeHeadBobTiming",\s*true,.+?DisplaySection = "Head Bob"') {
+    $source -notmatch '(?s)"SuppressMotionBlurDuringHeadBob",\s*false,.+?DisplaySection = "Advanced - Head Bob"' -or
+    $source -notmatch '(?s)"TemporalSafeHeadBobTiming",\s*true,.+?DisplaySection = "Advanced - Head Bob"') {
     throw "The consolidated head-bob defaults or UI contract changed."
 }
 

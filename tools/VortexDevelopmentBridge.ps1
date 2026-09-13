@@ -217,23 +217,34 @@ function Queue-VortexDevelopmentBridgePromotion {
     if ($null -eq $stageReceipt) {
         return [pscustomobject]@{ Status = 'not-staged'; RequestId = ''; RequestPath = ''; BuildId = '' }
     }
-    if ([string]$stageReceipt.status -ne 'completed') {
+    $finishReceipt = ($stageReceipt.PSObject.Properties.Name -contains 'schemaVersion') -and [int]$stageReceipt.schemaVersion -in @(2, 3)
+    $stageCompleted = if ($finishReceipt) {
+        ($stageReceipt.PSObject.Properties.Name -contains 'staging') -and [string]$stageReceipt.staging -eq 'completed'
+    } else { [string]$stageReceipt.status -eq 'completed' }
+    if (-not $stageCompleted) {
         if ([string]::IsNullOrWhiteSpace([string]$stageReceipt.requestId)) {
             return [pscustomobject]@{ Status = 'pending-stage'; RequestId = ''; RequestPath = ''; BuildId = [string]$stageReceipt.buildId }
         }
         $stageResult = Invoke-VortexDevelopmentBridge `
             -RepoRoot $RepoRoot `
             -BridgeRoot $BridgeRoot `
-            -AcceptedExitCodes @(0, 2) `
+            -AcceptedExitCodes @(0, 1, 2, 3) `
             -Arguments @('wait', '--request', [string]$stageReceipt.requestId, '--seconds', [string]$StageAcknowledgementWaitSeconds)
         $stageStatus = [string]$stageResult.Result.status
-        if ($stageStatus -in @('failed', 'expired', 'interrupted')) {
-            throw "Vortex Development Bridge stage $stageStatus`: $($stageResult.Result.error)"
-        }
-        if ($stageStatus -ne 'completed') {
+        $finishResult = if ($stageResult.Result.PSObject.Properties.Name -contains 'result') { $stageResult.Result.result } else { $null }
+        $finishBuilds = if ($null -ne $finishResult -and $finishResult.PSObject.Properties.Name -contains 'builds') { @($finishResult.builds) } else { @() }
+        $finishBuild = @($finishBuilds | Where-Object { [string]$_.packageId -eq $package.PackageId -and [string]$_.buildId -eq [string]$stageReceipt.buildId }) | Select-Object -First 1
+        $stageCompleted = if ($finishReceipt) {
+            $null -ne $finishBuild -and ($finishBuild.PSObject.Properties.Name -contains 'staging') -and [string]$finishBuild.staging -eq 'completed'
+        } else { $stageStatus -eq 'completed' }
+        if (-not $stageCompleted) {
+            if ($stageStatus -in @('failed', 'expired', 'interrupted', 'cancelled', 'superseded', 'completed')) {
+                throw "Vortex Development Bridge stage was not verified for this package (finish status: $stageStatus). Inspect the exact build before promotion."
+            }
             return [pscustomobject]@{ Status = 'pending-stage'; RequestId = [string]$stageReceipt.requestId; RequestPath = ''; BuildId = [string]$stageReceipt.buildId }
         }
-        $stageReceipt.status = 'completed'
+        $stageReceipt | Add-Member -NotePropertyName staging -NotePropertyValue 'completed' -Force
+        if (-not $finishReceipt) { $stageReceipt.status = 'completed' }
         Write-VortexDevelopmentBridgeJsonAtomic `
             -Path (Get-VortexDevelopmentBridgeStageReceiptPath -RepoRoot $RepoRoot -PackageId $package.PackageId -Version ([string]$Receipt.version) -BuildId ([string]$stageReceipt.buildId)) `
             -Value $stageReceipt

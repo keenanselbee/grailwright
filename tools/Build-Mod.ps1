@@ -9,6 +9,8 @@ param(
     [string]$DestinationDirectory = "",
     [switch]$SkipCompile,
     [switch]$StageToVortex,
+    [switch]$StageOnly,
+    [string]$VortexProfileId = '',
     [switch]$DesktopOnly,
     [switch]$PackageOnly,
     [switch]$KeepScratch,
@@ -25,6 +27,9 @@ $outputModeCount = @($outputModes | Where-Object { $_ }).Count
 if ($outputModeCount -gt 1) {
     throw "Use only one output mode: -StageToVortex, -DesktopOnly, or -PackageOnly."
 }
+if ($StageOnly -and -not $StageToVortex) {
+    throw '-StageOnly is valid only with -StageToVortex.'
+}
 if ($DesktopOnly -and -not [string]::IsNullOrWhiteSpace($DestinationDirectory)) {
     throw "-DesktopOnly cannot be combined with -DestinationDirectory; it always exports to the Windows Desktop."
 }
@@ -32,7 +37,11 @@ if ($PackageOnly -and [string]::IsNullOrWhiteSpace($DestinationDirectory)) {
     throw "-PackageOnly requires an explicit -DestinationDirectory."
 }
 
-$shouldStageToVortex = -not $DesktopOnly -and -not $PackageOnly
+$shouldStageToVortex = $StageToVortex.IsPresent
+$shouldExport = $shouldStageToVortex -or $DesktopOnly -or $PackageOnly
+if (-not $shouldExport -and -not [string]::IsNullOrWhiteSpace($DestinationDirectory)) {
+    throw 'Choose -PackageOnly, -StageToVortex, or -DesktopOnly to export an archive. Ordinary builds compile locally only.'
+}
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $LockScript = Join-Path $PSScriptRoot "Lock-Operation.ps1"
@@ -370,8 +379,10 @@ $buildAction = if ($shouldStageToVortex) {
     "build-stage-mod"
 } elseif ($DesktopOnly) {
     "build-desktop-mod"
-} else {
+} elseif ($PackageOnly) {
     "build-package-mod"
+} else {
+    "build-local-mod"
 }
 $modLock = Enter-GrailwrightLock -Name "mod-$lockModName" -Action $buildAction -Mod $lockModName -RepoRoot $RepoRoot -TimeoutSeconds $LockWaitSeconds -StaleAfterMinutes $LockStaleAfterMinutes -ForceStaleLock:$ForceStaleLock
 
@@ -442,6 +453,7 @@ if (-not $SkipCompile) {
         "/nostdlib+",
         "/target:library",
         "/optimize+",
+        "/deterministic+",
         "/out:$output"
     )
 
@@ -475,6 +487,18 @@ if (-not (Test-Path -LiteralPath $versionContractScript -PathType Leaf)) {
     -Mod ([string]$Manifest.id) `
     -RepositoryRoot $RepoRoot `
     -RequireBuiltDll
+
+if (-not $shouldExport) {
+    [pscustomobject]@{
+        PackageName = [string]$Manifest.packageName
+        Version = [string]$Manifest.version
+        DllPath = Join-Path $ResolvedModRoot ([string]$Manifest.dll)
+        Status = 'built-local'
+        Staged = $false
+        DeploymentStatus = 'not-requested'
+    }
+    return
+}
 
 $exportScript = Join-Path $PSScriptRoot "Export-VortexPackage.ps1"
 if (-not (Test-Path -LiteralPath $exportScript -PathType Leaf)) {
@@ -513,6 +537,12 @@ if ($shouldStageToVortex) {
 
     if (-not [string]::IsNullOrWhiteSpace($VortexDevelopmentBridgeRoot)) {
         $stageArgs.VortexDevelopmentBridgeRoot = $VortexDevelopmentBridgeRoot
+    }
+    if (-not [string]::IsNullOrWhiteSpace($VortexProfileId)) {
+        $stageArgs.VortexProfileId = $VortexProfileId
+    }
+    if ($StageOnly) {
+        $stageArgs.StageOnly = $true
     }
 
     if ($KeepScratch) {

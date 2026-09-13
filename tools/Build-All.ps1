@@ -7,6 +7,8 @@ param(
     [string]$DestinationDirectory = "",
     [switch]$SkipCompile,
     [switch]$StageToVortex,
+    [switch]$StageOnly,
+    [string]$VortexProfileId = '',
     [switch]$DesktopOnly,
     [switch]$PackageOnly,
     [int]$LockWaitSeconds = 0,
@@ -22,11 +24,17 @@ $outputModeCount = @($outputModes | Where-Object { $_ }).Count
 if ($outputModeCount -gt 1) {
     throw "Use only one output mode: -StageToVortex, -DesktopOnly, or -PackageOnly."
 }
+if ($StageOnly -and -not $StageToVortex) {
+    throw '-StageOnly is valid only with -StageToVortex.'
+}
 if ($DesktopOnly -and -not [string]::IsNullOrWhiteSpace($DestinationDirectory)) {
     throw "-DesktopOnly cannot be combined with -DestinationDirectory; it always exports to the Windows Desktop."
 }
 if ($PackageOnly -and [string]::IsNullOrWhiteSpace($DestinationDirectory)) {
     throw "-PackageOnly requires an explicit -DestinationDirectory."
+}
+if ($outputModeCount -eq 0 -and -not [string]::IsNullOrWhiteSpace($DestinationDirectory)) {
+    throw 'Choose -PackageOnly or -StageToVortex when supplying -DestinationDirectory. Ordinary builds compile locally only.'
 }
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
@@ -36,6 +44,7 @@ $manifests = Get-ChildItem -LiteralPath (Join-Path $RepoRoot "mods") -Recurse -F
     Sort-Object FullName
 
 $failures = New-Object "System.Collections.Generic.List[string]"
+$finishItems = New-Object "System.Collections.Generic.List[object]"
 
 foreach ($manifest in $manifests) {
     $modRoot = Split-Path -Parent $manifest.FullName
@@ -73,8 +82,12 @@ foreach ($manifest in $manifests) {
         $args.DesktopOnly = $true
     } elseif ($PackageOnly) {
         $args.PackageOnly = $true
-    } else {
-        $args.StageToVortex = $true
+    } elseif ($StageToVortex) {
+        # Finish-batch must receive every checked package together; never let per-mod builds deploy.
+        $args.PackageOnly = $true
+        if ([string]::IsNullOrWhiteSpace($DestinationDirectory)) {
+            $args.DestinationDirectory = Join-Path $RepoRoot '.codex-temp\packages'
+        }
     }
 
     $args.LockWaitSeconds = $LockWaitSeconds
@@ -84,7 +97,16 @@ foreach ($manifest in $manifests) {
     }
 
     try {
-        & $buildScript @args
+        $buildOutput = @(& $buildScript @args)
+        if ($StageToVortex) {
+            $export = @($buildOutput | Where-Object { $_.PSObject.Properties.Name -contains 'ZipPath' } | Select-Object -Last 1)
+            if ($export.Count -ne 1 -or [string]::IsNullOrWhiteSpace([string]$export[0].ZipPath)) {
+                throw 'Package export did not return one ZIP path.'
+            }
+            $finishItems.Add([pscustomobject]@{ ModRoot = $modRoot; PackageArchive = [string]$export[0].ZipPath })
+        } else {
+            $buildOutput
+        }
     } catch {
         $failures.Add($modRoot + ": " + $_.Exception.GetBaseException().Message)
     }
@@ -98,6 +120,16 @@ if ($failures.Count -gt 0) {
     }
 
     exit 1
+}
+
+if ($StageToVortex) {
+    $batchScript = Join-Path $PSScriptRoot 'Stage-VortexBatch.ps1'
+    if (-not (Test-Path -LiteralPath $batchScript -PathType Leaf)) { throw "Missing Vortex batch finish script: $batchScript" }
+    $batchArgs = @{ Items = @($finishItems) }
+    if (-not [string]::IsNullOrWhiteSpace($VortexDevelopmentBridgeRoot)) { $batchArgs.VortexDevelopmentBridgeRoot = $VortexDevelopmentBridgeRoot }
+    if (-not [string]::IsNullOrWhiteSpace($VortexProfileId)) { $batchArgs.VortexProfileId = $VortexProfileId }
+    if ($StageOnly) { $batchArgs.StageOnly = $true }
+    & $batchScript @batchArgs
 }
 
 Write-Host "Built $($manifests.Count) mods."

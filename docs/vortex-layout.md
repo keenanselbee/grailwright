@@ -14,10 +14,28 @@ the runtime expects them there.
 
 Archive filenames use the readable mod display name plus version, such as
 `Blood Magic Expansion 2.0.7.zip`. Vortex Development Bridge gives each staged
-variant an immutable project/package/build ID so distinct development payloads
-can coexist even when their version label is the same. The archive and staged
+variant an immutable project/package/build ID. Grailwright reserves each staged
+version for one payload; changed packaged files require a new version. Existing
+historical duplicates remain untouched. The archive and staged
 payload keep the compact plugin folder from `mod.json`, such as
 `BloodMagicExpansion`.
+
+Ordinary builds compile locally without staging. After verification, finalize the
+package with `Build-Mod.ps1 -Mod <id> -SkipCompile -StageToVortex`; this queues one
+durable VDB finish request that stages and updates every registered Tainted Grail profile,
+including disabled selections, when safe. Pass `-VortexProfileId` to limit finalization to one profile.
+Use `-StageOnly` with `-StageToVortex` when deployment is deliberately deferred; it never
+selects a profile. `Build-All.ps1 -StageToVortex` compiles and packages every selected mod first,
+then queues one finish-batch request; it never deploys one mod while another still fails.
+The package stage lock serializes version reservation and queueing. The guard
+checks file names and SHA-256 contents, so ZIP timestamps and entry order do not
+create a new version. A matching retry reuses the exact retained archive.
+
+Keep `.vdb/staged-versions`, `.vdb/release-archives`, and `.vdb/stage-receipts`
+outside scratch cleanup. The returned `ZipPath` identifies the retained archive
+to publish with `-ArchivePath <path> -SkipBuild`. Publication also checks an
+existing staged-version reservation before uploading. Missing or changed retained
+archives require restoration of the exact bytes or a new version.
 
 ZIP entry paths use the standard `/` separator even when packages are built on
 Windows. This lets Linux-native mod managers extract the same folder structure
@@ -42,7 +60,7 @@ its Nexus page/file-group identity when published, and `stage-only` activation.
 The logical filename matches the established Nexus family name so development,
 test, and published versions stay in one Vortex group. VDB ownership and build
 selection continue to use `vdbProjectId`, `vdbPackageId`, and `vdbBuildId`; tools
-must not infer ownership from the visible group name alone. Ordinary builds invoke
+must not infer ownership from the visible group name alone. Final staging invokes
 the versioned VDB client,
 which snapshots the prepared layout and asks the installed VDB extension to copy,
 register, and verify it through Vortex. The local build receives a stable logical
@@ -51,7 +69,8 @@ state `local`; it never receives a Nexus file ID.
 
 The ignored `.vdb/stage-receipts` directory is durable local identity, not build
 scratch. Keep it when cleaning `.codex-temp`. Grailwright still reads the former
-`.codex-temp/vdb-stage-receipts` location as a migration fallback.
+`.codex-temp/vdb-stage-receipts` location as a historical receipt compatibility
+fallback.
 
 After an exact archive is published, `Publish-NexusMod.ps1` queues a
 receipt-backed VDB promotion. The extension verifies the staged payload, imports
@@ -79,22 +98,5 @@ promoted Nexus release.
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Update-VortexStagedModGrouping.ps1 -Mod BattlecryVoiceTuner -Repair
 ```
 
-For an unacknowledged legacy Nexus promotion, use
-`tools/Migrate-VortexLegacyReleases.ps1` without `-Apply` first. Its VDB dry run
-requires exact live `grailwright-local` attributes, staged-folder identity, archive
-SHA-256/MD5/size, immutable release receipt, Nexus page/file-group/file IDs, and a
-byte-for-byte ZIP/staging inventory match. When the retired workflow created the
-exact folder but never consumed its grouping request, the signed migration receipt
-may instead accept a wholly absent four-field identity tuple; a partial or
-conflicting tuple is never accepted. In that case, Vortex's metadata lookup must
-return exactly one archive with the receipt's MD5 and size and no attribution;
-ambiguous or partly attributed results are rejected. Apply mode repeats that preflight and updates
-only supported Nexus metadata and archive linkage. It never changes profile
-enablement, deployment, staging folders, or VDB ownership.
-
-This migration path was live-qualified on 2026-09-11. All 21 exact receipt-backed
-candidates passed preflight; 20 remaining records were migrated and Soul and Service
-3.7.3 was recognized as already migrated. A second full dry run reported all 21 as
-`already-migrated` with zero layout differences. All staged versions and the Test
-profile's enabled set were retained, while 44 ambiguous historical records remained
-outside the migration scope.
+The one-time legacy migration is complete. Its recovery boundaries and retained
+local data are recorded in [Vortex migration retirement](vortex-migration-retirement.md).

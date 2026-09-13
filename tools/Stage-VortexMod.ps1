@@ -3,6 +3,8 @@ param(
     [Parameter(Mandatory = $true)][string]$ModRoot,
     [Parameter(Mandatory = $true)][string]$PackageArchive,
     [Alias('VortexMetadataBridgeRoot')][string]$VortexDevelopmentBridgeRoot = '',
+    [switch]$StageOnly,
+    [string]$VortexProfileId = '',
     [ValidateRange(0, 60)][int]$AcknowledgementWaitSeconds = 15,
     [switch]$KeepScratch
 )
@@ -12,6 +14,9 @@ $ErrorActionPreference = 'Stop'
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'VortexDevelopmentBridge.ps1')
+. (Join-Path $PSScriptRoot 'VortexStageVersion.ps1')
+. (Join-Path $PSScriptRoot 'Lock-Operation.ps1')
+. (Join-Path $PSScriptRoot 'VortexFinish.ps1')
 
 $ModRoot = [System.IO.Path]::GetFullPath($ModRoot)
 $PackageArchive = [System.IO.Path]::GetFullPath($PackageArchive)
@@ -36,7 +41,9 @@ if (-not [string]::Equals((Split-Path -Leaf $PackageArchive), $expectedArchiveLe
 }
 
 $scratch = Join-Path $RepoRoot ('.codex-temp\vdb-prepared\' + [guid]::NewGuid().ToString('N'))
+$stageLock = Enter-GrailwrightLock -Name "stage-$($package.PackageId)" -Action 'reserve-stage-version' -Mod $package.PackageId -RepoRoot $RepoRoot
 try {
+    $PackageArchive = Resolve-VortexStageArchive -RepoRoot $RepoRoot -PackageId $package.PackageId -Version ([string]$manifest.version) -ArchivePath $PackageArchive -PackageName ([string]$manifest.packageName)
     New-Item -ItemType Directory -Path $scratch -Force | Out-Null
     Expand-Archive -LiteralPath $PackageArchive -DestinationPath $scratch
     $topLevelItems = @(Get-ChildItem -LiteralPath $scratch -Force)
@@ -45,71 +52,39 @@ try {
         throw "Package archive must contain exactly one '$($manifest.packageName)' top-level folder."
     }
 
-    Invoke-VortexDevelopmentBridge -RepoRoot $RepoRoot -BridgeRoot $VortexDevelopmentBridgeRoot -Arguments @(
-        'register', '--config', $package.ConfigPath) | Out-Null
-    $queued = Invoke-VortexDevelopmentBridge -RepoRoot $RepoRoot -BridgeRoot $VortexDevelopmentBridgeRoot -Arguments @(
-        'stage', '--project', 'grailwright', '--package', $package.PackageId,
-        '--artifact', $scratch, '--version', [string]$manifest.version)
-    $requestId = [string]$queued.Result.id
-    $buildId = [string]$queued.Result.buildId
-    if ([string]::IsNullOrWhiteSpace($requestId) -or [string]::IsNullOrWhiteSpace($buildId)) {
-        throw 'Vortex Development Bridge did not return a stage request and build identity.'
-    }
-
-    $waited = Invoke-VortexDevelopmentBridge `
-        -RepoRoot $RepoRoot `
-        -BridgeRoot $VortexDevelopmentBridgeRoot `
-        -AcceptedExitCodes @(0, 2) `
-        -Arguments @('wait', '--request', $requestId, '--seconds', [string]$AcknowledgementWaitSeconds)
-    $status = [string]$waited.Result.status
-    if ($status -in @('failed', 'expired', 'interrupted')) {
-        throw "Vortex Development Bridge stage $status`: $($waited.Result.error)"
-    }
-
     $archiveSha256 = (Get-FileHash -LiteralPath $PackageArchive -Algorithm SHA256).Hash.ToLowerInvariant()
-    $stageReceiptPath = Get-VortexDevelopmentBridgeStageReceiptPath `
-        -RepoRoot $RepoRoot `
-        -PackageId $package.PackageId `
-        -Version ([string]$manifest.version) `
-        -BuildId $buildId
-    Write-VortexDevelopmentBridgeJsonAtomic -Path $stageReceiptPath -Value ([pscustomobject]@{
-        schemaVersion = 1
-        projectId = 'grailwright'
-        packageId = $package.PackageId
-        version = [string]$manifest.version
-        buildId = $buildId
-        requestId = $requestId
-        archivePath = $PackageArchive
-        archiveSha256 = $archiveSha256
-        clientVersion = [string]$queued.ClientVersion
-        status = $status
-        recordedAt = (Get-Date).ToUniversalTime().ToString('o')
-    })
-
-    $isWaiting = ($waited.Result.PSObject.Properties.Name -contains 'waiting') -and [bool]$waited.Result.waiting
-    if ($status -eq 'pending' -or $isWaiting) {
-        Write-Warning "VDB accepted stage request $requestId, but Vortex has not completed it yet. The request remains queued."
+    $item = [pscustomobject]@{ Package = $package; Version = [string]$manifest.version; ArtifactPath = $scratch; ArchivePath = $PackageArchive; ArchiveSha256 = $archiveSha256; BuildId = ''; StageReceiptPath = '' }
+    $finish = Invoke-VortexFinishQueue -RepoRoot $RepoRoot -Items @($item) -VortexProfileId $VortexProfileId -StageOnly:$StageOnly -BridgeRoot $VortexDevelopmentBridgeRoot -AcknowledgementWaitSeconds $AcknowledgementWaitSeconds
+    if ($finish.Status -eq 'pending' -or (($finish.Waited.Result.PSObject.Properties.Name -contains 'waiting') -and [bool]$finish.Waited.Result.waiting)) {
+        Write-Warning "VDB accepted finish request $($finish.Queued.Result.id), but Vortex has not completed it yet. It remains queued."
     }
-
-    $stageResult = if ($waited.Result.PSObject.Properties.Name -contains 'result') { $waited.Result.result } else { $null }
+    $finishResult = $finish.Result
+    $packageResult = @((Get-VortexFinishValue $finishResult 'builds') | Where-Object { $null -ne $_ -and $_.PSObject.Properties.Name -contains 'packageId' -and [string]$_.packageId -eq $package.PackageId }) | Select-Object -First 1
     [pscustomobject]@{
         PackageName = [string]$manifest.packageName
         Version = [string]$manifest.version
         ZipPath = $PackageArchive
         VdbPackageId = $package.PackageId
-        VdbClientVersion = [string]$queued.ClientVersion
-        BuildId = $buildId
-        RequestId = $requestId
-        Status = $status
-        StagedId = $(if ($null -ne $stageResult) { [string]$stageResult.stagedId } else { '' })
-        ActivationStatus = $(if ($null -ne $stageResult) { [string]$stageResult.activation } else { 'pending' })
-        DeploymentStatus = 'not-requested'
-        StageReceiptPath = $stageReceiptPath
+        VdbClientVersion = [string]$finish.Queued.ClientVersion
+        BuildId = $item.BuildId
+        RequestId = [string]$finish.Queued.Result.id
+        Status = $finish.Status
+        ProfileScope = $finish.ProfileScope
+        Profiles = @(Get-VortexFinishProfiles -Result $finishResult)
+        StagedId = $(if ($null -ne $packageResult) { [string]$packageResult.stagedId } else { '' })
+        ActivationStatus = $(if ($null -ne $packageResult) { [string]$packageResult.activation } elseif ($null -ne $finishResult) { [string](Get-VortexFinishValue $finishResult 'activation') } else { 'pending' })
+        DeploymentStatus = $(if ($null -ne $finishResult) { [string](Get-VortexFinishValue $finishResult 'deployment') } elseif ($StageOnly) { 'not-requested' } else { 'pending' })
+        StageReceiptPath = $item.StageReceiptPath
         ScratchPath = $(if ($KeepScratch) { $scratch } else { '' })
     }
 }
 finally {
+    Exit-GrailwrightLock -Lock $stageLock
     if (-not $KeepScratch -and (Test-Path -LiteralPath $scratch)) {
+        $scratchPrefix = [IO.Path]::GetFullPath((Join-Path $RepoRoot '.codex-temp\vdb-prepared')).TrimEnd('\') + '\'
+        if (-not [IO.Path]::GetFullPath($scratch).StartsWith($scratchPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+            throw 'Refusing to remove staging scratch outside the prepared workspace.'
+        }
         Remove-Item -LiteralPath $scratch -Recurse -Force
     }
 }

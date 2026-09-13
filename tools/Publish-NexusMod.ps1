@@ -56,6 +56,7 @@ if (-not (Test-Path -LiteralPath $LockScript -PathType Leaf)) {
 . (Join-Path $PSScriptRoot 'NexusLiveState.ps1')
 . (Join-Path $PSScriptRoot 'NexusReleaseReceipts.ps1')
 . (Join-Path $PSScriptRoot 'VortexDevelopmentBridge.ps1')
+. (Join-Path $PSScriptRoot 'VortexStageVersion.ps1')
 
 function Test-JsonProperty {
     param(
@@ -1133,6 +1134,9 @@ if ($ListFiles) {
 }
 
 Build-Archive -Root $resolvedModRoot -NoBuild:$SkipBuild -CompileSkip:$SkipCompile -Destination $DestinationDirectory
+if ($null -ne $manifest) {
+    $ArchivePath = Resolve-VortexStageArchive -RepoRoot $RepoRoot -PackageId ([string]$manifest.id).ToLowerInvariant() -Version ([string]$manifest.version) -ArchivePath $ArchivePath -ReadOnly
+}
 
 if ([string]::IsNullOrWhiteSpace($FileVersion)) {
     throw "Could not infer FileVersion. Pass -FileVersion or use a mod manifest."

@@ -30,7 +30,7 @@ nexus-api-key.txt
 API.txt
 mods/**/API.txt
 
-# Release artifacts are exported to the Desktop, not kept in this repo.
+# Local package exports and retained release archives are not source files.
 *.zip
 
 # Debug symbols
@@ -40,5 +40,5 @@ mods/**/API.txt
 # Durable Nexus operation journals; retain across scratch cleanup.
 /.nexus-automation/
 
-# Durable Vortex Development Bridge stage identity; retain across scratch cleanup.
+# Durable stage identities, version reservations, and archives; retain across scratch cleanup.
 /.vdb/

@@ -109,10 +109,11 @@ Run both contracts after config or schema work:
 
 ## Release Output
 
-Release zips are not kept in a repo-local `dist` folder. Ordinary builds export
-the intermediate zip under `.codex-temp` and stage the new version into Vortex
-by default. A Desktop zip requires the explicit `-DesktopOnly` mode and is not
-staged. Exporting never removes older archives from the Desktop or another
+Release zips are not kept in a repo-local `dist` folder. Ordinary builds compile
+and validate locally without exporting or staging. Run the relevant tests and
+finalize the code, documentation, and version before explicitly staging the final
+package with `-StageToVortex`. A Desktop zip requires the explicit `-DesktopOnly`
+mode and is not staged. Exporting never removes older archives from the Desktop or another
 destination; cleanup requires a separate, explicit request.
 Archive filenames use the readable display name plus version, such as
 `No Player Light 1.0.2.zip`. The zip payload still contains one compact
@@ -130,9 +131,10 @@ Compilation prefers Roslyn from the newest installed .NET SDK and pins
 runtime. It uses the game's `mscorlib.dll`, `System.dll`, and `System.Core.dll`
 plus each mod manifest's references. A .NET SDK is required because the
 authored sources use language features that the legacy .NET Framework compiler
-cannot compile.
+cannot compile. Deterministic compilation keeps unchanged compiler inputs from
+creating different DLL contents on each build.
 
-Before exporting, `Build-Mod.ps1` runs `Test-ModVersionConsistency.ps1` for the
+Every build runs `Test-ModVersionConsistency.ps1` for the
 selected mod. The shared check compares `mod.json` with source and assembly
 versions, packaged README and changelog metadata, the top-level Current Mods
 row, optional Nexus changelog metadata, and the built DLL. Run the same script
@@ -144,23 +146,31 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Build-All.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Test-ModVersionConsistency.ps1
 ```
 
-Use `-SkipCompile` to repackage the current checked-in DLL and assets without
-running a mod compile script:
+After verification, use `-SkipCompile -StageToVortex` to package, durably stage,
+activate, deploy, and verify every registered Tainted Grail Vortex profile, including
+disabled selections, without recompiling. Pass `-VortexProfileId` to limit the operation to one profile. Use
+`-StageOnly` only when deployment is deliberately deferred; it does not select a profile:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Build-Mod.ps1 -Mod NoPlayerLight -SkipCompile
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Build-Mod.ps1 -Mod NoPlayerLight -SkipCompile -StageToVortex
 ```
 
 This creates a readable archive such as `Blood Magic Expansion 2.0.7.zip` and
 submits its verified payload to Vortex Development Bridge. VDB registers an
 immutable staging variant identified by project, package, and content hash; the
-payload remains the compact `BloodMagicExpansion` plugin folder. Ordinary builds
-are explicitly stage-only and never change the active variant or deploy. Distinct
-same-version development payloads can coexist without overwriting one another.
+payload remains the compact `BloodMagicExpansion` plugin folder. Adding `-StageOnly`
+retains the build without changing profiles or deploying. Each staged version reserves one payload:
+different packaged contents require a version bump. The guard compares file paths
+and contents, ignoring ZIP timestamps and entry order, and identical retries reuse
+the retained archive. Existing historical duplicates are left untouched.
 If Vortex is unavailable, the expiring request remains queued and the build
 reports it as pending. The build-to-stage mapping is retained under the ignored
-`.vdb\stage-receipts` directory, not scratch storage, so later publication can
-still bind the exact staged bytes after `.codex-temp` cleanup.
+`.vdb\stage-receipts` directory. Version reservations and exact archive bytes are
+retained under `.vdb\staged-versions` and `.vdb\release-archives`. Never delete these
+during scratch cleanup. Publish the final stage result's `ZipPath` with
+`-ArchivePath <path> -SkipBuild`; publication validates existing reservations too.
+If a retained archive is missing or changed, restore the exact bytes or use a new
+version instead of silently replacing the reservation.
 
 Configure the ignored `vdb.local.json` with the Vortex Development Bridge checkout,
 or set `VORTEX_DEVELOPMENT_BRIDGE_ROOT`. The versioned client comes from the
@@ -174,9 +184,10 @@ For a Desktop-only zip, request the exception explicitly:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Build-Mod.ps1 -Mod BloodMagicExpansion -DesktopOnly
 ```
 
-For an automation workflow that needs only an archive, use `-PackageOnly` with
-an explicit destination. Nexus publishing uses this mode internally; ordinary
-test builds should not.
+For a local archive without staging, use `-PackageOnly` with an explicit
+destination. Ordinary compile/test iterations need no export flag. Staging,
+Nexus publication, release promotion, and actual deployment have separate results;
+deployment still requires an explicit request.
 
 ## Nexus Publishing
 
@@ -290,38 +301,8 @@ workflow reconciles grouping only on exact VDB-owned project/package records.
 Exclusive switching may include a legacy Nexus version or a retained
 `grailwright-local` stage only when its game, canonical logical filename, recognized
 source, and configured Nexus page ID all match; ambiguous same-name records stop the
-operation and remain untouched. Disable the
-old Grailwright Nexus Metadata queue consumer before using VDB for new stages so
-both extensions never process the same build.
-
-Retained `grailwright-local` versions that were already published but missed their
-old promotion acknowledgement use a separate receipt-backed migration. Preview one
-exact version first; `-Apply` repeats the full live preflight before changing only
-its Nexus metadata and archive link:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Migrate-VortexLegacyReleases.ps1 -Mod SoulAndService -Version 3.7.3
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Migrate-VortexLegacyReleases.ps1 -Mod SoulAndService -Version 3.7.3 -Apply
-```
-
-After reviewing a complete dry run, `-Apply -AllVerified` may process every exact
-unacknowledged candidate. The migration requires the live staging folder, retained
-archive, immutable Nexus receipt, current legacy attributes, and complete payload
-inventory to agree. A wholly unattributed live record is eligible only when the old
-workflow created that exact staged folder before its grouping request was consumed;
-all four identity attributes must be absent and every remaining receipt, ID, path,
-archive filename, and payload check must agree. Vortex must also return either the
-exact Nexus metadata or exactly one matching MD5-and-size archive with no source,
-page ID, file ID, or filename; only the signed receipt supplies those missing fields.
-Partial, conflicting, or ambiguous metadata still fails closed. The migration never manufactures VDB
-ownership, enables, disables, deploys, unstages, deletes, or reinstalls a mod;
-ambiguous history remains untouched.
-
-The one-time legacy migration was live-qualified on 2026-09-11: 20 remaining exact
-records were migrated, Soul and Service 3.7.3 was retained as already migrated, and
-a second full 21-record dry run was entirely idempotent with zero layout differences.
-Every staged version and the Test profile's enabled set remained in place; 44
-ambiguous historical records were excluded and unchanged.
+operation and remain untouched. See [Vortex migration retirement](docs/vortex-migration-retirement.md)
+for the completed migration cutoff and retained recovery data.
 
 Check the active profile before creating or updating a collection:
 

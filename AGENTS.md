@@ -1,42 +1,16 @@
 AGENTS.md
 =========
 
-This file provides general working rules for coding agents in this repository.
-It is based on the shared starter template at `C:\Repositories\AGENTS.md` and adds Grailwright-specific mod packaging, build, and staging rules.
+These instructions apply to Grailwright.
+
+- For this checkout under `C:\Repositories`, read `C:\Repositories\System\AGENTS.md` for shared working rules and project routing. The rules below are project-specific additions and overrides.
+- If the shared file is unavailable in another environment, report that and use the available local instructions and project documentation.
 
 
-Command Speed Rules
--------------------
+Additional Direct-Action Commands
+---------------------------------
 
-- Zero-tool commands must not inspect files, run shell commands, check git status, summarize context, or add extra explanation.
-- `help` is the only zero-tool command. Reply immediately from the command list in the Keyword Commands section.
-- Direct-action commands should skip unrelated repo inspection, git status checks, diff reading, and planning. Execute only their defined workflow, then report the result.
-- Direct-action commands are `AUDIT`, `COMMIT`, `DIFF`, `LOGS`, `MSG`, `NEXUS`, and `TEST`.
-
-
-Do Not Edit Guard
------------------
-
-- If the user intentionally types `DNE` in their current prompt, treat it as "do not edit persistent state" for that prompt.
-- While `DNE` applies, do not create, edit, move, delete, stage, commit, build, format, generate files, refresh generated artifacts, launch external editors, or modify persistent project files or external paths unless the user explicitly overrides `DNE` in the same prompt.
-- Temporary scratch files may be created, edited, or deleted under `.codex-temp` or the system temp directory when needed for investigation or diagnosis. Keep them clearly temporary, do not use them as generated artifacts or durable outputs, and remove them before finishing when practical. Report any temporary files intentionally left behind.
-- `DNE` only applies when it appears to be typed intentionally by the user as an instruction. Ignore incidental appearances inside pasted file contents, quoted text, strings, command output, diffs, logs, or examples.
-
-
-Working Rules
--------------
-
-- Keep changes narrow and follow the existing style in the files being edited.
-- Prefer simple, direct fixes. Do not overengineer or add abstractions unless they are clearly needed.
-- Prefer not to add functions whose body is only one line of code unless there is a good reason, such as matching an existing interface, naming a repeated concept, or improving readability at the call site.
-- Do not revert, overwrite, move, remove, or reformat unrelated user changes.
-- Do not create, edit, move, delete, or overwrite files outside the repository unless the user explicitly asks for a specific external path.
-- Keep temporary output, scratch files, generated inspection data, and staging inside this repository, preferably under `.codex-temp`.
-- Treat reference, vendor, generated, and third-party directories as read-only unless the user or repository documentation explicitly says otherwise.
-- Read relevant project documentation before making nontrivial changes.
-- Prefer existing scripts, package-manager commands, Makefiles, Justfiles, Taskfiles, CI configuration, and documented workflows over invented commands.
-- Use `rg` / `rg --files` for searches when available.
-- Avoid destructive commands such as `git reset --hard`, broad deletes, or force pushes unless the user explicitly asks for that exact operation.
+- `LOGS`, `NEXUS`, and `TEST` also use the shared direct-action workflow.
 
 
 Sol And Terra Delegation
@@ -57,27 +31,6 @@ Sol And Terra Delegation
 - External publishing, commits, pushes, destructive operations, and live-game changes are never implied by delegation.
 
 
-Shell Reliability
------------------
-
-- The shell may start outside the repository even when a workspace root is provided.
-- Before broad searches, recursive commands, builds, tests, or git operations, verify the current location or target the repository root explicitly.
-- Prefer commands that set their working directory explicitly, such as `git -C <repo> ...`, when the repository path is known.
-- Do not assume relative paths resolve from the repository root unless the command sets location itself.
-- If a command unexpectedly lands outside the repository, stop and rerun it with an explicit repository path.
-
-
-Project Discovery
------------------
-
-- Identify the repository root from git, workspace context, or the nearest relevant project manifest.
-- Treat `README.md` as the likely main project document when present.
-- Also check relevant local documentation such as `CONTRIBUTING.md`, `docs/`, package manifests, build files, CI workflows, and tool configuration when needed.
-- Determine build, test, lint, format, and typecheck commands from project docs or configuration before running them.
-- If multiple plausible commands exist and the right one matters, report the candidates and ask or choose the smallest clearly relevant one.
-- Do not assume a language, framework, package manager, build system, or test runner that is not present in the repository.
-
-
 Local Paths And Tooling
 -----------------------
 
@@ -94,40 +47,10 @@ Local Paths And Tooling
 - Treat `tools/game-inspection/downloads/`, extracted tool package directories, and generated inspection output as tool/cache material. Do not hand-edit downloaded tool contents unless replacing or upgrading the tool intentionally.
 
 
-Keyword Commands
+Project Commands
 ----------------
 
-Codex chat messages may trigger generic keyword commands.
-
-- A keyword command triggers only when the full user message clearly invokes one of the supported commands.
-- Clear invocations include a command on its own line, a command followed by `:`, `-`, or context, or phrasing such as "run DIFF", "please DIFF", "do AUDIT", or "use COMMIT".
-- Context may appear before or after the command token, or in nearby plain-text lines. Use it to narrow the command's behavior, such as ignored files, focus areas, or commit-plan preferences.
-- Do not trigger commands from quoted text, pasted output, file contents, diffs, examples, fenced code blocks, command lists, questions about a command, or incidental prose where the user is discussing a command rather than asking to run it.
-- `help` is the only lowercase command. All supported command names are uppercase.
-- If an unknown uppercase single-word command is received, reply with `Unknown command. Type help.`
-- Commands must still follow all safety, staging, commit, verification, and external-path rules in this file.
-
-`help` prints this command list quickly, alphabetically, with one short line per command:
-
-```text
-AUDIT   Audit recent changes end to end without editing.
-COMMIT  Execute the latest DIFF commit proposal.
-DIFF    Show current changes and propose commit splits.
-LOGS    Inspect the newest game log for the requested mod.
-MSG     Generate a commit message for staged files.
-NEXUS   Compare live Nexus state with local releases and offer needed updates.
-TEST    List or update the requested mod's in-game tests.
-```
-
-
-Command Behavior
-----------------
-
-- `AUDIT`: Perform a read-only audit of recent substantial changes. Inspect relevant status, diffs, affected files, missed call sites, stale docs/config, missing generated artifacts, unsafe file operations, and verification gaps. Do not edit, stage, commit, build, format, generate files, or launch external editors. Report findings first by severity with file/line references when possible; if no issues are found, say so clearly and list any residual risk or checks not run.
-- `DIFF`: Read current git status, diff stats, and important changed files without modifying the worktree. Propose intelligent commit groups with file lists and commit messages. Use multiple commits when changes are independently useful or independently revertible. Follow the repository's existing commit style when obvious; otherwise use concise conventional-style subjects. State that `COMMIT` will execute the proposal if the worktree is unchanged.
-- `COMMIT`: Execute the latest `DIFF` proposal only if it still matches the worktree. If no current proposal exists, or the worktree has changed since the proposal, run `DIFF` behavior and stop instead of committing. When executing, stage only the proposed files for each commit, run `git diff --cached --check` before each commit, commit with the proposed messages, and report commit hashes plus final status.
 - `LOGS [mod]`: Inspect the newest available BepInEx session log for one mod without modifying any file. The mod argument is optional, so `LOGS` is a complete standalone command. Resolve an explicit mod from its display name, package or folder name, plugin GUID, or an unambiguous common abbreviation such as `EITD`, `GFT`, `GUI`, or `UW`. Without an explicit mod, make a best-effort contextual choice: prefer the mod most recently mentioned or worked on, then the single clear mod in the active discussion. State the inferred scope briefly and proceed; ask which mod only when the conversation provides no reasonable candidate. Read the current log under `G:\Steam\steamapps\common\Tainted Grail FoA\BepInEx`, confirm the logged plugin version when possible, and inspect matching startup lines, diagnostics, warnings, exceptions, and adjacent stack-trace context. Distinguish mod findings from unrelated log noise, lead with actionable errors or warnings, and say clearly when the requested mod or expected version is absent. `LOGS` is diagnostic only: do not edit test matrices, source, config, the live game, or any other persistent state.
-- `MSG`: Inspect only staged files and the staged diff needed to understand them. Generate a commit message that follows the repository's existing style when obvious; otherwise use concise conventional-style wording. Do not inspect unstaged changes, edit files, stage, commit, build, format, generate files, or launch external editors. If nothing is staged, say so and stop.
 - `NEXUS [mod]`: Audit Nexus publishing state without changing Nexus. With no mod argument, include every locally authored mod that has a configured Nexus page and file group; with an argument, resolve it using the same rules as `LOGS`. Start with one `tools/Get-NexusLiveState.ps1` comparison pass. Reuse fresh verified observations, then refresh only stale or unknown surfaces needed for the result, querying each unique Nexus file group once and reviewing each unique Nexus page once so shared pages such as KS Addons are not reopened per add-on. Never treat stale or unknown evidence as proof that a surface is current or needs an update. After a browser fallback verifies a file group's live version, file description, and changelog, persist all three observations atomically with `New-NexusBrowserFileGroupStateUpdates` and `Set-NexusLiveFileGroupSurfaces` from `tools/NexusLiveState.ps1`; do not leave freshly reviewed file evidence stale or unknown for the next audit. Report a compact table sorted by display name with `Mod`, `Nexus version`, `Local version`, `File`, and `Full description`; use `Current`, `Update`, or `Verify` for the last two columns, and add concise notes only for independently drifting short descriptions, file descriptions, changelogs, missing metadata, or blocked verification. Do not inspect unrelated git changes, build, package, upload, post changelogs, or save descriptions during this audit. If every verified surface is current, say `No Nexus updates needed.` and do not request confirmation. If one or more updates are verified, list the exact proposed mod/surface updates and end with exactly `Please reply with yes to update.`
 - As part of the `NEXUS` audit, resolve each file group's live Nexus version as the feature-review baseline and review every newer local `CHANGELOG.txt` block through the target version, using the same final-state editorial judgment as a consolidated Nexus changelog. Identify durable major features, integrations, compatibility changes, and player-facing behavior that remain true in the target release; omit superseded implementations, routine fixes, tuning, and version-history narration. Check whether `nexus-full-desc.txt` accurately communicates those major additions even when its text currently matches Nexus. When it does not, mark `Full description` as `Update` and propose only the lightest edits needed to fold the final behavior into the most relevant existing sections while preserving the page's voice, structure, and useful copy. Do not edit the local description files during the audit; apply the proposed editorial changes after the user gives the general update go-ahead.
 - Prefer to leave `nexus-short-desc.txt` and `nexus-file-desc.txt` unchanged. A major new feature alone is not enough to rewrite either pitch. Update one only when the cumulative release changes the mod's central identity, player fantasy, primary use case, or core promise enough that the existing text has become materially misleading or incomplete. Ordinary feature growth, new settings, integrations, fixes, compatibility work, and tuning belong in the full description and changelog instead. When an identity-level rewrite is justified, keep the short and file descriptions distinct, retain their existing length and style constraints, and include each proposed rewrite explicitly in the `NEXUS` update list; otherwise do not touch them.
@@ -136,8 +59,8 @@ Command Behavior
 - `TEST` result updates apply only to the most recently displayed numbered list in the current conversation. Accept explicit grouped results such as `TEST: pass 1,2,3; almost 4; adjust 5` or equivalent unambiguous wording. Map `pass` to `Passed`, `almost` to `Almost working`, and `adjust` to `Needs adjustment`. Update only the numbered rows explicitly named; omitted rows and detailed rows merely referenced by a displayed smoke test remain unchanged. If there is no current numbered list, a number is outside that list, the intended result is ambiguous, or the matrix changed after the list was displayed, do not guess or partially apply the update: redisplay the current needed tests and request a corrected result line. After a successful update, report the permanent IDs and old-to-new statuses changed plus the number of tests still not passed. `Almost working` and `Needs adjustment` remain in later needed-test lists.
 
 
-Verification
-------------
+Project Verification
+--------------------
 
 - Match verification depth to the changed surface:
   - For documentation-only changes, run diff/check validation only; do not build.
@@ -148,28 +71,13 @@ Verification
 - Do not promote a task to a broader verification class solely because its version changed.
 - Do not repeat package-layout, staged-copy, or version checks already enforced by the successful documented build unless the changed surface is not covered or the build reports an anomaly.
 - A failing check that is demonstrably present in the unmodified `HEAD` state and unrelated to the requested surface is pre-existing. Report it separately; do not let it block the requested change and do not fix it unless the user asks or the requested check cannot be made meaningful without the correction.
-- Run the smallest relevant check for the files changed.
-- Prefer verification commands documented by the project.
-- If no verification command exists, say so clearly.
-- If verification cannot be run, report why.
-- Do not run formatters, linters with autofix, code generators, migrations, or other write-producing checks unless the user requested that action or the repository instructions require it.
-
-
-Commits
--------
-
-- Follow the repository's existing commit style.
-- If no style is obvious, use concise conventional-style subjects, for example:
-  - `fix: handle empty config`
-  - `docs: clarify setup steps`
-  - `test: cover parser fallback`
-- Split commits when changes are independently useful or independently revertible.
-- Keep generated artifacts in the same commit as the source change that produced them unless repository instructions say otherwise.
-- Do not stage or commit unrelated changes.
 
 
 Grailwright Mod Development And Publishing
--------------------------------------------
+------------------------------------------
+
+- Ordinary `Build-Mod.ps1` and `Build-All.ps1` runs are compile-only iteration. `-StageToVortex` is the finalization path: it queues VDB protocol-3 `profile-finish-v3` work, which stages and finalizes every registered Tainted Grail profile, including disabled selections, by default. Pass `-VortexProfileId` only to limit finalization to one profile. Pass `-StageOnly` only when a retained stage without activation/deployment is intentional; it is valid only with `-StageToVortex` and never selects a profile. `Build-All -StageToVortex` must prepare every selected package successfully before queuing its one finish-batch request. Never make a routine compile implicitly deploy a game profile.
+- A requested mod release or Nexus file update includes Vortex staging and deployment through normal profile finalization, followed by exact-release Nexus metadata promotion. This is standing user authorization for those release steps, including when the request names only the live Nexus file. Finish and verify them unless the user explicitly excludes local finalization or a concrete blocker prevents it. Reuse the verified release archive; if the file is already published, finalize and promote those exact bytes without another upload. Compile-only iterations and description-only updates do not trigger release finalization.
 
 - Grailwright is the shared development repo for Keenan's Tainted Grail: The Fall of Avalon BepInEx 5 Mono mods.
 - Treat `mods/` as the source of truth for authored mod packages.
@@ -178,7 +86,7 @@ Grailwright Mod Development And Publishing
 - Keep shared tooling under `tools/`; do not copy build, export, audio, or staging scripts back into individual mod folders.
 - Prefer updating a mod's `mod.json` when its version, DLL name, package name, source file, package layout, or Nexus-facing identity changes.
 - When a mod's `mod.json` version, display name, package path, Nexus status, or published Nexus URL changes, update the top-level `README.md` Current Mods table in the same change. Before `DIFF`, `COMMIT`, or release packaging, compare changed mod versions against the README table and report any mismatch. Do not commit a mod version bump with a stale README row unless the user explicitly excludes README updates.
-- Grailwright authored mod versions must use `MAJOR.MINOR.PATCH`, where `MAJOR` may contain one or more digits and both `MINOR` and `PATCH` must be single digits from 0 through 9. Versions such as `11.1.1` are valid; versions such as `1.10.0` and `1.1.10` are invalid. When a patch sequence would roll from `X.Y.9` to `X.Y.10`, bump the minor version instead, such as `2.0.9` to `2.1.0`. When a minor sequence would roll from `X.9.9`, bump the major version and reset both following components, such as `1.9.9` to `2.0.0`.
+- Follow the shared **Software Versioning** policy in `C:\Repositories\System\AGENTS.md`. Each authored mod has its own authoritative `mod.json` version. Keep Grailwright's source/assembly and documentation checks in `tools/Test-ModVersionConsistency.ps1`, and its package reservation, Vortex, and Nexus procedures below. The existing build checks continue to enforce the version format; this move does not change mod versions or release artifacts.
 - Use `ks.tgfoa.<mod-slug>` for BepInEx plugin GUIDs and generated config filenames. Do not use personal-name prefixes or bare `tgfoa` GUIDs for authored mods.
 - When a plugin GUID changes, update the source constant, `mod.json`, README, changelog, Nexus description, and any template/docs references together.
 - Any Grailwright BepInEx plugin that binds config options must define and bind `ConfigSchemaVersion`. Treat it as a cleanup/default compatibility boundary, not as a general layout or release counter.
@@ -203,11 +111,12 @@ Grailwright Mod Development And Publishing
 - Use `tools/Publish-NexusMod.ps1` and `tools/Update-NexusDescription.ps1` for Nexus updates so `.codex-temp\locks\nexus.lock` serializes remote uploads, changelogs, short descriptions, and full descriptions across Codex threads.
 - Successful Nexus version uploads must retain their ignored `nexus-release-receipts.local.json` entry with the immutable v3 version ID, Vortex `game_scoped_id` when available, Nexus page and file-group IDs, and exact archive fingerprints. Do not create receipts for dry runs or description-only saves, fabricate a missing Vortex file ID, discard an existing receipt during cleanup, or retry an upload merely because receipt enrichment or changelog posting failed after the remote version was created.
 - If a Grailwright lock conflict appears, stop and report the owner details. Use `-LockWaitSeconds` only when waiting is appropriate, and use `-ForceStaleLock` only after confirming the recorded owner process is gone or stale.
-- Every ordinary mod build must stage to Vortex, including implementation, diagnostic, verification, and iteration builds. `Build-Mod.ps1` and `Build-All.ps1` do this by default and keep their intermediate zips under `.codex-temp`; do not redirect an ordinary build to the Desktop or suppress staging.
+- Ordinary implementation, diagnostic, verification, and iteration builds compile locally only. `Build-Mod.ps1` and `Build-All.ps1` must not export or stage without an explicit output mode. Complete code, documentation, version metadata, and relevant checks before the final `-StageToVortex` step.
+- One staged version identifies one package payload. If packaged files change after staging, bump the mod version before staging or publishing again. An identical retry must reuse the retained archive and build identity; ZIP timestamps or entry order alone are not payload changes. Never bypass or remove a staged-version reservation to reuse a version.
 - Do not remove, replace, rename, overwrite, or otherwise clean up older mod versions from Vortex staging unless the user explicitly asks for that exact cleanup. Staging a newer version does not authorize removal of any existing staged version; leave parallel staged versions available for rollback and comparison.
 - A Desktop export is an explicit exception only when the user says "send to Desktop", "Desktop only", or equivalent. Use `-DesktopOnly`; do not stage that build to Vortex.
 - Never remove or clean up older package archives from the Desktop or another destination unless the user explicitly requests that exact cleanup.
-- Use `-PackageOnly` with an explicit `-DestinationDirectory` only for workflows such as Nexus publishing that need an archive without Vortex staging. Do not use it for ordinary or user-testable builds.
+- Use `-PackageOnly` with an explicit `-DestinationDirectory` for a local archive without Vortex staging. Ordinary compile/test iterations need no export flag. Use `-StageToVortex` only for the final package after verification.
 - Release zip filenames should use the readable display name plus version, for example `No Player Light 1.0.2.zip`; the zip payload should still use the compact package folder from `mod.json`.
 - Exported zips must contain exactly one top-level mod folder with the DLL, README/changelog docs, and runtime assets inside it. This prevents Vortex from flattening conflicting README or changelog files across mods.
 - Exported zips must not contain `src`, `tools`, `mod.json`, `API.txt`, `nexus-full-desc.txt`, `nexus-short-desc.txt`, `nexus-file-desc.txt`, `nexus-changelog.txt`, `.codex-temp`, git files, or repo-only build/publishing scaffolding.
@@ -233,14 +142,14 @@ Grailwright Mod Development And Publishing
 - Keep `CHANGELOG.txt` plain text, newest first, and Nexus-pasteable. Version blocks must use `Version X.Y.Z`, immediately followed by change lines with no blank line after the version header, one blank line between version blocks, and no Markdown bullets.
 - Do not add changelog entries whose only purpose is to say something did not change, such as "No audio, loop, or music behavior changes." Changelogs should list meaningful user-facing or technical changes, not absence-of-change reassurance.
 - Build and export with `tools/Build-Mod.ps1` or `tools/Build-All.ps1` unless a more specific repo tool is documented.
-- Use `-SkipCompile` only when intentionally repacking docs/assets around an already-built DLL.
-- `Build-Mod.ps1` and `Build-All.ps1` stage to Vortex by default. `-StageToVortex` remains an explicit compatibility switch, while `-DesktopOnly` and `-PackageOnly` are the only non-staging output modes.
-- Ordinary Vortex staging must use the versioned Vortex Development Bridge client resolved through `VORTEX_DEVELOPMENT_BRIDGE_ROOT` or ignored `vdb.local.json`. `vdb.json` owns stable package identities, the explicit default BepInEx plugin type, Nexus page/file-group identity, and `stage-only` activation policy. Builds must never write Vortex staging or `state.v2` directly, assign a Nexus file ID to unpublished bytes, or change profile enablement/deployment state.
+- Use `-SkipCompile` with an explicit export mode to package the already-verified DLL and final docs/assets without recompiling. Any package changes after staging still require a version bump.
+- `Build-Mod.ps1` and `Build-All.ps1` compile locally by default. Their final `-StageToVortex` path stages and requests deployment when safe; add `-StageOnly` to retain a build without activation or deployment. `-DesktopOnly` and `-PackageOnly` remain local export modes.
+- Vortex finalization must use the versioned Vortex Development Bridge client resolved through `VORTEX_DEVELOPMENT_BRIDGE_ROOT` or ignored `vdb.local.json`. `vdb.json` owns stable package identities, the explicit default BepInEx plugin type, Nexus page/file-group identity, and the legacy `stage-only` policy. Protocol-3 `profile-finish-v3` finalization defaults to every registered Tainted Grail profile, including disabled selections; `-VortexProfileId` narrows the scope and `-StageOnly` changes no profile. Builds must never write Vortex staging or `state.v2` directly or assign a Nexus file ID to unpublished bytes. Only the bridge may activate or deploy finalized packages.
 - After a successful Nexus version upload, `Publish-NexusMod.ps1` may queue the exact staged build for Vortex Development Bridge promotion. Promotion must bind the immutable Grailwright release receipt to the exact VDB stage receipt, verify the staged payload file-for-file against the uploaded archive, import or reuse that archive through Vortex, and attach its Nexus source, page ID, numeric file ID, archive hash/size, logical filename, and archive link through supported Vortex actions. Never promote an unresolved, unverified, missing, or content-mismatched stage.
-- Retain ignored `.vdb\stage-receipts` as durable local build-to-release identity. Do not remove it while cleaning `.codex-temp`; legacy scratch receipts remain readable only for migration compatibility. Promotion must wait for the exact stage receipt to complete, and `tools/Promote-VortexRelease.ps1` is the explicit retry path after temporary Vortex game/profile or Nexus metadata availability failures.
+- Retain ignored `.vdb\stage-receipts`, `.vdb\staged-versions`, and `.vdb\release-archives` as durable local build-to-release identity and exact staged bytes. Never remove them during scratch cleanup. Publish the final stage result's `ZipPath` with `-ArchivePath <path> -SkipBuild`; do not rebuild a staged release for upload. Legacy scratch receipts remain readable for compatibility. Promotion must wait for the exact stage receipt to complete, and `tools/Promote-VortexRelease.ps1` is the explicit retry path after temporary Vortex game/profile or Nexus metadata availability failures.
 - Before creating or updating a Vortex collection, run `tools/Test-VortexCollectionReadiness.ps1`; every enabled Grailwright version included in the collection must be an exact promoted Nexus release rather than a `grailwright-local` test build.
-- Staging must preserve immutable build identities and never overwrite an existing staged folder. Multiple same-version development builds may coexist when their payload hashes differ; release versions must still follow Grailwright version rules.
-- Do not deploy Vortex mods, change active variants, or enable/disable Vortex mods unless the user explicitly asks.
+- Staging must preserve immutable build identities and never overwrite an existing staged folder. Reject a different payload for a reserved version before queueing VDB work. Preserve existing historical duplicates, but never create a new differing build under the same version.
+- Vortex deployment and profile selection changes require an explicit request or the standing release-workflow authorization above. Keep them scoped to the requested mod release and use the bridge's normal profile finalization.
 - Do not edit live game install folders unless the user explicitly gives a specific external path and asks for that change.
 - Keep temporary repo work under `.codex-temp` and remove it after verification when practical.
 - When validating package output, inspect zip contents for top-level folder shape and excluded source/tool files.

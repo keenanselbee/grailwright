@@ -6,6 +6,14 @@ Markdown is a good file type for this stage because the table is design-facing, 
 
 This is the canonical human-readable enemy/resistance table. Keep implementation decisions in [steel-and-bone-design.md](steel-and-bone-design.md), and keep raw evidence in [research/](research/).
 
+Current physical overlays follow the 4.5.0 table in the living design: Slash
+favors exposed/light flesh, Pierce medium armor, and Blunt heavy armor modestly.
+Bone Slash/Pierce/Blunt fallbacks are 0.85/0.55/1.15; a native skeleton Blunt
+reaction such as 1.33 takes precedence without extra physical amplification.
+Native facts below remain separate from proposed enemy additions. Only
+[runtime-backed lessons](combat-lesson-catalog.md) are taught in ordinary play;
+hypothetical Holy/Silver counters in research are not shipping mechanics.
+
 ## Sources And Confidence
 
 Sources checked:
@@ -233,7 +241,7 @@ These buckets are probably more useful than one-off rules for every enemy.
 | 1 | Constructs and animated armor | Implemented; validate in game | `Golem`, `Construct`, `Sentinel`, `Forgeborn`, `Cairnguard`, `Lost Knight`, `Tibby`, `Bottomless`, `Brimshade`, `HitStone` | Current rules resist blood/bleed/poison, Cold, slash/pierce, generic physical, and especially Necrotic at x0.25; blunt is a Steel and Bone weakness. Confirm template-specific elemental exceptions still win through vanilla skip logic and Chill remains independent. |
 | 1 | Wyrd | Implemented; validate in game | `Wyrd`, `Wyrdspawn`, `Wyrdspirit`, `Wyrdslime`, `Wyrdheir`, `Abstract:WyrdnessBound` | Neutral Wyrd targets remain neutral to Wyrdness but take x0.90 Necrotic; authored native and exact reactions still win. Confirm pure Wyrd casting remains viable without erasing archetype-specific resistance. |
 | 2 | Red Death infected | Implemented; validate in game | `Red Death`, `Infected`, `Abstract:Zombie`, `Abstract:Bloody` | Current rules resist Poison and Necrotic at x0.85, add Fire weakness only when vanilla has not already handled Fire, and add mild slash/pierce weaknesses while leaving blunt neutral. Confirm Red Death vanilla Poison/Fire multipliers are skipped rather than duplicated. |
-| 2 | Flesh undead | Implemented cautiously; validate in game | `Zombie`, `Undead`, `Bloody`, `Frostbitten Warrior`, `Plaguewraith` | Current rules mildly resist blood/bleed/poison and pierce, strongly resist Necrotic at x0.60, leave slash neutral, and add modest Fire/blunt weakness. Wights are corrected to Flora; confirm DrownedZombie and InfectedFlesh terms refine broad FleshUndead metadata when present. |
+| 2 | Flesh undead | Implemented cautiously; validate in game | `Zombie`, `Undead`, `Bloody`, `Frostbitten Warrior`, `Plaguewraith` | Current rules mildly resist blood/bleed/poison and pierce, strongly resist Necrotic at x0.60, add modest Slash and Blunt weakness, and retain Fire weakness. Wights are corrected to Flora; confirm DrownedZombie and InfectedFlesh terms refine broad FleshUndead metadata when present. |
 | 2 | Spirits and shades | Implemented; validate in game | `Ghost`, `Banshee`, `Melancholy`, `Mist`, `Spirit`, `Wraith`, `HitMagic` | Current rules resist blood/bleed/poison and modestly resist physical; Wyrdness and x1.15 Necrotic are the strong answers. Confirm both sides are readable without becoming a hard wall or universal shortcut. |
 | 2 | Sarras sea flesh | Implemented; validate in game | `Finbled`, `Tadpole`, `Tide`, `Floatling`, `Archivist`, `Scion`, `Reef`, `Type:SarrasCreature` | Current rules resist Cold, take x1.10 Necrotic, add modest Electric weakness, and share ordinary flesh's mild slash/pierce weaknesses while leaving blunt neutral. Confirm common vanilla `Cold 60%` rows are preserved by subtype skip logic. Exact Wailcaps retain these general rules but take x1.15 Necrotic through separate fungal-body evidence. |
 | 3 | Flora and fungus | Implemented; validate in game | `Dryad`, `Frond`, `Tree`, `Stump`, `Fleshtree`, exact Wights and Wailcap fungal bodies | Flora resists Poison/Bleed/Pierce and takes x1.15 Necrotic plus Fire/Slash weakness. Wailcaps receive only the x1.15 fungal Necrotic matchup and otherwise remain SeaFlesh. |

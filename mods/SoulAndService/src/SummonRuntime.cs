@@ -831,6 +831,9 @@ namespace SoulAndService
         internal static void Patch(Harmony harmony)
         {
             harmony.Patch(
+                RequireMethod(typeof(SummonUtils), "InitializeSummon"),
+                postfix: new HarmonyMethod(typeof(SummonRuntime), nameof(AfterNativeSummonCreated)));
+            harmony.Patch(
                 RequireMethod(typeof(NpcAlly), "UnityUpdate"),
                 prefix: new HarmonyMethod(
                     typeof(SummonRuntime),
@@ -5170,6 +5173,23 @@ namespace SoulAndService
         {
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
             NpcHeroSummon summon = __instance as NpcHeroSummon;
+            if (plugin != null && plugin.IsEnabled && summon == null && __instance != null
+                && SummonerRuntime.TryGetServingRoot(__instance.ParentModel, out NpcHeroSummon root))
+            {
+                if (IsRecallTargetSuppressed(root))
+                {
+                    ForceRecallCombatExit(__instance.ParentModel);
+                    return false;
+                }
+                OwnedTargetOverrideState order;
+                if (TryGetOwnedTargetOverride(root, out order) && order.Explicit
+                    && order.Target != null && order.Target.IsAlive && !order.Target.HasBeenDiscarded
+                    && WithFactionUtils.WantToFight(__instance.ParentModel, order.Target))
+                {
+                    __instance.ParentModel.NpcAI.EnterCombatWith(order.Target, forceChange: true);
+                    return false;
+                }
+            }
             if (plugin != null
                 && plugin.IsEnabled
                 && summon != null
@@ -5864,7 +5884,7 @@ namespace SoulAndService
                 && ReferenceEquals(summon.Ally, hero);
         }
 
-        private static bool IsHeld(NpcHeroSummon summon)
+        internal static bool IsHeld(NpcHeroSummon summon)
         {
             return summon != null
                 && HeldSummons.ContainsKey(((Model)summon).ID);
@@ -6379,6 +6399,14 @@ namespace SoulAndService
                 SetSummonHeld(summon, false);
                 ClearOwnedTargetOverride(summon);
                 ForceRecallCombatExit(summon.ParentModel);
+                foreach (NpcAISummon child in World.All<NpcAISummon>())
+                {
+                    if (SummonerRuntime.TryGetServingRoot(child.ParentModel, out NpcHeroSummon root)
+                        && ReferenceEquals(root, summon))
+                    {
+                        ForceRecallCombatExit(child.ParentModel);
+                    }
+                }
                 LogSummonControlState(summon, "recall");
 
                 Vector3 recallPlacement;
@@ -7908,6 +7936,8 @@ namespace SoulAndService
             SynchronizeSummonRegistryCapacity(__instance);
         }
 
+        private static int _minimumIncomingRegistryCapacity;
+
         private static void SynchronizeSummonRegistryCapacity(object registry)
         {
             ICharacterLimitedLocation[] locations = LimitedLocationsField == null
@@ -7927,12 +7957,23 @@ namespace SoulAndService
             int registryLimit = Math.Max(
                 GetEffectiveSummonRegistryLimit(
                     hero.HeroStats.SummonLimit.ModifiedInt),
-                occupiedCount);
+                occupiedCount + 1);
             if (locations.Length != registryLimit)
             {
-                LimitChangedMethod.Invoke(
-                    registry,
-                    new object[] { hero.HeroStats.SummonLimit.ModifiedInt });
+                int previousMinimum = _minimumIncomingRegistryCapacity;
+                try
+                {
+                    // Admission already accounts for slot cost. Registration also
+                    // runs during restoration, where old hosts must not be evicted.
+                    _minimumIncomingRegistryCapacity = occupiedCount + 1;
+                    LimitChangedMethod.Invoke(
+                        registry,
+                        new object[] { hero.HeroStats.SummonLimit.ModifiedInt });
+                }
+                finally
+                {
+                    _minimumIncomingRegistryCapacity = previousMinimum;
+                }
             }
         }
 
@@ -7966,7 +8007,7 @@ namespace SoulAndService
             int occupiedCount = Math.Max(0, locations.Length - emptyCount);
             __0 = Math.Max(
                 GetEffectiveSummonRegistryLimit(__0),
-                occupiedCount);
+                Math.Max(occupiedCount, _minimumIncomingRegistryCapacity));
         }
 
         private static void AfterSummonInit(NpcHeroSummon __instance)
@@ -7998,6 +8039,7 @@ namespace SoulAndService
                 });
             SoulSalvageRuntime.OnSummonInitialized(__instance);
             SoulforgedRuntime.OnSummonInitialized(__instance);
+            SummonerRuntime.OnRootInitialized(__instance);
 
         }
 
@@ -8694,6 +8736,32 @@ namespace SoulAndService
             __result = GetEffectiveSummonRegistryLimit(__result);
         }
 
+        private static void AfterNativeSummonCreated(ICharacter owner, NpcElement __result)
+        {
+            SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
+            Hero hero = Hero.Current;
+            if (plugin == null || !plugin.IsEnabled || hero == null || owner != hero
+                || __result == null || __result.HasBeenDiscarded
+                || SoulSalvageRuntime.IsCreatingRaisedServant)
+            {
+                return;
+            }
+            NpcHeroSummon summon = __result.TryGetElement<NpcHeroSummon>();
+            if (summon == null || !SummonerRuntime.IsRegisteredServant(summon, hero)
+                || SummonerRuntime.GetOccupiedSlots(hero)
+                    <= GetEffectiveSummonLimit(hero.HeroStats.SummonLimit.ModifiedInt))
+            {
+                return;
+            }
+            // The ordinary spell condition only knows its item count. Its exact
+            // NPC cost becomes available here. Reject only the new summon; never
+            // let native registry eviction remove an existing or restored servant.
+            NpcTemplate template = __result.Template;
+            summon.Destroy();
+            plugin.ShowSoulSalvageHeavyCastFeedback("summon-slots",
+                "Summoning: " + SummonerRuntime.GetCapacityMessage(template, hero), warning: true);
+        }
+
         private static void AfterCanSpawnSummon(ref bool __result)
         {
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
@@ -8706,20 +8774,9 @@ namespace SoulAndService
                 return;
             }
 
-            int occupiedSlots = 0;
-            foreach (NpcHeroSummon summon in World.All<NpcHeroSummon>())
-            {
-                if (summon.Owner != hero
-                    || summon.Type != CharacterLimitedLocationType.HeroSummon)
-                {
-                    continue;
-                }
-                occupiedSlots += SoulSalvageRuntime.IsReanimatedMiniboss(summon)
-                    ? 2
-                    : 1;
-            }
+            int occupiedSlots = SummonerRuntime.GetOccupiedSlots(hero);
 
-            if (occupiedSlots > GetEffectiveSummonLimit(
+            if (occupiedSlots >= GetEffectiveSummonLimit(
                     hero.HeroStats.SummonLimit.ModifiedInt))
             {
                 __result = false;
@@ -8742,12 +8799,16 @@ namespace SoulAndService
         private static int GetEffectiveSummonRegistryLimit(int nativeLimit)
         {
             int effectiveLimit = GetEffectiveSummonLimit(nativeLimit);
-            if (World.All<NpcHeroSummon>().Any(
-                SoulSalvageRuntime.IsReanimatedMiniboss))
+            int existingBodies = 0;
+            foreach (NpcHeroSummon summon in World.All<NpcHeroSummon>())
             {
-                effectiveLimit--;
+                if (SummonerRuntime.IsRegisteredServant(summon, Hero.Current))
+                {
+                    existingBodies++;
+                    effectiveLimit -= SummonerRuntime.GetSlotCost(summon) - 1;
+                }
             }
-            return Math.Max(0, effectiveLimit);
+            return Math.Max(existingBodies, effectiveLimit);
         }
 
         private static void AfterNpcControllerUpdate(NpcController __instance)
@@ -9252,6 +9313,7 @@ namespace SoulAndService
             NpcHeroSummon __instance,
             bool fromDomainDrop)
         {
+            RestoringOrderRuntime.OnDiscard(__instance, fromDomainDrop);
             if (__instance == null)
             {
                 return;
@@ -10671,7 +10733,7 @@ namespace SoulAndService
                 return false;
             }
             NpcElement npc = VGUtils.TryGetModel<NpcElement>(collider.gameObject);
-            if (npc == null || !npc.IsHeroSummon)
+            if (npc == null || !SummonerRuntime.TryGetServingRoot(npc, out NpcHeroSummon root))
             {
                 return false;
             }

@@ -1,4 +1,6 @@
-TargetVersion=4.3.2
-BaselineVersion=4.3.1
-
-Focused Steel and Bone's optional hit-feedback integration on its resolved effectiveness, precision, damage-over-time, source, target, and lethal-hit results. Killing-blow classification and corpse quality now belong fully to Killing Blow Mastery, removing the duplicate quality implementation while allowing Dishonored Dynamic Crosshair to combine exact matching results from both mods. Hit-feedback API v8 replaces v7; ConfigSchemaVersion 31 remains unchanged.
+TargetVersion=4.5.1
+BaselineVersion=4.5.0
+Automatically defers to native combat rules during borrowed-hero encounters such as Sarras Afterimages, restoring the player's configured rules afterward. Optional GFT feedback explains this once.
+Reduced Poison Ring to a fixed +50% damage against poisoned targets, with no item-level growth; its tooltip uses the same value.
+Prevented player-caused Frozen refreshes on elites, minibosses, and bosses, with three seconds of recovery after thawing. Cold damage, Chill, native immunity, and scripted applications retain their normal behavior.
+Applied Tenacity's existing half-strength health reduction to attributable player and owned-summon damage over time, retaining the environmental and DoT control exclusions.

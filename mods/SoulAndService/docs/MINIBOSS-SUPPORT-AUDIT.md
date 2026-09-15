@@ -80,7 +80,9 @@ depletion, and terminal remains testing.
 
 ### Soul and Service 3.6.5 stretch cohort
 
-These 14 families now have provisional production-path support. The first three
+All 14 families have provisional production-path support. Tibby is re-enabled
+for testing in 3.8.5 alongside the shared transient-item save fix. Its reported
+crash is not yet reproduced or confirmed repaired. The first three
 admit their exact reviewed original story callback while stripping it from every
 servant copy. All 14 use the one-source entitlement, so cooldown, group, hide,
 and manual spawners cannot create unlimited high-soul pools or servants. Each
@@ -94,7 +96,7 @@ controlled lifecycle test fails.
 | Change of Heart Fae Monster | `9220824b875fcec438769c4c0d58e77c` | Quest-dungeon placement has story-on-death. | Not run |
 | Forlorn Rootambusher | `12ef9ba53b049af499d0b743a9141e07` | Group-spawned encounter. | Not run |
 | Stronger Rootambusher | `61f291a7f98df8d46816af23bad76acb` | Hide/ambush source with clean and story-bearing LocationSpecs. | Not run |
-| Tibby | `53043da3f5163ac44ac2b2283ceabeb9` | Dedicated hide spawner and boss-branded content. | Not run |
+| Tibby | `53043da3f5163ac44ac2b2283ceabeb9` | Re-enabled for testing in 3.8.5; reported reload crash remains unverified. | Not run |
 | Merlin Fire Golem | `81599521c97a7f84592b338f743cb49d` | Repeatable 3600-second encounter spawner. | Not run |
 | Merlin Ice Golem | `4ac50927d38ade84eb1c1d7acc2ee1f0` | Repeatable 3600-second encounter spawner. | Not run |
 | Merlin Lightning Golem | `22def49c0a7df6f4cb29835d3cd8dafc` | Repeatable 3600-second encounter spawner. | Not run |
@@ -106,8 +108,10 @@ controlled lifecycle test fails.
 
 ### Reconciled session evidence
 
-The 23-template reanimatable roster remains unchanged: nine established
-families and the 14 provisional stretch families above. In particular, the
+The current 23-template reanimatable roster contains nine established
+families and 14 provisional stretch families. Tibby is re-enabled under the
+normal Claim, reanimation, and reconstruction guards. Its original source
+recovery and one-source entitlement remain intact. In particular, the
 rooted Wyrdstump and every Trial family remain outside this roster and retain
 their existing exclusions; no report below broadens the source-safe contract.
 
@@ -205,7 +209,7 @@ consolidated smoke test alone is not sufficient to promote an individual family.
 Forlorn Ogre, Sleepwalker, both Blood Abominations, ordinary Rootambusher, Ice
 Weaver's Champion, Lost in Luminal Wight, Cairnguard, and Weak Reefback are the
 supported families with completed architecture or live evidence. Soul and
-Service 3.7.2 retains the 14-family stretch cohort first admitted in 3.6.5 behind the
+Service 3.8.5 retains 14 families from the stretch cohort first admitted in 3.6.5 behind the
 one-source entitlement. Weaver and Weaver Mage remain excluded after their
 no-corpse result; Trial Ice Statue and all four elemental Trial Golems remain
 permanent exclusions. Unique/presence-driven named actors remain structurally

@@ -13,9 +13,9 @@ using HarmonyLib;
 [assembly: AssemblyDescription("A focused overhaul of hero summons and Soul Rend")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Soul and Service - Summon Overhaul")]
-[assembly: AssemblyVersion("3.7.3.0")]
-[assembly: AssemblyFileVersion("3.7.3.0")]
-[assembly: AssemblyInformationalVersion("3.7.3")]
+[assembly: AssemblyVersion("3.8.6.0")]
+[assembly: AssemblyFileVersion("3.8.6.0")]
+[assembly: AssemblyInformationalVersion("3.8.6")]
 
 namespace SoulAndService
 {
@@ -178,11 +178,11 @@ namespace SoulAndService
     [BepInIncompatibility("kane.tgfoa.avalon-summons")]
     [BepInIncompatibility("com.user.bettersummon")]
     [BepInIncompatibility("ks.tgfoa.summon-pass-through-test")]
-    public sealed class SoulAndServicePlugin : BaseUnityPlugin
+    public sealed partial class SoulAndServicePlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "ks.tgfoa.soul-and-service";
         public const string PluginName = "Soul and Service";
-        public const string PluginVersion = "3.7.3";
+        public const string PluginVersion = "3.8.6";
 
         private const int ConfigSchemaVersion = 30;
         private const float GravePactSoulVigorRewardBaseline = 1.25f;
@@ -333,7 +333,8 @@ namespace SoulAndService
 
         private Harmony _harmony;
 
-        internal bool IsEnabled => FeatureEnabled != null && FeatureEnabled.Value;
+        internal bool IsConfiguredEnabled => FeatureEnabled != null && FeatureEnabled.Value;
+        internal bool IsEnabled => IsConfiguredEnabled && !Grailwright.Shared.BorrowedHeroContext.IsActive;
 
         internal static SoulBalanceTuning GetEffectiveBalanceTuning()
         {
@@ -417,8 +418,13 @@ namespace SoulAndService
                 ResetConfigIfSchemaChanged();
                 BindConfig();
                 _harmony = new Harmony(PluginGuid);
+                Grailwright.Shared.BorrowedHeroContext.Patch(_harmony, EnterBorrowedHero, LeaveBorrowedHero);
                 SummonRuntime.Patch(_harmony);
+                SummonerRuntime.Patch(_harmony);
+                SummonerPersistenceRuntime.Patch(_harmony);
                 SoulSalvageRuntime.Patch(_harmony);
+                RestoringOrderRuntime.Patch(_harmony);
+                QuestKillCreditRuntime.Patch(_harmony);
                 RaisedServantPortraitRuntime.Patch(_harmony);
                 Logger.LogInfo(
                     PluginName + " " + PluginVersion
@@ -443,9 +449,11 @@ namespace SoulAndService
 
         private void Update()
         {
+            Grailwright.Shared.BorrowedHeroContext.Update(FeatureEnabled != null && FeatureEnabled.Value);
             RefreshFoaModManagerIfPending();
             SoulProgressionRuntime.Update();
             SoulforgedRuntime.Update();
+            SummonerPersistenceRuntime.Update();
             SummonRuntime.Update();
             SoulSalvageRuntime.Update();
             SoulRendInnerLightRuntime.Update();
@@ -459,10 +467,12 @@ namespace SoulAndService
 
         private void OnDestroy()
         {
+            Grailwright.Shared.BorrowedHeroContext.Shutdown();
             UnbindBalancePresetEvents();
             SoulSalvageRuntime.Shutdown();
             RaisedServantPortraitRuntime.Shutdown();
             SoulforgedRuntime.Shutdown();
+            SummonerPersistenceRuntime.Shutdown();
             SoulRendInnerLightRuntime.Shutdown();
             SummonRuntime.Shutdown();
             if (_harmony != null)

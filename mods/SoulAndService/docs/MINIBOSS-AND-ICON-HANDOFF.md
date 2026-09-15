@@ -1,5 +1,10 @@
 # Miniboss and icon handoff - 6 September 2026
 
+> Update for 3.8.5: Tibby is re-enabled for lifecycle testing alongside the
+> shared servant-owned equipment save fix. Its reported crash is not confirmed
+> repaired. Use SAS-SMOKE-80 and SAS-SMOKE-81 on disposable saves. The original
+> version-specific staging notes below are historical.
+
 Soul and Service **3.7.2** and Reference Creature Spawner **0.2.8** are staged
 in Vortex. Select and deploy them yourself, then restart the game. These are
 local test builds; staging does not activate them or publish them to Nexus.
@@ -58,7 +63,7 @@ its tracking stays intact. DespawnCurrent remains an explicit deletion action.
 | Drowned Knight - male, then female | Separate baseline for each. First use Save Lifecycle Source off; Audit before Claim, immediately after Claim, while serving, and after service ends. On another branch kill normally before binding. If the source vanishes, repeat with Save Lifecycle Source on. | One source survives both paths and returns searchable after service. Any MINIBOSS_SOURCE_DISCARD line records source ID, activeSource, domainDrop and stack trace. Preserve the whole log and the exact action preceding disappearance. A vanished source remains a failure, even if Claim succeeded. |
 | Herald of Fear, then The Beast's Bastard | Separate baseline for each; Force Hostile for Lifecycle Test on, diagnostic bypass off. SpawnSelected; confirm hostileToHero=True. Test Soul Rend damage, corpse binding, combat, and both reload phases. | Synthetic hostile actors pass normal eligibility, receive damage and perform service. Both use scion_of_the_depths.png but have separate entitlements. This establishes the hostile test path only; authentic encounter hostility still needs confirmation. |
 | Forlorn Rootambusher (persistence control) | Save Lifecycle Source off. Kill without binding or harvesting. Save/load the untouched corpse, leave and return to its scene, travel out of cleanup range, and rest. Then bind and repeat the reload/service/corpse cycle. | S&S itself retains the original searchable body before the first soul transaction and preserves its inventory. No duplicate body or respawned reward. Record the initial source ID and compare after every step. |
-| Cuanacht Elite Ogre, Eldritch Reaver, Change of Heart Fae, Tibby, each non-trial Merlin golem | Existing 15-subject selector; use separate baselines. Fill only the missing lifecycle phases in the validation ledger. | Correct portrait, working attacks and movement, active reload, corpse reload/rebind, rejected second clone, all six portions and one terminal inventory outcome. Report each family separately. |
+| Cuanacht Elite Ogre, Eldritch Reaver, Change of Heart Fae, each non-trial Merlin golem | Existing 15-subject selector; use separate baselines. Fill only the missing lifecycle phases in the validation ledger. | Correct portrait, working attacks and movement, active reload, corpse reload/rebind, rejected second clone, all six portions and one terminal inventory outcome. Report each family separately. |
 | Ordinary Beholder | Photo Subject > Beholder DPS; Force Hostile for Lifecycle Test on; SpawnSavedIconLifecycleTest. Diagnostic bypass off. | PERSISTENCE_TEST reports diagnosticBridge=False. Test normal bind, movement/combat, active reload and corpse reload. The existing ancient_beholder.png name does not mean Ancient Beholder boss support. |
 
 For full lifecycle testing, carry the canonical source through all six portions.

@@ -112,7 +112,7 @@ foreach ($required in @(
     'TryResolveCanonicalPersistentSpawnTemplate',
     'SerializeRaisedPersistencePayload(snapshots)',
     'facts.Set(RaisedPersistencePayloadKey, serializedPayload)',
-    '((Model)raised).MarkedNotSaved = true;',
+    'TransientServantSaveRuntime.Mark(raised);',
     'SoulforgedRuntime.GetPersistenceState(',
     'SoulforgedRuntime.RestorePersistenceState(')) {
     if (!$salvage.Contains($required)) {
@@ -127,9 +127,10 @@ if ($salvage -notmatch '(?s)SetSummonSavedState\(.*?if \(!persistent && location
     $salvage -match '(?s)SetSummonSavedState\(.*?MarkedNotSaved = !persistent') {
     throw 'Ordinary persistent summons no longer remain entirely on the native save path.'
 }
-if ($salvage -match 'SourceCorpse\)\.MarkedNotSaved = false' -or
-    $salvage -match 'source\)\.MarkedNotSaved = false') {
-    throw 'Raised-servant persistence still forces source corpses into the native save graph.'
+$ordinarySaveState = [regex]::Match($salvage,
+    '(?s)private static void SetSummonSavedState\(.*?(?=\r?\n        private static )').Value
+if (!$ordinarySaveState -or $ordinarySaveState -match 'MarkedNotSaved\s*=\s*(false|!persistent)') {
+    throw 'Ordinary summon persistence must not force source corpses into the native save graph; managed miniboss promotion is checked separately.'
 }
 if ($salvage -notmatch '(?s)BeforeGameplayMemorySerialize\(\s*GameplayMemory __instance\).*?_loadedRaisedPersistence == null.*?WriteRaisedPersistencePayload\(__instance\)' -or
     $salvage -notmatch '(?s)AfterGameplayMemoryDeserialize\(\s*GameplayMemory __instance\).*?GetPersistenceFacts\(__instance\).*?DeserializeRaisedPersistencePayload\(.*?JsonUtility\.FromJson<RaisedPersistencePayload>.*?EnsureRaisedPersistenceSceneListener\(\)' -or

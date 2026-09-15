@@ -921,6 +921,9 @@ namespace SoulAndService
             out int before,
             out int after)
         {
+            before = 0;
+            after = 0;
+            if (Grailwright.Shared.BorrowedHeroContext.IsActive) return false;
             before = Mathf.RoundToInt(GetSoulVigor());
             after = before;
             amount = Math.Max(0, amount);
@@ -946,8 +949,9 @@ namespace SoulAndService
             return true;
         }
 
-        internal static int RestoreSoulVigor(int amount)
+        internal static int RestoreSoulVigor(int amount, bool refundPendingService = false)
         {
+            if (Grailwright.Shared.BorrowedHeroContext.IsActive && !refundPendingService) return 0;
             amount = Math.Max(0, amount);
             ContextualFacts facts = GetFacts();
             if (facts == null || amount == 0)

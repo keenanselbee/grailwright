@@ -2,10 +2,15 @@
 
 This ledger records the live evidence required to promote or remove every Soul
 and Service's stretch candidates, first admitted in 3.6.5. Use Soul and Service
-3.7.2 with Reference Creature Spawner 0.2.8. The diagnostic reanimation and persistent-test
+3.8.5 with Reference Creature Spawner 0.2.8. The diagnostic reanimation and persistent-test
 toggles must both be off so each result exercises the production eligibility
 path. See `MINIBOSS-AND-ICON-HANDOFF.md` for the focused retest order and the
 independent saved-source and forced-hostility controls.
+
+Tibby is re-enabled for testing in 3.8.5. The supplied save exposed a shared
+servant-owned equipment leak; the fatal crash is not confirmed. Use SAS-SMOKE-80
+for Tibby lifecycle validation and SAS-SMOKE-81 for native save admission.
+The existing report is not a completed reproduction or a successful repair.
 
 ## Test protocol
 
@@ -47,7 +52,7 @@ duplicated reward, or accepted second clone removes it from production support.
 | Forlorn Rootambusher | `0f8d6e3f022775d4aa134923e916c9f3` | `12ef9ba53b049af499d0b743a9141e07` | `rootambusher_forlorn.png` | Not run | Not run | Not run | Not run | Not run | Not run | Not run | Provisional |
 | Stronger Rootambusher—clean wrapper | `65c6d0c87ec5c3141afd2a26e99e9672` | `61f291a7f98df8d46816af23bad76acb` | `rootambusher_stronger.png` | Not run | Not run | Not run | Not run | Not run | Not run | Not run | Provisional |
 | Stronger Rootambusher—story wrapper | `ec1e1b31b311c704790b2e791d763b9e` | `61f291a7f98df8d46816af23bad76acb` | `rootambusher_stronger.png` | Not run | Not run | Not run | Not run | Not run | Not run | Not run | Provisional |
-| Tibby | `6f294eff0adbaf2498bdaf4605117014` | `53043da3f5163ac44ac2b2283ceabeb9` | `tibby.png` | Not run | Not run | Not run | Not run | Not run | Not run | Not run | Provisional |
+| Tibby | `6f294eff0adbaf2498bdaf4605117014` | `53043da3f5163ac44ac2b2283ceabeb9` | `tibby.png` | Not run | Not run | Not run | Not run | Not run | Not run | Not run | Provisional; re-enabled in 3.8.5, reload testing pending |
 | Merlin Fire Golem | `09210ca9f3934d440906a5432b52752b` | `81599521c97a7f84592b338f743cb49d` | `elemental_golem_fire.png` | Not run | Not run | Not run | Not run | Not run | Not run | Not run | Provisional |
 | Merlin Ice Golem | `10c533d7d1211d5429b670ca726de525` | `4ac50927d38ade84eb1c1d7acc2ee1f0` | `elemental_golem_ice.png` | Not run | Not run | Not run | Not run | Not run | Not run | Not run | Provisional |
 | Merlin Lightning Golem | `6603629791e3d5b428ffb017a005ac6b` | `22def49c0a7df6f4cb29835d3cd8dafc` | `elemental_golem_lightning.png` | Not run | Not run | Not run | Not run | Not run | Not run | Not run | Provisional |

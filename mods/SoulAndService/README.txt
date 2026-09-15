@@ -1,4 +1,4 @@
-Soul and Service - Summon Overhaul 3.7.3
+Soul and Service - Summon Overhaul 3.8.6
 ================================================
 
 Soul and Service makes hero summons responsive, close-following servants while
@@ -7,6 +7,27 @@ Soul Salvage spell as Soul Rend, giving it a focused necromantic role.
 
 Default behavior
 ----------------
+
+- Claimed and reanimated Restoring Order bandits no longer count as remaining
+  enemies in the four Horns of the South camps, including restored servants.
+  Ice Weaver servants are also excluded from Forge Extinguished's enemy count.
+  Servant copies are separated from reviewed Vidar, seacoast mansion, and Wither
+  encounter cleanup; original enemies retain their normal quest behavior.
+  Dependent-summon kills respect the Tower of Bone and Timber gift failures.
+
+- Natural summoners require two summon slots throughout service. This includes
+  the reviewed wolf dryads, Ice Weaver, Banshee, Skeleton Mage, Tidewraith,
+  Dark Priestess, Nivera, Fallow, Ylvren, and the exact reusable Torc source.
+  Blood Abominations remain two slots total under the one-miniboss restriction.
+  Binding feedback shows the slot requirement before Claim or Reanimate.
+- Their children retain native caps, cooldowns, and combat abilities, follow
+  their summoner, and end when its service ends. Their actual hostile damage
+  contributes once to the parent's Soulforged rank. Children have no separate
+  ranks, player slots, harvestable souls, or reanimation eligibility.
+- Raised-parent recovery preserves dependent children and summoning cooldowns.
+  Older overcapacity hosts keep their servants and cannot add more until space
+  is available. Summoner and descendant encounter callbacks cannot replay on
+  servant copies; protected story variants remain excluded.
 
 - Rooted Barnaclator / Wyrdstump variants cannot be claimed or reanimated.
   Their corpses remain available for Soul Rend harvesting.
@@ -367,7 +388,10 @@ Default behavior
   callbacks may complete once but are suppressed on every servant copy. All
   other typed safety checks still apply. Foredweller Weaver and Weaver Mage are
   excluded because they fade without a corpse; Trial Ice Statue and all four
-  elemental Trial Golems remain hard-blocked.
+  elemental Trial Golems remain hard-blocked. Tibby is re-enabled for testing;
+  its reported reload crash remains unverified. Temporary servant equipment
+  is excluded from native saves while original corpse loot is preserved.
+  This update does not repair saves that already crash while loading.
 - Persistent Miniboss Corpses is enabled by default in Host and Persistence.
   It requires neither Persistent Corpses nor KS Persistent Corpses Addon.
   Eligible unclaimed runtime corpses are saved in their own scene; service still
@@ -703,3 +727,7 @@ targeted fallback, and confirms whether the native or Soul and Service
 Health-regeneration driver can tick Mana-Infused Blood.
 Do not install this DLL alongside Avalon Summons, Better Summon, or the temporary
 pass-through test DLL.
+
+Borrowed-hero encounters
+------------------------
+During temporary preset-hero sequences such as Sarras Afterimages, this mod automatically uses native encounter rules. Your configured settings resume when your original character returns. Ordinary Sarras exploration keeps the mod active. With Grail Floating Text 2.7.0 or newer, a short explanation appears once.

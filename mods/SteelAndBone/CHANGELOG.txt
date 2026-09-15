@@ -1,3 +1,28 @@
+Version 4.5.1
+Automatically defers to native combat rules during borrowed-hero encounters such as Sarras Afterimages, restoring the player's configured rules afterward. Optional GFT feedback explains this once.
+Reduced Poison Ring to a fixed +50% damage against poisoned targets, with no item-level growth; its tooltip uses the same value.
+Prevented player-caused Frozen refreshes on elites, minibosses, and bosses, with three seconds of recovery after thawing. Cold damage, Chill, native immunity, and scripted applications retain their normal behavior.
+Applied Tenacity's existing half-strength health reduction to attributable player and owned-summon damage over time, retaining the environmental and DoT control exclusions.
+
+Version 4.5.0
+Rebalanced physical matchups so Slash favors exposed flesh and light armor, Pierce has a medium-armor role, and Blunt retains a modest heavy-armor advantage. Bones now resist Slash less strongly than Pierce; fleshy undead retain usable Slash and Blunt options.
+Removed extra native physical multiplier amplification and resolved confidently identified GenericPhysical attacks through the same native subtype response as explicit attacks, preserving native immunity and mixed elemental shares.
+Removed added arrow bonuses against living flesh, softened the skeleton arrow penalty, and kept the custom arrow layer at or above x0.25 after preset scaling.
+Made elite custom weaknesses retain half their bonus by default and made Tenacity relief increase smoothly with the resolved material advantage, reaching half Tenacity at a 20% advantage. Weak spots guarantee the same relief without stacking.
+Added optional Grail Floating Text combat lessons with matching icons, persistent once-only learning, source-only reset, and evidence from actual damage, techniques, and rejected status applications. Lessons work independently of damage numbers and diagnostics.
+Made resistance-notice eligibility follow actual effectiveness rather than cosmetic feedback sensitivity.
+Advanced config schema from 31 to 32 because EliteWeaknessBonusReduction was replaced by fractional EliteWeaknessBonusRetention and native amplification now applies only to magical reactions. Compatible customized settings remain recoverable; the removed flat-reduction setting is not reinterpreted. Learned lesson history is preserved separately.
+
+Version 4.4.0
+Added player armor diminishing returns on every preset: armor / (armor + 50), capped at 95%, after native armor penetration. Low armor becomes more useful while high-armor stacking gives less protection than the native percentage system.
+Updated the inventory armor percentage and armor damage prediction to use the same curve. Better UI receives the corrected inventory percentage, while equipment and attribute comparisons retain armor points.
+Added ModifyPlayerArmorCurve as an independent opt-out with native armor restored when it or Difficulty Modifiers is disabled. Existing equipment, saves, armor perks, NG+ adjustments, shields, enemies, and summons retain their native inputs and rules.
+
+Version 4.3.3
+Counted each living dependent summon as one creature for Host Resolve, including wolves and other creatures summoned by player-owned servants. A dryad with two wolves now counts as three nearby creatures.
+Extended player-owned attack and harmful status attribution through native summon ownership so dependent creatures receive the same Tenacity rules as their parents.
+Preserved the first-summon-free rule, eight-creature saturation, existing Tenacity caps, and 50-meter same-scene qualification. Creature counts are independent of service slot costs.
+
 Version 4.3.2
 Focused the hit-feedback API on Steel and Bone's resolved effectiveness,
 precision, damage-over-time, source, target, and lethal-hit results.

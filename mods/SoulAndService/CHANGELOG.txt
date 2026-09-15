@@ -1,3 +1,36 @@
+Version 3.8.6
+Automatically uses native summon costs, limits, strength, and behavior during borrowed-hero encounters such as Sarras Afterimages. Soul Rend substitutions and progression changes pause until the original character returns.
+Removes mod-owned adjustments before the native character snapshot and retains cleanup and quest bookkeeping during native summon dismissal. Encounter summons do not enter the persistent host or earn Soulforged progress.
+Adds an optional once-only GFT explanation shared with Steel and Bone.
+
+Version 3.8.5
+Prevented temporary servant equipment from entering native saves with missing owner references, including reconstructed servants and their dependent summons. Original corpse loot and items transferred to saved owners retain normal saving.
+Re-enabled Tibby for further testing. The reported crash and repair of already-failing saves remain unverified.
+
+Version 3.8.4
+Removed Tibby from Soul Claim, corpse reanimation, and servant reconstruction after reported save-loading crashes.
+Retained guarded recovery for already-saved Tibby source corpses. This update is not a repair for saves that already crash while loading.
+
+Version 3.8.3
+Fixed a startup failure that could prevent the game from loading when quest compatibility initialized before the game event system was ready.
+
+Version 3.8.2
+Stopped Ice Weaver servants from counting as remaining enemies in Forge Extinguished, including imported servants and restored quest counters.
+Separated claimed and reanimated servants from the Vidar ambush, seacoast mansion, and Wither skeleton cleanup tags while preserving original encounter cleanup.
+Made dependent-summon kills notify the two gift objectives in The Tower of Bone and Timber, preserving their native failure conditions without duplicating ordinary summon credit.
+
+Version 3.8.1
+Stopped claimed and reanimated Restoring Order bandits from counting as remaining enemies in all four Horns of the South camps, including raised-servant recovery.
+Added a scoped repair for existing quest counters and the zero-enemy reload case, using native quest completion after scene initialization.
+Added optional death, destruction, and discard diagnostics for affected servants to investigate the separately reported disappearance.
+
+Version 3.8.0
+Made reviewed natural summoners cost two summon slots throughout service, with clear Claim and Reanimate slot feedback and weighted Raise All admission. Existing two-slot miniboss summoners remain two slots total.
+Credited dependent summons' actual hostile damage to their parent's Soulforged progression without separate child ranks or additional rank multipliers.
+Kept native child caps and cooldowns, added parent following and command support, and ended descendants with their parent's service.
+Extended raised-servant recovery to preserve dependent child identities, Health, ownership, and remaining summoning cooldowns; older overcapacity hosts retain their existing servants.
+Added the exact reusable Torc Fir Bolg summoner source while isolating servant-copy death callbacks, and protected Blood Abomination child deaths from replaying dungeon progression.
+
 Version 3.7.3
 Prevented Ancient Cave Mistbearer Mimic boss-fight clones from being Claimed or reanimated. Ordinary Mistbearers remain eligible.
 

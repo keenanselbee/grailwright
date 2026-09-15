@@ -72,7 +72,8 @@ Assert-Contains $plugin 'private void OnBalancePresetChanged[\s\S]{0,300}ApplySe
 Assert-Contains $plugin 'private void OnBalanceValueChanged[\s\S]{0,500}BalanceProfileSetting\.Value = BalanceProfile\.Custom;' 'Changing a governed balance value must select Custom.'
 Assert-Contains $plugin 'private void ApplySelectedBalancePreset[\s\S]{0,400}BalanceProfileSetting\.Value == BalanceProfile\.Custom[\s\S]{0,700}CustomSoulClaimThresholdAdjustment\.Value\s*=\s*tuning\.SoulClaimThresholdAdjustment;' 'Named presets must write all four values while Custom preserves them.'
 Assert-Contains $plugin '_applyingBalancePreset = true;[\s\S]{0,700}_applyingBalancePreset = false;' 'Preset application must guard its own setting-change events.'
-Assert-Contains $plugin 'private void Update\(\)\s*\{\s*RefreshFoaModManagerIfPending\(\);' 'FoA Mod Manager refresh must be deferred until the next frame.'
+# Other frame updates may precede the deferred refresh; it must remain inside Update.
+Assert-Contains $plugin 'private void Update\(\)\s*\{[^{}]*\bRefreshFoaModManagerIfPending\(\);' 'FoA Mod Manager refresh must be deferred until the next frame.'
 Assert-Contains $plugin 'private void OnBalancePresetChanged[\s\S]{0,400}_foaModManagerRefreshPending = true;' 'Preset changes must request a manager refresh.'
 Assert-Contains $plugin 'private void OnBalanceValueChanged[\s\S]{0,700}_foaModManagerRefreshPending = true;' 'Manual balance edits must refresh the Custom selector.'
 Assert-Contains $plugin 'AccessTools\.TypeByName\(\s*"FoAModManager\.FoAModManagerApi"\)[\s\S]{0,250}AccessTools\.Method\(apiType, "Refresh"\)[\s\S]{0,250}refreshMethod\.Invoke\(null, null\);' 'The optional FoA Mod Manager public refresh API must be invoked without a hard dependency.'
@@ -103,7 +104,7 @@ if (($progression | Select-String -Pattern 'ApplySoulVigorRewardMultiplier\(' -A
 }
 $restoreBody = [regex]::Match(
     $progression,
-    'internal static int RestoreSoulVigor\(int amount\)(?<body>[\s\S]*?)\n        private static int ApplySoulVigorRewardMultiplier').Groups['body'].Value
+    'internal static int RestoreSoulVigor\(int amount, bool refundPendingService = false\)(?<body>[\s\S]*?)\n        private static int ApplySoulVigorRewardMultiplier').Groups['body'].Value
 if ([string]::IsNullOrEmpty($restoreBody) -or $restoreBody -match 'ApplySoulVigorRewardMultiplier') {
     throw 'Investment refunds must not use the harvest reward multiplier.'
 }

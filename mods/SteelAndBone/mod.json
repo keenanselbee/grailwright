@@ -2,13 +2,19 @@
   "id": "SteelAndBone",
   "displayName": "Steel and Bone - Expanded Combat and Difficulty",
   "packageName": "SteelAndBone",
-  "version": "4.3.2",
+  "version": "4.5.1",
   "pluginGuid": "ks.tgfoa.steel-and-bone",
   "dll": "SteelAndBone.dll",
   "sourceFiles": [
+    "src/EncounterBalance.cs",
     "src/SteelAndBone.cs",
     "src/DifficultyOverhaul.cs",
+    "src/SummonOwnership.cs",
+    "src/PlayerArmor.cs",
+    "src/CombatLessons.cs",
+    "src/CombatLessonCatalog.cs",
     "../../tools/shared/GrailFloatingTextLoadErrorNotifier.cs",
+    "../../tools/shared/BorrowedHeroContext.cs",
     "../../tools/shared/ConfigPreviousSettingsRecovery.cs"
   ],
   "references": [

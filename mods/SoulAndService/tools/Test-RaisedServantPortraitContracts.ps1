@@ -58,7 +58,7 @@ foreach ($required in @(
     }
 }
 
-if ($source -notmatch '(?s)TryRaiseCorpse\(.*?raised = spawnTemplate\.SpawnLocation\(source\.Coords, source\.Rotation\);.*?bool usedFallbackPortrait = EnsureRaisedServantPortrait\(raisedNpc\);.*?npc = SummonUtils\.InitializeSummon\(') {
+if ($source -notmatch '(?s)TryRaiseCorpse\(.*?raised = RestoringOrderRuntime\.CreateServantLocation\(spawnTemplate, source\.Coords, source\.Rotation\);.*?bool usedFallbackPortrait = EnsureRaisedServantPortrait\(raisedNpc\);.*?npc = SummonUtils\.InitializeSummon\(') {
     throw "Raised-servant portrait fallback must run after the instance spawns and before hero-summon initialization."
 }
 

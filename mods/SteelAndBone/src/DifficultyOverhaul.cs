@@ -154,9 +154,9 @@ namespace SteelAndBone
         private ConfigEntry<float> _positiveParryWindowBonusMultiplier;
         private ConfigEntry<bool> _modifyPlayerPoiseDamageDealt;
         private ConfigEntry<bool> _tenacityEnabled;
-        private NpcHeroSummon[] _hostResolveSummonSnapshot = new NpcHeroSummon[0];
-        private readonly List<NpcHeroSummon> _hostResolveSummonBuildBuffer =
-            new List<NpcHeroSummon>();
+        private NpcElement[] _hostResolveSummonSnapshot = new NpcElement[0];
+        private readonly HashSet<NpcElement> _hostResolveSummonBuildBuffer =
+            new HashSet<NpcElement>();
         private Hero _hostResolveSnapshotHero;
         private float _hostResolveSnapshotExpiresAt;
         private ConfigEntry<bool> _modifyPlayerArrowVelocity;
@@ -591,6 +591,11 @@ namespace SteelAndBone
                     60,
                     80,
                     new AcceptableValueRange<float>(0.25f, 1.0f)));
+            _modifyPlayerArmorCurve = Config.Bind(
+                "Difficulty - Player",
+                "ModifyPlayerArmorCurve",
+                true,
+                ConfigUi("Use diminishing returns for player armor: protection is armor / (armor + 50), capped at 95%, after native armor penetration. Improves armor below 50 points and reduces high-armor stacking. Equipment and attribute values remain armor points; the inventory percentage shows armor protection before penetration and other defenses. Disable to restore native armor. Independent from presets; requires Difficulty Modifiers.", "Difficulty - Player", "Player Armor Diminishing Returns", 60, 85));
             _modifyArmorWeightPenalties = Config.Bind(
                 "Difficulty - Player",
                 "ModifyArmorWeightPenalties",
@@ -626,7 +631,7 @@ namespace SteelAndBone
                 "Difficulty - Enemies",
                 "TenacityEnabled",
                 true,
-                ConfigUi("From hero level 1 through 35, Tenacity reduces direct health, poise, force, stamina, parry stamina damage, and harmful status buildup against hostile enemies. Tempered uses 75% strength, Hardened 100%, and Crucible 125%. Nearby hero-owned summons strengthen every eligible enemy's Tenacity after the first summon, reaching x1.25 for common enemies, x1.50 for MiniBosses, and x1.75 for Bosses. Confirmed material weaknesses and weak spots halve direct-hit Tenacity. This layer remains independently toggleable.", "Difficulty - Enemies", "Tenacity", 70, 5));
+                ConfigUi("From hero level 1 through 35, Tenacity reduces direct health, poise, force, stamina, parry stamina damage, and harmful status buildup against hostile enemies. Tempered uses 75% strength, Hardened 100%, and Crucible 125%. Nearby hero-owned summons strengthen every eligible enemy's Tenacity after the first summon, reaching x1.25 for common enemies, x1.50 for MiniBosses, and x1.75 for Bosses. Material advantages progressively reduce direct-hit Tenacity, up to half at a 20% advantage. Weak spots guarantee half Tenacity; the two forms of relief do not stack. This layer remains independently toggleable.", "Difficulty - Enemies", "Tenacity", 70, 5));
             _enemyAttackSlotBonus = Config.Bind(
                 "Difficulty - Enemies",
                 "EnemyAttackSlotBonus",
@@ -718,6 +723,9 @@ namespace SteelAndBone
 
         private void ShutdownDifficultyOverhaul()
         {
+            _playerFreezes.Clear();
+            _freezeRecovery.Clear();
+            ShutdownPlayerArmor();
             Config.SettingChanged -= OnDifficultySettingChanged;
             RemoveDifficultyStatTweaks(Hero.Current);
             RemoveAllEnemySightRangeTweaks();
@@ -729,6 +737,8 @@ namespace SteelAndBone
         private void Update()
         {
             RefreshFoaModManagerIfPending();
+            Grailwright.Shared.BorrowedHeroContext.Update(_enabled != null && _enabled.Value);
+            UpdateFreezeRecovery();
             UpdateStaminaVignetteFade();
             if (Time.unscaledTime < _nextDifficultyRefreshAt)
             {
@@ -736,6 +746,7 @@ namespace SteelAndBone
             }
 
             _nextDifficultyRefreshAt = Time.unscaledTime + DifficultyRefreshIntervalSeconds;
+            RefreshPlayerArmorDisplay();
             Hero hero = Hero.Current;
             if (!ReferenceEquals(hero, _difficultyTweakHero))
             {
@@ -1027,6 +1038,7 @@ namespace SteelAndBone
 
         private void PatchDifficultyOverhaul()
         {
+            PatchPlayerArmor();
             PatchOptionalPostfix(
                 AccessTools.PropertyGetter(typeof(Hero), nameof(Hero.ManaRegen)),
                 typeof(CombatManaRegenerationPatch),
@@ -1710,6 +1722,7 @@ namespace SteelAndBone
         private bool DifficultyModifiersAreEnabled()
         {
             return _enabled != null
+                && !Grailwright.Shared.BorrowedHeroContext.IsActive
                 && _enabled.Value
                 && _difficultyModifiersEnabled != null
                 && _difficultyModifiersEnabled.Value;
@@ -4289,9 +4302,8 @@ namespace SteelAndBone
             ref float damageModifier)
         {
             if (damage == null
-                || damage.IsDamageOverTime
                 || damage.Type == DamageType.Interact
-                || (damage.Type != DamageType.PhysicalHitSource
+                || (!damage.IsDamageOverTime && damage.Type != DamageType.PhysicalHitSource
                     && damage.Type != DamageType.MagicalHitSource)
                 || !IsHeroDamageSource(damage, Hero.Current))
             {
@@ -4300,7 +4312,7 @@ namespace SteelAndBone
 
             NpcElement target = ResolveDamageTargetOwner(healthElement, damage) as NpcElement;
             float tenacity;
-            if (!TryGetTenacity(damage, target, true, out tenacity))
+            if (!TryGetTenacity(damage, target, true, out tenacity, true))
             {
                 return;
             }
@@ -4314,6 +4326,7 @@ namespace SteelAndBone
             float before = damageModifier;
             damageModifier *= multiplier;
             LogDifficultyDiagnostic("TenacityHealthDamage", before, damageModifier, multiplier);
+            RememberTenacityLesson(damage, GetTenacityWeaknessStrength(damage));
         }
 
         private void ApplyTenacityStaminaDamage(HealthElement healthElement, Damage damage)
@@ -4344,14 +4357,15 @@ namespace SteelAndBone
             Damage damage,
             NpcElement target,
             bool requireHeroDamageSource,
-            out float tenacity)
+            out float tenacity,
+            bool allowDamageOverTime = false)
         {
             tenacity = 0.0f;
             Hero hero = Hero.Current;
             if (!TenacityEnabled()
                 || hero == null
                 || target == null
-                || (damage != null && damage.IsDamageOverTime)
+                || (damage != null && damage.IsDamageOverTime && !allowDamageOverTime)
                 || target.HasBeenDiscarded
                 || !target.IsAlive
                 || target.IsSummonOrAlly
@@ -4381,31 +4395,31 @@ namespace SteelAndBone
                 return false;
             }
 
-            if (damage != null && HasConfirmedTenacityWeakness(damage))
+            if (damage != null)
             {
-                tenacity *= 0.50f;
+                tenacity *= 1.0f - 0.50f * GetTenacityWeaknessStrength(damage);
             }
 
             return true;
         }
 
-        private bool HasConfirmedTenacityWeakness(Damage damage)
+        private float GetTenacityWeaknessStrength(Damage damage)
         {
             if (damage != null && damage.WeakSpotHit)
             {
-                return true;
+                return 1.0f;
             }
 
             float effectivenessMultiplier;
-            if (TryGetDamageEffectivenessMultiplier(damage, out effectivenessMultiplier)
-                && effectivenessMultiplier > 1.0001f)
+            if (TryGetDamageEffectivenessMultiplier(damage, out effectivenessMultiplier))
             {
-                return true;
+                return Mathf.Clamp01((effectivenessMultiplier - 1.0f) / 0.20f);
             }
 
             float nativeMultiplier;
             return TryGetNativeDamageEffectivenessMultiplier(damage, out nativeMultiplier)
-                && nativeMultiplier > 1.0001f;
+                ? Mathf.Clamp01((nativeMultiplier - 1.0f) / 0.20f)
+                : 0.0f;
         }
 
         private static bool TryGetNativeDamageEffectivenessMultiplier(
@@ -4464,6 +4478,7 @@ namespace SteelAndBone
         private bool TenacityEnabled()
         {
             return _enabled != null
+                && !Grailwright.Shared.BorrowedHeroContext.IsActive
                 && _enabled.Value
                 && _tenacityEnabled != null
                 && _tenacityEnabled.Value;
@@ -4516,10 +4531,10 @@ namespace SteelAndBone
             int nearbySummons = 0;
             for (int i = 0; i < _hostResolveSummonSnapshot.Length; i++)
             {
-                NpcHeroSummon summon = _hostResolveSummonSnapshot[i];
+                NpcElement summon = _hostResolveSummonSnapshot[i];
                 if (!IsHostResolveSummonEligible(summon, hero)
-                    || summon.ParentModel.CurrentDomain != target.CurrentDomain
-                    || (summon.ParentModel.Coords - target.Coords).sqrMagnitude > rangeSqr)
+                    || summon.CurrentDomain != target.CurrentDomain
+                    || (summon.Coords - target.Coords).sqrMagnitude > rangeSqr)
                 {
                     continue;
                 }
@@ -4594,22 +4609,25 @@ namespace SteelAndBone
             _hostResolveSummonBuildBuffer.Clear();
             foreach (NpcHeroSummon summon in World.All<NpcHeroSummon>())
             {
-                if (IsHostResolveSummonEligible(summon, hero))
+                if (IsHostResolveSummonEligible(summon.ParentModel, hero))
                 {
-                    _hostResolveSummonBuildBuffer.Add(summon);
+                    _hostResolveSummonBuildBuffer.Add(summon.ParentModel);
                 }
             }
-            _hostResolveSummonSnapshot = _hostResolveSummonBuildBuffer.ToArray();
+            foreach (NpcAISummon summon in World.All<NpcAISummon>())
+            {
+                if (IsHostResolveSummonEligible(summon.ParentModel, hero))
+                {
+                    _hostResolveSummonBuildBuffer.Add(summon.ParentModel);
+                }
+            }
+            _hostResolveSummonSnapshot = new NpcElement[_hostResolveSummonBuildBuffer.Count];
+            _hostResolveSummonBuildBuffer.CopyTo(_hostResolveSummonSnapshot);
         }
 
-        private static bool IsHostResolveSummonEligible(NpcHeroSummon summon, Hero hero)
+        private static bool IsHostResolveSummonEligible(NpcElement summon, Hero hero)
         {
-            return summon != null
-                && !summon.HasBeenDiscarded
-                && summon.ParentModel != null
-                && !summon.ParentModel.HasBeenDiscarded
-                && summon.ParentModel.IsAlive
-                && ReferenceEquals(summon.Ally, hero);
+            return SummonOwnership.IsHeroOwned(summon, hero);
         }
 
         private void ApplyTenacityParry(

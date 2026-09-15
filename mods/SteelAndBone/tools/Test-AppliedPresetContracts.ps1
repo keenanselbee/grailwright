@@ -20,7 +20,7 @@ function Assert-Contains {
 Assert-Contains $main 'private enum Preset\s*\{\s*Tempered,\s*Hardened,\s*Crucible,\s*Custom\s*\}' 'preset choices must progress from Tempered through Crucible with Custom last.'
 Assert-Contains $main 'Config\.Bind\("General", "Preset", Preset\.Hardened' 'Hardened must remain the fresh-config default.'
 Assert-Contains $main '"Difficulty Preset", "Difficulty Preset", 10, 0' 'the selector must own its dedicated first preset section.'
-Assert-Contains $main 'ConfigRecoveryPermanentExclusions\s*=\s*new ConfigDefinition\[0\];' 'the durable applied selector and values must remain eligible for previous-settings import.'
+Assert-Contains $main 'ConfigRecoveryPermanentExclusions\s*=\s*new\[\]\s*\{\s*new ConfigDefinition\("Feedback", "ResetCombatLessons"\)\s*\};' 'only the one-shot lesson reset is excluded; the durable applied selector and values must remain importable.'
 Assert-Contains $main 'RestorePreservedSetting\(profile, _preset' 'automatic typed recovery must retain eligible schema-31-and-later selector values.'
 foreach ($section in @(
     'Preset - Combat and Materials',

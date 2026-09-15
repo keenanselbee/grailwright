@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Awaken.TG.MVC;
+using Awaken.TG.MVC.Events;
 using Awaken.TG.Main.AI.SummonsAndAllies;
 using Awaken.TG.Main.Character;
 using Awaken.TG.Main.Fights;
@@ -45,11 +46,24 @@ namespace SoulAndService
             (SoulforgedRankOverride)(-2);
         private static bool _lastEnabled;
         private static float _nextPowerGateCheckAt;
+        private static IEventListener _damageListener;
+        private static Hero _damageListenerHero;
 
         internal static void Update()
         {
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
             bool enabled = plugin != null && plugin.IsEnabled;
+            if (enabled && Hero.Current != null
+                && (_damageListener == null || !ReferenceEquals(_damageListenerHero, Hero.Current)))
+            {
+                if (_damageListener != null)
+                {
+                    World.EventSystem.RemoveListener(_damageListener);
+                }
+                _damageListener = World.EventSystem.ListenTo(
+                    "*", HealthElement.Events.OnDamageDealt, OnOwnedDamageDealt);
+                _damageListenerHero = Hero.Current;
+            }
             bool enabledChanged = enabled != _lastEnabled;
             _lastEnabled = enabled;
             SoulforgedRankOverride current = plugin == null
@@ -84,6 +98,12 @@ namespace SoulAndService
 
         internal static void Shutdown()
         {
+            if (_damageListener != null)
+            {
+                World.EventSystem.RemoveListener(_damageListener);
+                _damageListener = null;
+            }
+            _damageListenerHero = null;
             States.Clear();
             _lastOverride = (SoulforgedRankOverride)(-2);
             _lastEnabled = false;
@@ -92,7 +112,7 @@ namespace SoulAndService
 
         internal static void OnSummonInitialized(NpcHeroSummon summon)
         {
-            if (!IsOwnedSummon(summon))
+            if (Grailwright.Shared.BorrowedHeroContext.IsActive || !IsOwnedSummon(summon))
             {
                 return;
             }
@@ -106,11 +126,6 @@ namespace SoulAndService
             };
             States[id] = state;
             RefreshOriginalMaximumHealth(summon, state.OriginalMaximumHealth <= 0.0f);
-            ModelExtensions.ListenTo(
-                summon.ParentModel,
-                HealthElement.Events.OnDamageDealt,
-                outcome => OnDamageDealt(state, outcome),
-                summon);
             float savedEmpowerment = ReadFloat(id, "empowerment");
             if (savedEmpowerment >= 1.20f)
             {
@@ -194,7 +209,7 @@ namespace SoulAndService
             int earnedRank,
             float empowermentMultiplier)
         {
-            if (!IsOwnedSummon(summon))
+            if (Grailwright.Shared.BorrowedHeroContext.IsActive || !IsOwnedSummon(summon))
             {
                 return;
             }
@@ -455,6 +470,19 @@ namespace SoulAndService
             return true;
         }
 
+        private static void OnOwnedDamageDealt(DamageOutcome outcome)
+        {
+            NpcHeroSummon root;
+            SoulforgedState state;
+            if (outcome.Damage == null
+                || !SummonerRuntime.TryGetServingRoot(outcome.AttackerPure as NpcElement, out root)
+                || !States.TryGetValue(((Model)root).ID, out state))
+            {
+                return;
+            }
+            OnDamageDealt(state, outcome);
+        }
+
         private static void OnDamageDealt(
             SoulforgedState state,
             DamageOutcome outcome)
@@ -470,6 +498,7 @@ namespace SoulAndService
                 || target == null
                 || target.HasBeenDiscarded
                 || target.NpcType == NpcType.HeroSummon
+                || SummonerRuntime.TryGetServingRoot(target, out NpcHeroSummon friendlyRoot)
                 || !WithFactionUtils.WantToFight(summon.ParentModel, target))
             {
                 return;

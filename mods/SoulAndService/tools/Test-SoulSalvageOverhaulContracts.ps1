@@ -653,7 +653,29 @@ $neverReanimatableGuids = @(
         ForEach-Object { $_.Groups['guid'].Value })
 if (!$neverReanimatableMatch.Success -or
     $neverReanimatableGuids.Count -ne 5) {
-    throw 'The permanent trial-miniboss exclusion set must contain exactly five templates.'
+    throw 'The hard exclusion set must contain the five Trial templates.'
+}
+$tibbyGuid = '53043da3f5163ac44ac2b2283ceabeb9'
+$reanimatableMinibossBody = [regex]::Match(
+    $runtimeSource,
+    '(?s)ReanimatableMinibossTemplateGuids\s*=.*?\{(?<body>.*?)\};').Groups['body'].Value
+if ($neverReanimatableGuids -contains $tibbyGuid -or
+    !$reanimatableMinibossBody.Contains($tibbyGuid)) {
+    throw 'Tibby must be available through the normal guarded service allowlist.'
+}
+foreach ($method in @('IsEligibleDiagnosticMinibossSpawnTemplate',
+    'IsEligibleManagedRuntimeMinibossSpawnTemplate', 'CanReanimateMiniboss',
+    'TryValidateEligibleLivingMinibossClaimTarget')) {
+    $body = [regex]::Match($runtimeSource,
+        ('(?s)private static bool ' + $method + '\(.*?(?=\n        private static )')).Value
+    if (!$body.Contains('NeverReanimatableMinibossTemplateGuids.Contains(')) {
+        throw "Trial-template protection is missing from $method."
+    }
+}
+$runtimeFamilyBody = [regex]::Match($runtimeSource,
+    '(?s)private static bool IsManagedRuntimeMinibossSourceFamily\(.*?(?=\n        private static )').Value
+if ($runtimeFamilyBody -notmatch '!NeverReanimatableMinibossTemplateGuids.Contains\(npcTemplate.GUID\)') {
+    throw 'Managed runtime source families must retain Trial-template protection.'
 }
 if ($progressionSource -notmatch '(?s)class HighSoulDrainReceipt.*?AfterRemaining.*?TryDrainHighSoulVigorPool\(.*?AfterRemaining = Math\.Max\(0, remaining - consumed\).*?facts\.Set\(remainingKey, receipt\.AfterRemaining\)' -or
     $progressionSource -notmatch '(?s)TryConsumeHighSoulServicePortion\(.*?AfterRemaining = Math\.Max\(0, remaining - extractionValue\).*?facts\.Set\(remainingKey, receipt\.AfterRemaining\)' -or
@@ -926,7 +948,12 @@ foreach ($required in @(
     'RaisedPersistenceLegacyVersion = 1',
     'RaisedPersistencePreviousVersion = 2',
     'RaisedPersistenceRecoveryLedgerVersion = 3',
-    'RaisedPersistenceVersion = 4',
+    'RaisedPersistenceInvestmentVersion = 4',
+    'RaisedPersistenceVersion = 5',
+    'SummonerPersistenceRuntime.IsValid(snapshot.SummonerState)',
+    'WriteRaisedPersistenceString(writer, snapshot.SummonerState)',
+    'snapshot.SummonerState = ReadRaisedPersistenceString(reader)',
+    'snapshot.SummonerState = SummonerPersistenceRuntime.Capture(summon)',
     'RaisedPersistencePayloadPrefix = "SASRP2:"',
     'RaisedPersistenceMaximumRecords = 256',
     'public sealed class RaisedPersistencePayload',
@@ -946,7 +973,7 @@ foreach ($required in @(
     'refundVigor: validSnapshot',
     'trustedSnapshot: validSnapshot',
     'sourceAlreadyServing',
-    '((Model)raised).MarkedNotSaved = true;',
+    'TransientServantSaveRuntime.Mark(raised);',
     'templates.Get<LocationTemplate>(snapshot.SpawnTemplateGuid)',
     'facts.Set(RaisedPersistencePayloadKey, serializedPayload)')) {
     if (!$runtimeSource.Contains($required)) {
@@ -1011,7 +1038,7 @@ if (($runtimeSource -notmatch '(?s)BeforeGameplayMemorySerialize\(\s*GameplayMem
     throw 'Raised-servant diagnostics no longer distinguish snapshot load, synchronous rejection, scheduled initialization, completed restoration, and deferred source recovery.'
 }
 if ($runtimeSource -notmatch '(?s)AfterSceneFullyInitializedForRaisedPersistence\(.*?List<Vector3> restoredPlacementReservations.*?int restoredPlacementSlot = 0.*?int placementSlot = restoredPlacementSlot\+\+.*?TryRehydrateRaisedServant\(\s*snapshot,\s*recovery,\s*placementSlot,\s*restoredPlacementReservations' -or
-    $runtimeSource -notmatch '(?s)TryRehydrateRaisedServant\(.*?Vector3 position = hero\.Coords.*?Vector3\.forward.*?try.*?TryReserveRestoredPlacement\(\s*hero,\s*heroNode,\s*placementSlot,\s*restoredPlacementReservations,\s*out Vector3 reservedPosition\).*?position = reservedPosition.*?catch \(Exception exception\).*?using the safe recovery fallback.*?SpawnLocation\(position, hero\.Rotation\)' -or
+    $runtimeSource -notmatch '(?s)TryRehydrateRaisedServant\(.*?Vector3 position = hero\.Coords.*?Vector3\.forward.*?try.*?TryReserveRestoredPlacement\(\s*hero,\s*heroNode,\s*placementSlot,\s*restoredPlacementReservations,\s*out Vector3 reservedPosition\).*?position = reservedPosition.*?catch \(Exception exception\).*?using the safe recovery fallback.*?RestoringOrderRuntime\.CreateServantLocation\(spawnTemplate, position, hero\.Rotation\)' -or
     $runtimeSource -notmatch '(?s)CompleteRehydratedRaisedServant\(.*?ReanimationGlyphRuntime\.Attach.*?SavePersistentReanimation.*?try.*?SpawnNecromanticSummonVfx\(npc\).*?catch \(Exception exception\).*?Could not play a restored servant''s arrival effect.*?diagnostics\.Restored\+\+') {
     throw 'Restored servants do not reserve shared rear-horseshoe arrival slots and play the load-arrival VFX without risking recovery.'
 }
@@ -1034,7 +1061,7 @@ if ($runtimeSource -notmatch '(?s)TryUseLightCast\(.*?TryFindEligibleCorpse\(\s*
     $runtimeSource -notmatch '(?s)TryUseLightCast\(.*?TryFindSoulRendDamageTarget\(' -or
     $runtimeSource -notmatch '(?s)TryUseHeavyCast\(.*?TryFindEligibleCorpse\(\s*hero,\s*needsSpawnTemplate: true.*?TryRaiseCorpse\(\s*sourceItem,\s*source,\s*spawnTemplate' -or
     $runtimeSource -notmatch '(?s)TryFindEligibleLivingTarget\(\s*hero,\s*needsSpawnTemplate: true.*?out livingSpawnTemplate.*?TryClaimLivingTarget\(.*?livingSpawnTemplate' -or
-    $runtimeSource -notmatch '(?s)TryRaiseCorpse\(.*?LocationTemplate spawnTemplate.*?raised = spawnTemplate\.SpawnLocation') {
+    $runtimeSource -notmatch '(?s)TryRaiseCorpse\(.*?LocationTemplate spawnTemplate.*?raised = RestoringOrderRuntime\.CreateServantLocation\(spawnTemplate, source\.Coords, source\.Rotation\)') {
     throw 'Harvest/Rend and reanimation/Claim do not use separate spawn-template requirements.'
 }
 if ($runtimeSource -notmatch '(?s)TriggerRuntimeCorpseVisualEvent\(\s*Location source,\s*string eventName\).*?source\.Initializer is RuntimeLocationInitializer.*?source\.TriggerVisualScriptingEvent\(eventName\)' -or
@@ -1184,7 +1211,7 @@ if (!$heavyCastDiagnosticMethod.Success -or
     throw 'Detailed Soul Rend diagnostics are not gated with their own System collapse metadata.'
 }
 foreach ($ordinaryFeedback in @(
-    'ShowSoulSalvageHeavyCastFeedback\(\s*"[^"]+".{0,700}?"Soul Rend: servant limit full',
+    'ShowSoulSalvageHeavyCastFeedback\(\s*"soul-rend-servant-limit",\s*"Soul Rend: "\s*\+\s*SummonerRuntime.GetCapacityMessage\(',
     'ShowSoulSalvageHeavyCastFeedback\(\s*"[^"]+".{0,700}?"Raise All: servant limit full',
     'ShowSoulSalvageHeavyCastFeedback\(\s*"[^"]+".{0,700}?"Soul Rend: reanimation failed')) {
     if ($runtimeSource -notmatch "(?s)$ordinaryFeedback") {
@@ -1376,7 +1403,7 @@ foreach ($required in @(
 }
 
 foreach ($required in @(
-    'Version under test: 3.7.3',
+    ('Version under test: ' + (Get-Content -LiteralPath (Join-Path $modRoot 'mod.json') -Raw | ConvertFrom-Json).version),
     'SAS-SMOKE-63',
     'exactly 2x',
     'raises a native hero summon',

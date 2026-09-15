@@ -21,8 +21,9 @@ Around that foundation, optional systems improve combat feedback, enemy pressure
 [*][b]Know Your Enemy.[/b] Enemy family, armor, and body material determine the best physical, elemental, and magical answers while Tainted Grail's native reactions remain authoritative.[/*]
 [*][b]Readable Combat Feedback.[/b] Built-in feedback reveals weaknesses, resistances, immunities, critical hits, weak spots, and damage-over-time effects without requiring another mod.[/*]
 [*][b]Expanded Combat Systems.[/b] Stronger perception, group aggression, projectiles, armor roles, shields, and resource pressure make positioning and equipment matter.[/*]
-[*][b]Tenacity.[/b] The campaign-wide difficulty anchor absorbs part of growing burst, control, and harmful buildup, including the considerable power ramps from Blood Magic Expansion and Soul and Service.[/*]
+[*][b]Tenacity.[/b] The campaign-wide difficulty anchor absorbs part of growing direct damage, damage over time, control, and harmful buildup, including the considerable power ramps from Blood Magic Expansion and Soul and Service.[/*]
 [*][b]Preparation and Recovery.[/b] Food rewards sustained preparation, while repeated use of the same potion class risks resource-specific Potion Poisoning.[/*]
+[*][b]Borrowed-hero compatibility.[/b] Preset-character encounters such as Sarras Afterimages use their original combat rules automatically, including native food and potion access. Your configured rules resume when you return; ordinary Sarras exploration keeps the mod active.[/*]
 [*][b]Applied presets.[/b] Tempered, Hardened, and Crucible write one coherent set of visible balance values; editing any of them selects Custom, while major systems remain independently toggleable.[/*]
 [/list]
 
@@ -30,11 +31,11 @@ Around that foundation, optional systems improve combat feedback, enemy pressure
 
 [center][img width=500,height=500]https://staticdelivery.nexusmods.com/mods/1704/images/27633/27633-1786131422-324075370.png[/img][/center]
 
-[center][b]Arrows pierce exposed flesh. Magic overwhelms plate armor. Armor turns aside arrows.[/b][/center]
+[center][b]Blades cut flesh. Points challenge armor. Blunt impacts break bone.[/b][/center]
 
 [heading][color=#C94A4A][size=5]Combat Philosophy[/size][/color][/heading]
 
-Steel and Bone follows one central rule: no combat style should answer every opponent. Arrows are deadly against exposed flesh and lightly protected casters, elemental magic turns armor's material against it through effects such as heated plate and electrified metal, and heavy armor and shields resist archery.
+Steel and Bone follows one central rule: no combat style should answer every opponent. Slashing favors exposed flesh and light armor, piercing holds its own against medium armor, and blunt impacts excel against bone with a modest edge against heavy armor. Elemental magic turns armor's material against it through effects such as heated plate and electrified metal, while heavy armor and shields resist archery.
 
 This triangle is the clearest expression of a wider material system rather than a rigid class restriction. Blunt weapons shatter bone and rigid constructs, blades and fire tear through flora, electricity shocks drowned and sea-dwelling enemies, and spirits resist ordinary weapons and biological effects. Good matchups provide a meaningful advantage, but player skill, equipment, and build choices still matter.
 
@@ -44,20 +45,20 @@ This philosophy is inspired by [url=https://www.nexusmods.com/skyrimspecialediti
 
 [heading][color=#C94A4A][size=5]Know Your Enemy[/size][/color][/heading]
 
-Steel and Bone reads each enemy's body, armor, creature family, and specific identity. Specific enemies take precedence over broad families, while elites soften extreme custom matchups without losing their defining strengths and weaknesses.
+Steel and Bone reads each enemy's body, armor, creature family, and specific identity. Specific enemies take precedence over broad families. Elites retain half of custom weakness bonuses by default, preserving useful matchups even when the advantage is small. Native physical reactions keep their original strength on every preset.
 
 [code]
 | Family             | Weaknesses                      | Resistances                                |
 |--------------------|---------------------------------|--------------------------------------------|
-| Skeletons / bone   | Blunt                           | Arrows; blood/bleed; slash/pierce; Cold    |
+| Skeletons / bone   | Blunt                           | Arrows; blood/bleed; Pierce; milder Slash; Cold |
 | Constructs / stone | Exact elemental counters; blunt | Blood/bleed/poison; Necrotic; arrows; Cold |
-| Armored humanoids  | Blunt; direct spells            | Heavy arrows; slash                        |
-| Ordinary flesh     | Arrows; blood/poison; blades    | No broad resistance                        |
-| Flesh undead       | Fire; blunt                     | Necrotic; blood/bleed/poison; arrows       |
+| Armored humanoids  | Pierce at Medium; Blunt at Heavy; direct spells | Heavy arrows; medium/heavy Slash |
+| Ordinary flesh     | Slash; modest Pierce; blood/poison | No broad resistance                     |
+| Flesh undead       | Fire; Slash and Blunt            | Pierce; Necrotic; blood/bleed/poison; arrows |
 | Wyrd creatures     | Exact reactions vary            | Few broad resistances                      |
-| Drowned corpses    | Electric; blunt                 | Necrotic; blood/bleed; arrows              |
-| Infected flesh     | Fire; arrows; slash             | Poison                                     |
-| Sea creatures      | Electric; arrows; slash/pierce  | Cold                                       |
+| Drowned corpses    | Electric; Slash and Blunt       | Pierce; Necrotic; blood/bleed; arrows        |
+| Infected flesh     | Fire; Slash; modest Pierce      | Poison                                     |
+| Sea creatures      | Electric; Slash; modest Pierce | Cold                                       |
 | Spirits            | Wyrdness; Necrotic              | Biological attacks; ordinary physical      |
 | Flora              | Axes; Fire/slash; Necrotic      | Arrows; poison/bleed/pierce                |
 | Swarms             | Area and non-arrow attacks      | Individual arrows                          |[/code]
@@ -79,18 +80,18 @@ Equipped armor creates a consistent physical matchup curve on Hardened:
 [code]
 | Attack type      | Exposed | Light | Medium | Heavy |
 |------------------|---------|-------|--------|-------|
-| Arrows           | x1.20   | x1.08 | x1.00  | x0.75 |
-| Pierce           | x1.06   | x1.03 | x1.00  | x0.90 |
-| Slash            | x1.04   | x0.98 | x0.92  | x0.82 |
-| Blunt            | x1.00   | x1.00 | x1.08  | x1.15 |
+| Arrows           | x1.00   | x1.00 | x1.00  | x0.75 |
+| Pierce           | x1.05   | x1.05 | x1.05  | x1.00 |
+| Slash            | x1.15   | x1.08 | x0.95  | x0.85 |
+| Blunt            | x1.00   | x1.00 | x1.00  | x1.05 |
 | Generic physical | x1.00   | x0.98 | x0.94  | x0.88 |[/code]
 
-Edges lose effectiveness as armor becomes heavier, while blunt weapons become stronger answers. When native armor is already reducing a hit, Steel and Bone softens its added resistance so the two systems do not compound into impractical damage.
+These are custom matchup values before native armor and Tenacity. Pierce remains subject to armor. When native armor is already reducing a hit, Steel and Bone softens its added resistance so the two systems do not compound into impractical damage.
 
 
 [b]Arrows and spells[/b]
 
-Direct player arrows use their own material matchup instead of being treated as generic Pierce. On Hardened, favorable flesh receives x1.10 to x1.15 physical arrow damage, while resistant targets range from x0.85 for flesh undead and drowned enemies to x0.20 for confirmed skeletons. Flora, spirits, constructs, and swarms fall between those extremes. Only the physical share changes, so Fire, Electric, and other payloads keep their own reactions.
+Direct player arrows use their own material matchup. Ordinary, infected, and sea-creature flesh receive no additional arrow bonus. On Hardened, physical arrow damage uses x0.85 against fleshy undead and drowned enemies, x0.45 against confirmed skeletons, and x0.35 against swarms. Flora, spirits, and stone bodies also resist arrows. The custom arrow layer stays at or above x0.25 after preset scaling; native resistance and immunity still apply. Fire, Electric, and other payloads keep their own reactions.
 
 Magic follows material identity rather than ignoring armor. On Hardened, direct spells receive x1.02 / x1.07 / x1.12 against Light, Medium, and Heavy armor. Fire remains useful against Fabric, Leather, and Metal; Electricity is strongest against Metal; and Cold gains a smaller edge against Metal. Blood, Wyrdness, biological effects, and spells that already bypass armor receive no duplicate bonus. Native reactions remain authoritative.
 
@@ -109,6 +110,12 @@ Built-in damage numbers make matchups easy to read: resisted hits appear smaller
 
 [b]Effectiveness Feedback Sensitivity[/b] controls visual emphasis without changing damage. Confirmed weak spots add 10-30% base damage depending on the preset. The native x1.45 critical hit remains intact, while only added critical-damage bonuses above that baseline are scaled by preset. Size, color, font, timing, drift, damage-over-time display, and active-number limits are configurable.
 
+
+[b]Learn matchups as you play[/b]
+
+[url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247]Grail Floating Text[/url] can show brief combat lessons with matching icons after you demonstrate a material reaction, armor matchup, technique, or confirmed status immunity. Each lesson appears once across your local saves and characters. Messages are spaced apart, expire when no longer relevant, and wait through loading and cutscenes.
+
+[b]ShowCombatLessons[/b] works independently of damage numbers and diagnostics. [b]ResetCombatLessons[/b] lets you learn them again without clearing another mod's history. Lessons require GFT 2.7.0 or newer; Steel and Bone works normally without it.
 
 [b]Optional crosshair hit markers[/b]
 
@@ -138,15 +145,19 @@ Native aiming, movement prediction, collision, draw strength, animations, and el
 
 [b]Armor roles[/b]
 
-Armor keeps its native protection while Steel and Bone sharpens its other strengths and tradeoffs:
+Armor gives more useful protection at low values and diminishing returns as it builds up. Player protection uses [b]armor / (armor + 50)[/b] after native armor penetration, with the game's 95% armor ceiling retained. The same curve applies on every preset.
+
+For example, 8 armor gives 13.8% protection, 28 gives 35.9%, 64 gives 56.1%, and 90 gives 64.3%. Higher armor still helps, while stacking it no longer approaches immunity as quickly. Existing high-armor characters will take more damage than under the native percentage system.
 
 [list]
 [*][b]Light armor[/b] supports mobility and gains a small movement bonus on higher presets.[/*]
-[*][b]Medium armor[/b] retains its native balance of protection and burden.[/*]
-[*][b]Heavy armor[/b] retains the strongest native protection but carries greater movement and resource costs.[/*]
+[*][b]Medium armor[/b] balances protection and burden.[/*]
+[*][b]Heavy armor[/b] provides higher armor at greater movement and resource costs.[/*]
 [/list]
 
-Native armor values, proficiency, weight classes, individual penalties, and Overload behavior remain authoritative. Steel and Bone does not multiply player armor on any preset.
+Equipment and attribute comparisons remain in [b]armor points[/b]. The inventory armor percentage shows protection before enemy penetration, shield effects, and other damage reductions; Better UI receives that corrected percentage too. Native upgrades, requirements, armor perks, proficiency, weight classes, weight penalties, and New Game Plus armor adjustments still apply. Enemies and summons retain their native armor calculation.
+
+[b]ModifyPlayerArmorCurve[/b] disables this change independently of presets. Turning it off, or disabling Difficulty Modifiers, restores native armor and its display without changing equipment or saves. Armor still applies to the same native damage types, including eligible magic; attacks that ignore armor still bypass it. Shields and other defensive perks remain separate layers. Disable this option when another mod replaces player armor's damage-reduction formula.
 
 
 [b]Passive shield protection[/b]
@@ -189,25 +200,27 @@ Tempered, Hardened, and Crucible scale these values by x0.75, x1.00, and x1.25. 
 
 Enemies adapt proportionately to nearby player-owned summons. Your first summon adds no extra Tenacity. Summons two through eight smoothly and evenly strengthen the enemy's existing Tenacity.
 
-Vanilla summons and Soul and Service servants both count when they are alive, active, in the same scene, and within 50 meters. At eight qualifying summons, this scaling reaches x1.25 against Trash, Normal, and Elite enemies, x1.50 against a MiniBoss, or x1.75 against a Boss.
+Vanilla summons, Soul and Service servants, and the creatures they summon each count as one when alive, active, in the same scene as the enemy, and within 50 meters of it. A dryad with two wolves counts as three creatures, independently of its service slot cost. At eight qualifying creatures, this scaling reaches x1.25 against Trash, Normal, and Elite enemies, x1.50 against a MiniBoss, or x1.75 against a Boss; additional creatures do not increase it further.
 
 [b]What Tenacity resists[/b]
 
 [list]
 [*][b]Control pressure:[/b] poise, force, enemy stamina, and parry stamina damage use full Tenacity.[/*]
-[*][b]Direct health damage:[/b] uses half Tenacity.[/*]
+[*][b]Health damage:[/b] direct hits and player-owned damage over time use half Tenacity.[/*]
 [*][b]Harmful status buildup:[/b] uses half Tenacity and always retains at least 70% of its normal strength.[/*]
 [/list]
 
-Player-owned summon attacks follow the same rules. Damage over time, environmental damage, active status effects, status duration, decay, and tick damage remain unchanged.
+Player-owned summon attacks and harmful status buildup follow the same rules, including attacks from creatures summoned by your servants. Environmental damage, status duration and decay remain unchanged.
 
 [b]Counterplay remains important[/b]
 
-Confirmed weaknesses and weak spots halve direct-hit Tenacity. Status vulnerabilities remain fully relevant, while critical hits and backstabs retain their normal value.
+Material advantages progressively reduce damage Tenacity, reaching half Tenacity at a 20% advantage. Weak spots guarantee the same maximum relief; the two do not stack. Mixed attacks use their combined material result, so a small favorable component does not automatically halve Tenacity for a resisted hit. Status vulnerabilities remain fully relevant, while critical hits and backstabs retain their normal value.
 
 Soul and Service servants participate naturally through their attacks, status buildup, and presence near hostile enemies. Soul Claim remains outside Tenacity. Blood Magic Expansion's direct Blood damage and Bleed buildup follow the appropriate damage and buildup rules without changing Blood Power progression.
 
 [b]TenacityEnabled[/b] disables the complete system.
+
+With Difficulty Modifiers enabled, elites, minibosses, and bosses cannot have an active player-caused freeze repeatedly refreshed and receive a short recovery window after thawing. Cold damage and Chill remain useful during recovery.
 
 
 [line]
@@ -330,7 +343,7 @@ FoA Mod Manager places the Difficulty Preset selector immediately before three v
 [list]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223]Dishonored Dynamic Crosshair[/url] 3.7.3+ supports eight-state hit markers, weak-spot and critical overlays, damage-over-time feedback, direct-hero filtering, and the sensitivity controls described under Readable Combat Feedback. Add Killing Blow Mastery 2.0.6+ for corpse-quality killing blows and Execute previews.[/*]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247]Grail Floating Text[/url] can show compatibility conflicts, critical load errors, and useful debug info in-game when diagnostics are enabled.[/*]
-[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/290]Soul and Service[/url] lets owned summons inherit 80% of Steel and Bone's added enemy awareness without reaching full enemy range. Its living, active hero-owned servants count toward summon-based Tenacity scaling near a MiniBoss or Boss, and their direct attacks and harmful buildup face the same Tenacity they provoke. Soul Rend gains the Necrotic matchups described above; Soul Claim remains outside that school.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/290]Soul and Service[/url] lets owned summons inherit 80% of Steel and Bone's added enemy awareness without reaching full enemy range. Its living, active hero-owned servants count toward summon-based Tenacity scaling near a MiniBoss or Boss, and their direct attacks, damage over time, and harmful buildup face the same Tenacity they provoke. Soul Rend gains the Necrotic matchups described above; Soul Claim remains outside that school.[/*]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/276]Versatile Weapons[/url] suspends passive shield protection while that shield is hidden by a two-handed grip and restores it when the hand becomes active.[/*]
 [/list]
 

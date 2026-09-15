@@ -1,6 +1,6 @@
 # Steel and Bone Docs
 
-This folder has three living design documents and three background research reports.
+This folder contains living design documents, supporting reviews, and background research reports.
 
 ## Start Here
 
@@ -8,6 +8,8 @@ This folder has three living design documents and three background research repo
 |---|---|
 | How does the 3.0 global difficulty layer work? | [steel-and-bone-3.0-difficulty.md](steel-and-bone-3.0-difficulty.md) |
 | What should Steel and Bone implement next? | [steel-and-bone-design.md](steel-and-bone-design.md) |
+| What drove the physical weapon balance changes? | [physical-balance-review.md](physical-balance-review.md) (accepted design and validation rationale) |
+| How do contextual combat lessons work? | [combat-lessons.md](combat-lessons.md) |
 | What should each enemy or family resist and fear? | [steel-and-bone-enemies.md](steel-and-bone-enemies.md) |
 | What does the local NPC template data prove? | [research/npc-template-resistance-research-report.md](research/npc-template-resistance-research-report.md) |
 | How does the TG damage pipeline work? | [research/combat-resistance-research-report.md](research/combat-resistance-research-report.md) |
@@ -41,3 +43,5 @@ Label new ideas as one of these:
 | Needs runtime test | Plausible, but not proven by exported templates or code inspection |
 
 Use the engine names `Cold` and `Electric`. Treat Holy and Silver as item, effect, or text-detection ideas only unless a native subtype-like signal is found later.
+
+See [borrowed-hero compatibility and status balance](../../../docs/borrowed-hero-and-status-balance.md) for temporary preset-character encounters and their validation boundaries.

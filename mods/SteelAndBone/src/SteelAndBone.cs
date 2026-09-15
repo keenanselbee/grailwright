@@ -32,9 +32,9 @@ using UnityEngine.TextCore.Text;
 [assembly: AssemblyDescription("Lightweight but impactful difficulty mod for Tainted Grail: The Fall of Avalon")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Steel and Bone")]
-[assembly: AssemblyVersion("4.3.2.0")]
-[assembly: AssemblyFileVersion("4.3.2.0")]
-[assembly: AssemblyInformationalVersion("4.3.2")]
+[assembly: AssemblyVersion("4.5.1.0")]
+[assembly: AssemblyFileVersion("4.5.1.0")]
+[assembly: AssemblyInformationalVersion("4.5.1")]
 
 namespace SteelAndBone
 {
@@ -145,7 +145,7 @@ namespace SteelAndBone
     {
         public const string PluginGuid = "ks.tgfoa.steel-and-bone";
         public const string PluginName = "Steel and Bone";
-        public const string PluginVersion = "4.3.2";
+        public const string PluginVersion = "4.5.1";
 
         private const string VersatileWeaponsPluginGuid =
             "ks.tgfoa.versatile-weapons";
@@ -157,7 +157,9 @@ namespace SteelAndBone
             "ks.tgfoa.blood-magic-expansion";
         private const string BloodMagicApiTypeName =
             "BloodMagicExpansion.BloodMagicApi";
-        private const int ConfigSchemaVersion = 31;
+        private const int ConfigSchemaVersion = 32;
+        private const DamageTag PhysicalDamageTags = DamageTag.GenericPhysical
+            | DamageTag.Slashing | DamageTag.Piercing | DamageTag.Bludgeoning;
         private const int ConfigRecoveryBaselineSchema = 14;
         private static readonly Grailwright.Shared.ConfigRecoveryKeepCurrentDefaultRule[]
             ConfigRecoveryKeepCurrentDefaultRules =
@@ -195,7 +197,7 @@ namespace SteelAndBone
                         "Preset changed from a hybrid runtime profile into a durable applied template over visible settings.")
                 };
         private static readonly ConfigDefinition[] ConfigRecoveryPermanentExclusions =
-            new ConfigDefinition[0];
+            new[] { new ConfigDefinition("Feedback", "ResetCombatLessons") };
         private const string DefaultDamageNumberBaseColor = "#E3BD02";
         private const int MaxPendingDamageFeedback = 128;
         private const float PendingDamageFeedbackLifetimeSeconds = 4.0f;
@@ -214,8 +216,9 @@ namespace SteelAndBone
         {
             new DamageRule(TargetFamily.BoneUndead, DamageTag.Cold, "Bone", "Cold", 0.66f, 60),
             new DamageRule(TargetFamily.BoneUndead, DamageTag.BloodMagic | DamageTag.Bleed, "Bone", "Blood/Bleed", 0.25f, 100),
-            new DamageRule(TargetFamily.BoneBody, DamageTag.Slashing | DamageTag.Piercing, "Bone", "Slash/Pierce", 0.55f, 80),
-            new DamageRule(TargetFamily.BoneBody, DamageTag.Bludgeoning, "Bone", "Blunt", 1.08f, 70),
+            new DamageRule(TargetFamily.BoneBody, DamageTag.Slashing, "Bone", "Slash", 0.85f, 80),
+            new DamageRule(TargetFamily.BoneBody, DamageTag.Piercing, "Bone", "Pierce", 0.55f, 80),
+            new DamageRule(TargetFamily.BoneBody, DamageTag.Bludgeoning, "Bone", "Blunt", 1.15f, 70),
             new DamageRule(TargetFamily.BoneBody, DamageTag.GenericPhysical, "Bone", "Physical", 0.85f, 40),
             new DamageRule(TargetFamily.Construct, DamageTag.Cold, "Construct", "Cold", 0.66f, 60),
             new DamageRule(TargetFamily.Construct, DamageTag.BloodMagic | DamageTag.Bleed | DamageTag.Poison, "Construct", "Blood/Bleed/Poison", 0.25f, 100),
@@ -224,24 +227,26 @@ namespace SteelAndBone
             new DamageRule(TargetFamily.StoneBody, DamageTag.GenericPhysical, "Stone", "Physical", 0.85f, 40),
             new DamageRule(TargetFamily.Flesh, DamageTag.BloodMagic, "Flesh", "Blood", 1.10f, 25),
             new DamageRule(TargetFamily.Flesh, DamageTag.Bleed | DamageTag.Poison, "Flesh", "Bleed/Poison", 1.06f, 20),
-            new DamageRule(TargetFamily.Flesh, DamageTag.Piercing, "Flesh", "Pierce", 1.06f, 16),
-            new DamageRule(TargetFamily.Flesh, DamageTag.Slashing, "Flesh", "Slash", 1.04f, 15),
+            new DamageRule(TargetFamily.Flesh, DamageTag.Piercing, "Flesh", "Pierce", 1.05f, 16),
+            new DamageRule(TargetFamily.Flesh, DamageTag.Slashing, "Flesh", "Slash", 1.15f, 15),
             new DamageRule(TargetFamily.FleshUndead, DamageTag.BloodMagic | DamageTag.Bleed | DamageTag.Poison, "Undead", "Blood/Bleed/Poison", 0.78f, 55),
             new DamageRule(TargetFamily.FleshUndead, DamageTag.Piercing, "Undead", "Pierce", 0.90f, 56),
+            new DamageRule(TargetFamily.FleshUndead, DamageTag.Slashing, "Undead", "Slash", 1.05f, 56),
             new DamageRule(TargetFamily.FleshUndead, DamageTag.Fire, "Undead", "Fire", 1.08f, 50),
             new DamageRule(TargetFamily.FleshUndead, DamageTag.Bludgeoning, "Undead", "Blunt", 1.05f, 45),
             new DamageRule(TargetFamily.DrownedZombie, DamageTag.BloodMagic | DamageTag.Bleed, "Drowned", "Blood/Bleed", 0.65f, 80),
             new DamageRule(TargetFamily.DrownedZombie, DamageTag.Electric, "Drowned", "Electric", 1.15f, 70),
             new DamageRule(TargetFamily.DrownedZombie, DamageTag.Piercing, "Drowned", "Pierce", 0.90f, 65),
-            new DamageRule(TargetFamily.DrownedZombie, DamageTag.Bludgeoning, "Drowned", "Blunt", 1.10f, 60),
+            new DamageRule(TargetFamily.DrownedZombie, DamageTag.Bludgeoning, "Drowned", "Blunt", 1.05f, 60),
+            new DamageRule(TargetFamily.DrownedZombie, DamageTag.Slashing, "Drowned", "Slash", 1.05f, 65),
             new DamageRule(TargetFamily.InfectedFlesh, DamageTag.Poison, "Infected", "Poison", 0.66f, 80),
             new DamageRule(TargetFamily.InfectedFlesh, DamageTag.Fire, "Infected", "Fire", 1.15f, 70),
-            new DamageRule(TargetFamily.InfectedFlesh, DamageTag.Piercing, "Infected", "Pierce", 1.06f, 62),
-            new DamageRule(TargetFamily.InfectedFlesh, DamageTag.Slashing, "Infected", "Slash", 1.04f, 61),
+            new DamageRule(TargetFamily.InfectedFlesh, DamageTag.Piercing, "Infected", "Pierce", 1.05f, 62),
+            new DamageRule(TargetFamily.InfectedFlesh, DamageTag.Slashing, "Infected", "Slash", 1.10f, 61),
             new DamageRule(TargetFamily.SeaFlesh, DamageTag.Cold, "Sea", "Cold", 0.70f, 70),
             new DamageRule(TargetFamily.SeaFlesh, DamageTag.Electric, "Sea", "Electric", 1.12f, 60),
-            new DamageRule(TargetFamily.SeaFlesh, DamageTag.Piercing, "Sea", "Pierce", 1.06f, 56),
-            new DamageRule(TargetFamily.SeaFlesh, DamageTag.Slashing, "Sea", "Slash", 1.04f, 55),
+            new DamageRule(TargetFamily.SeaFlesh, DamageTag.Piercing, "Sea", "Pierce", 1.05f, 56),
+            new DamageRule(TargetFamily.SeaFlesh, DamageTag.Slashing, "Sea", "Slash", 1.10f, 55),
             new DamageRule(TargetFamily.Spirit, DamageTag.BloodMagic | DamageTag.Bleed | DamageTag.Poison, "Spirit", "Blood/Bleed/Poison", 0.35f, 90),
             new DamageRule(TargetFamily.Spirit, DamageTag.Wyrdness, "Spirit", "Wyrdness", 1.15f, 60),
             new DamageRule(TargetFamily.Spirit, DamageTag.GenericPhysical | DamageTag.Slashing | DamageTag.Piercing | DamageTag.Bludgeoning, "Spirit", "Physical", 0.85f, 50),
@@ -438,7 +443,7 @@ namespace SteelAndBone
         private ConfigEntry<float> _minimumAmplifiedVanillaResistance;
         private ConfigEntry<float> _maximumAmplifiedVanillaWeakness;
         private ConfigEntry<bool> _eliteRuleClampsEnabled;
-        private ConfigEntry<float> _eliteWeaknessBonusReduction;
+        private ConfigEntry<float> _eliteWeaknessBonusRetention;
         private ConfigEntry<float> _eliteMinimumResistanceMultiplier;
         private ConfigEntry<bool> _damageNumbersEnabled;
         private ConfigEntry<DamageNumberMode> _damageNumberMode;
@@ -528,6 +533,8 @@ namespace SteelAndBone
                     return;
                 }
 
+                Grailwright.Shared.BorrowedHeroContext.Patch(_harmony, EnterBorrowedHero, LeaveBorrowedHero);
+                PatchEncounterBalance();
                 InitializeDifficultyOverhaul();
                 Log.LogInfo(PluginName + " " + PluginVersion + " loaded. Preset=" + _preset.Value + ".");
             }
@@ -542,6 +549,7 @@ namespace SteelAndBone
 
         private void OnDestroy()
         {
+            Grailwright.Shared.BorrowedHeroContext.Shutdown();
             ShutdownDifficultyOverhaul();
             if (_harmony != null)
             {
@@ -600,18 +608,18 @@ namespace SteelAndBone
                     new System.ComponentModel.BrowsableAttribute(false)));
             _preset = Config.Bind("General", "Preset", Preset.Hardened, ConfigUi("Apply every visible value in the three adjacent preset sections. Tempered stays closest to vanilla, Hardened is the intended default, Crucible applies the strongest pressure, and Custom preserves the current values.", "Difficulty Preset", "Difficulty Preset", 10, 0));
             _materialRuleIntensity = Config.Bind("Preset Values", "MaterialRuleIntensity", 1.0f, ConfigUi("Scales the distance of custom material weaknesses and resistances from neutral. Changing this value manually selects Custom.", "Preset - Combat and Materials", "Material Rule Intensity", 11, 10, new AcceptableValueRange<float>(0.0f, 2.0f)));
-            _vanillaAmplificationStrength = Config.Bind("Vanilla Multipliers", "VanillaAmplificationStrength", 0.35f, ConfigUi("Current extra distance from neutral applied to native weakness and resistance multipliers when Amplify Native Multipliers is enabled. Changing this value manually selects Custom.", "Preset - Combat and Materials", "Native Multiplier Amplification", 11, 20, new AcceptableValueRange<float>(0.0f, 2.0f)));
+            _vanillaAmplificationStrength = Config.Bind("Vanilla Multipliers", "VanillaAmplificationStrength", 0.35f, ConfigUi("Current extra distance from neutral applied to native magical weakness and resistance multipliers when Amplify Native Multipliers is enabled. Changing this value manually selects Custom.", "Preset - Combat and Materials", "Native Multiplier Amplification", 11, 20, new AcceptableValueRange<float>(0.0f, 2.0f)));
             _respectVanillaMultipliers = Config.Bind("General", "RespectVanillaMultipliers", true, ConfigUi("Skip Steel and Bone subtype overlays when the target already has a non-neutral vanilla multiplier for the same damage subtype.", "Combat Rules", "Respect Native Multipliers", 20, 0));
-            _arrowMaterialRulesEnabled = Config.Bind("General", "ArrowMaterialRulesEnabled", true, ConfigUi("Give direct arrow hits a distinct material identity. Physical arrow damage strongly rewards exposed flesh and is resisted by armor, bone, swarms, flora or wood, spirits, and constructs or stone. Existing numerical armor prevents duplicate resistance from becoming excessive.", "Combat Rules", "Arrow Material Rules", 20, 10));
+            _arrowMaterialRulesEnabled = Config.Bind("General", "ArrowMaterialRulesEnabled", true, ConfigUi("Give direct arrow hits a distinct material identity. Physical arrow damage receives no added living-flesh bonus and is resisted by heavy armor, bone, swarms, flora or wood, spirits, and constructs or stone. The custom arrow layer remains at least x0.25 after preset scaling. Existing numerical armor prevents duplicate resistance from becoming excessive.", "Combat Rules", "Arrow Material Rules", 20, 10));
             _materialImpactRulesEnabled = Config.Bind("General", "MaterialImpactRulesEnabled", true, ConfigUi("Let resistance shape secondary impact for direct player hits. Resistance partially reduces poise and force without amplifying weaknesses, while immunity or very strong resistance removes the routine small flinch. Genuine poise breaks, stumbles, and ragdolls remain possible.", "Combat Rules", "Material Impact Rules", 20, 15));
             _armoredSpellWeaknessEnabled = Config.Bind("General", "ArmoredSpellWeaknessEnabled", true, ConfigUi("Give direct player spells tiered advantages against armor, with Fire, Electric, and Cold also reacting to the armor's native Fabric, Leather, or Metal surface when vanilla does not already define the subtype reaction.", "Combat Rules", "Armored Spell Weaknesses", 20, 20));
             _techniqueMatchupRulesEnabled = Config.Bind("General", "TechniqueMatchupRulesEnabled", true, ConfigUi("Enable the compact technique layer: pommel strikes count as limited Blunt against rigid targets, heavy melee attacks partially breach custom rigid resistance, and direct area hits pressure swarms.", "Combat Rules", "Technique Matchup Rules", 20, 30));
             _eliteRuleClampsEnabled = Config.Bind("General", "EliteRuleClampsEnabled", true, ConfigUi("Reduce custom Steel and Bone weakness bonuses and floor custom resistances on elite-class targets.", "Combat Rules", "Elite Rule Limits", 20, 40));
-            _eliteWeaknessBonusReduction = Config.Bind("General", "EliteWeaknessBonusReduction", 0.10f, ConfigUi("Flat reduction applied to custom Steel and Bone weakness bonuses on elite-class targets when Elite Rule Limits is enabled. 0.10 turns a 1.15 weakness into 1.05.", "Advanced - Elite Rules", "Weakness Bonus Reduction", 21, 0, new AcceptableValueRange<float>(0.0f, 0.50f)));
+            _eliteWeaknessBonusRetention = Config.Bind("General", "EliteWeaknessBonusRetention", 0.50f, ConfigUi("Fraction of each custom weakness bonus retained on elite-class targets when Elite Rule Limits is enabled. 0.50 turns a 1.15 weakness into 1.075. Native physical reactions remain unchanged.", "Advanced - Elite Rules", "Weakness Bonus Retained", 21, 0, new AcceptableValueRange<float>(0.0f, 1.0f)));
             _eliteMinimumResistanceMultiplier = Config.Bind("General", "EliteMinimumResistanceMultiplier", 0.20f, ConfigUi("Lowest custom Steel and Bone non-immunity resistance multiplier allowed on elite-class targets when Elite Rule Limits is enabled.", "Advanced - Elite Rules", "Minimum Resistance Multiplier", 21, 10, new AcceptableValueRange<float>(0.05f, 0.95f)));
 
-            _amplifyVanillaMultipliers = Config.Bind("Vanilla Multipliers", "AmplifyVanillaMultipliers", true, ConfigUi("Use the current Native Multiplier Amplification value for existing enemy weaknesses and resistances.", "Combat Rules", "Amplify Native Multipliers", 20, 50));
-            _minimumAmplifiedVanillaResistance = Config.Bind("Vanilla Multipliers", "MinimumAmplifiedVanillaResistance", 0.20f, ConfigUi("Lowest non-immune vanilla resistance multiplier Steel and Bone amplification can produce when Amplify Native Multipliers is enabled.", "Advanced - Native Multiplier Limits", "Minimum Amplified Resistance", 50, 0, new AcceptableValueRange<float>(0.01f, 0.95f)));
+            _amplifyVanillaMultipliers = Config.Bind("Vanilla Multipliers", "AmplifyVanillaMultipliers", true, ConfigUi("Use the current Native Multiplier Amplification value for existing magical weaknesses and resistances. Native physical reactions are preserved without extra amplification.", "Combat Rules", "Amplify Native Multipliers", 20, 50));
+            _minimumAmplifiedVanillaResistance = Config.Bind("Vanilla Multipliers", "MinimumAmplifiedVanillaResistance", 0.20f, ConfigUi("Lowest non-immune native magical resistance multiplier Steel and Bone amplification can produce when Amplify Native Multipliers is enabled.", "Advanced - Native Multiplier Limits", "Minimum Amplified Resistance", 50, 0, new AcceptableValueRange<float>(0.01f, 0.95f)));
             _maximumAmplifiedVanillaWeakness = Config.Bind("Vanilla Multipliers", "MaximumAmplifiedVanillaWeakness", 1.85f, ConfigUi("Highest vanilla weakness multiplier Steel and Bone amplification can produce when Amplify Native Multipliers is enabled.", "Advanced - Native Multiplier Limits", "Maximum Amplified Weakness", 50, 10, new AcceptableValueRange<float>(1.05f, 3.0f)));
 
             _damageNumbersEnabled = Config.Bind("Feedback", "DamageNumbersEnabled", true, ConfigUi("Master switch for Steel and Bone floating combat text. Damage Number Mode controls whether this shows numbers or only resistance and immunity notices.", "Damage Numbers", "Enabled", 40, 0));
@@ -693,6 +701,7 @@ namespace SteelAndBone
             _logPatchWarnings = Config.Bind("Diagnostics", "LogPatchWarnings", true, ConfigUi("Log warnings when required game methods cannot be patched.", "Diagnostics", "Patch Failure Warnings", 90, 10));
 
             BindDifficultyConfig();
+            BindCombatLessons();
             PrepareAppliedPresetRecovery();
             RestorePreservedConfigSettings();
             CompleteAppliedPresetRecovery();
@@ -838,7 +847,8 @@ namespace SteelAndBone
             RestorePreservedSetting(profile, _techniqueMatchupRulesEnabled, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _passiveShieldProtectionEnabled, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _eliteRuleClampsEnabled, ref restoredCount, ref clampedCount);
-            RestorePreservedSetting(profile, _eliteWeaknessBonusReduction, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _eliteWeaknessBonusRetention, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _showCombatLessons, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _eliteMinimumResistanceMultiplier, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _amplifyVanillaMultipliers, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _minimumAmplifiedVanillaResistance, ref restoredCount, ref clampedCount);
@@ -904,6 +914,7 @@ namespace SteelAndBone
             RestorePreservedSetting(profile, _modifyPlayerArrowVelocity, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _modifyPlayerArrowDrop, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _playerArrowGravityMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _modifyPlayerArmorCurve, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _modifyArmorWeightPenalties, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _modifyLightArmorMobility, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _modifyPotionOverdrinking, ref restoredCount, ref clampedCount);
@@ -1096,6 +1107,7 @@ namespace SteelAndBone
             }
 
             _harmony.Patch(original, null, new HarmonyMethod(postfix));
+            PatchStatusImmunityLessons();
             LogDiagnostic("Patched " + healthElementType.FullName + ".ApplyDamageModifiers.");
 
             MethodInfo outcomeOriginal = AccessTools.Method(healthElementType, "AfterHealthDecreaseEvents");
@@ -1121,7 +1133,7 @@ namespace SteelAndBone
             DamageModifiersInfo modifiersInfo,
             ref float damageModifier)
         {
-            if (_enabled == null || !_enabled.Value || healthElement == null || damage == null)
+            if (Grailwright.Shared.BorrowedHeroContext.IsActive || _enabled == null || !_enabled.Value || healthElement == null || damage == null)
             {
                 return;
             }
@@ -1458,7 +1470,8 @@ namespace SteelAndBone
             for (int i = 0; i < NativeSubtypeChecks.Length; i++)
             {
                 NativeSubtypeCheck check = NativeSubtypeChecks[i];
-                if (!damageClass.HasAny(check.Tag) || !DamageHasSubtype(damage, check.SubtypeName))
+                if ((check.Tag & PhysicalDamageTags) != DamageTag.None
+                    || !damageClass.HasAny(check.Tag) || !DamageHasSubtype(damage, check.SubtypeName))
                 {
                     continue;
                 }
@@ -1542,10 +1555,10 @@ namespace SteelAndBone
             return _eliteRuleClampsEnabled == null || _eliteRuleClampsEnabled.Value;
         }
 
-        private float GetEliteWeaknessBonusReduction()
+        private float GetEliteWeaknessBonusRetention()
         {
-            float value = _eliteWeaknessBonusReduction == null ? 0.10f : _eliteWeaknessBonusReduction.Value;
-            return Clamp(value, 0.0f, 0.50f);
+            float value = _eliteWeaknessBonusRetention == null ? 0.50f : _eliteWeaknessBonusRetention.Value;
+            return Clamp(value, 0.0f, 1.0f);
         }
 
         private float GetEliteMinimumResistanceMultiplier()
@@ -1567,7 +1580,7 @@ namespace SteelAndBone
             if (multiplier > 1.0f)
             {
                 float bonus = multiplier - 1.0f;
-                float reducedBonus = Math.Max(0.0f, bonus - GetEliteWeaknessBonusReduction());
+                float reducedBonus = bonus * GetEliteWeaknessBonusRetention();
                 return Clamp(1.0f + reducedBonus, 1.0f, 2.0f);
             }
 
@@ -1708,7 +1721,7 @@ namespace SteelAndBone
             if (targetClass.IsConfirmedSkeleton)
             {
                 targetLabel = "Skeleton";
-                baseMultiplier = 0.20f;
+                baseMultiplier = 0.45f;
             }
             else if (targetClass.IsSwarm)
             {
@@ -1738,12 +1751,12 @@ namespace SteelAndBone
             else if (targetClass.IsInfectedFlesh)
             {
                 targetLabel = "Infected Flesh";
-                baseMultiplier = 1.15f;
+                baseMultiplier = 1.00f;
             }
             else if (targetClass.IsSeaFlesh)
             {
                 targetLabel = "Sea Flesh";
-                baseMultiplier = 1.10f;
+                baseMultiplier = 1.00f;
             }
             else if (targetClass.IsFleshUndead)
             {
@@ -1765,10 +1778,10 @@ namespace SteelAndBone
                     switch (armorTier)
                     {
                         case EnemyArmorTier.Exposed:
-                            baseMultiplier = 1.20f;
+                            baseMultiplier = 1.00f;
                             break;
                         case EnemyArmorTier.Light:
-                            baseMultiplier = 1.08f;
+                            baseMultiplier = 1.00f;
                             break;
                         case EnemyArmorTier.Medium:
                             baseMultiplier = 1.00f;
@@ -1784,7 +1797,7 @@ namespace SteelAndBone
                 else if (targetClass.IsFlesh)
                 {
                     targetLabel = "Flesh";
-                    baseMultiplier = 1.12f;
+                    baseMultiplier = 1.00f;
                 }
                 else if (targetClass.IsBoneUndead)
                 {
@@ -1797,7 +1810,7 @@ namespace SteelAndBone
                 }
             }
 
-            float presetMultiplier = ApplyPresetIntensity(baseMultiplier);
+            float presetMultiplier = Math.Max(0.25f, ApplyPresetIntensity(baseMultiplier));
             if (ordinaryArmorResistance)
             {
                 presetMultiplier = DampArmorTierResistanceAgainstNativeArmor(
@@ -2261,21 +2274,21 @@ namespace SteelAndBone
                         ? 1.00f
                         : armorTier == EnemyArmorTier.Light
                             ? 1.00f
-                            : armorTier == EnemyArmorTier.Medium ? 1.08f : 1.15f;
+                            : armorTier == EnemyArmorTier.Medium ? 1.00f : 1.05f;
                     break;
                 case DamageTag.Piercing:
                     baseMultiplier = armorTier == EnemyArmorTier.Exposed
-                        ? 1.06f
+                        ? 1.05f
                         : armorTier == EnemyArmorTier.Light
-                            ? 1.03f
-                            : armorTier == EnemyArmorTier.Medium ? 1.00f : 0.90f;
+                            ? 1.05f
+                            : armorTier == EnemyArmorTier.Medium ? 1.05f : 1.00f;
                     break;
                 case DamageTag.Slashing:
                     baseMultiplier = armorTier == EnemyArmorTier.Exposed
-                        ? 1.04f
+                        ? 1.15f
                         : armorTier == EnemyArmorTier.Light
-                            ? 0.98f
-                            : armorTier == EnemyArmorTier.Medium ? 0.92f : 0.82f;
+                            ? 1.08f
+                            : armorTier == EnemyArmorTier.Medium ? 0.95f : 0.85f;
                     break;
                 default:
                     baseMultiplier = armorTier == EnemyArmorTier.Exposed
@@ -2312,6 +2325,7 @@ namespace SteelAndBone
         private bool MaterialImpactRulesEnabled()
         {
             return _enabled != null
+                && !Grailwright.Shared.BorrowedHeroContext.IsActive
                 && _enabled.Value
                 && (_materialImpactRulesEnabled == null || _materialImpactRulesEnabled.Value);
         }
@@ -2364,7 +2378,7 @@ namespace SteelAndBone
             else if (TargetMatchesRule(targetClass, TargetFamily.BoneBody))
             {
                 targetLabel = "Bone";
-                baseMultiplier = 1.08f;
+                baseMultiplier = 1.15f;
             }
             else
             {
@@ -2381,7 +2395,7 @@ namespace SteelAndBone
                     GetOrdinaryHumanoidArmorMaterial(targetClass));
                 baseMultiplier = armorTier == EnemyArmorTier.Light
                     ? 1.00f
-                    : armorTier == EnemyArmorTier.Medium ? 1.08f : 1.15f;
+                    : armorTier == EnemyArmorTier.Medium ? 1.00f : 1.05f;
             }
 
             float presetMultiplier = ApplyPresetIntensity(baseMultiplier);
@@ -2993,6 +3007,16 @@ namespace SteelAndBone
                 || damage == null)
             {
                 return false;
+            }
+
+            // The carrier can be GenericPhysical while the weapon establishes a subtype.
+            // Use the same resolved native response as the weighted damage calculation.
+            if (damageClass.HasResolvedPhysicalNative
+                && (ruleTags & damageClass.Tags & PhysicalDamageTags) != DamageTag.None)
+            {
+                subtypeName = damageClass.ResolvedPhysicalSubtype;
+                nativeMultiplier = damageClass.ResolvedPhysicalNative;
+                return HasMeaningfulEffect(nativeMultiplier);
             }
 
             for (int i = 0; i < NativeSubtypeChecks.Length; i++)
@@ -4624,8 +4648,7 @@ namespace SteelAndBone
 
         private static bool IsHeroSummonSource(object candidate)
         {
-            NpcElement npc = candidate as NpcElement;
-            return npc != null && npc.IsHeroSummon;
+            return SummonOwnership.IsHeroOwned(candidate as NpcElement, Hero.Current);
         }
 
         private bool IsSameModelOrOwner(object candidate, object expected)
@@ -4763,7 +4786,7 @@ namespace SteelAndBone
 
         private void RememberDamageFeedback(object damage, float multiplier, string targetLabel, string damageLabel)
         {
-            if (_enabled == null || !_enabled.Value || damage == null)
+            if (Grailwright.Shared.BorrowedHeroContext.IsActive || _enabled == null || !_enabled.Value || damage == null)
             {
                 return;
             }
@@ -4790,13 +4813,14 @@ namespace SteelAndBone
 
         internal void HandleDamageOutcome(object healthElement, object damageOutcome)
         {
-            if (damageOutcome == null || _enabled == null || !_enabled.Value)
+            if (damageOutcome == null || Grailwright.Shared.BorrowedHeroContext.IsActive || _enabled == null || !_enabled.Value)
             {
                 return;
             }
 
             object damage = GetOptionalMemberValue(damageOutcome, "Damage");
             PendingDamageFeedback feedback;
+            if (TryPeekDamageFeedback(damage, out feedback) && feedback.OutcomeHandled) return;
             if (!TryConsumeDamageFeedback(damage, out feedback)
                 && !IsOutgoingHeroDamageOutcome(healthElement, damage))
             {
@@ -4859,6 +4883,10 @@ namespace SteelAndBone
                 + steelAndBoneWeakSpotBonus;
 
             bool damageOverTime = IsDamageOverTime(damage);
+            if (finalAmount > 0.0001f || (feedback != null && feedback.Multiplier <= 0.0001f))
+            {
+                ShowResolvedCombatLesson(feedback, playerAttack, damageOverTime);
+            }
             bool oneDamageDirectAttack = finalAmount == 1.0f
                 && IsOneDamageDirectAttack(damage);
             bool hitMarkerImmune = immune || oneDamageDirectAttack;
@@ -4904,7 +4932,7 @@ namespace SteelAndBone
                 healthElement,
                 visual,
                 finalAmount,
-                visualEffectivenessMultiplier,
+                effectivenessMultiplier,
                 immune,
                 oneDamageDirectAttack,
                 damageOverTime))
@@ -4918,7 +4946,7 @@ namespace SteelAndBone
             object healthElement,
             DamageNumberVisual visual,
             float finalAmount,
-            float visualEffectivenessMultiplier,
+            float effectivenessMultiplier,
             bool immune,
             bool oneDamageDirectAttack,
             bool damageOverTime)
@@ -4939,7 +4967,7 @@ namespace SteelAndBone
                 return false;
             }
 
-            bool resisted = oneDamageDirectAttack || visualEffectivenessMultiplier < 0.95f;
+            bool resisted = oneDamageDirectAttack || effectivenessMultiplier < 0.95f;
             if (!immune && !resisted)
             {
                 return false;
@@ -4980,6 +5008,7 @@ namespace SteelAndBone
         private bool DamageNumbersActive()
         {
             return _enabled != null
+                && !Grailwright.Shared.BorrowedHeroContext.IsActive
                 && _enabled.Value
                 && _damageNumbersEnabled != null
                 && _damageNumbersEnabled.Value
@@ -5160,8 +5189,10 @@ namespace SteelAndBone
                 return false;
             }
 
-            int key = RuntimeHelpers.GetHashCode(damage);
-            _pendingDamageFeedback.Remove(key);
+            // Keep the resolved material value available to later control/Tenacity hooks
+            // for this same damage packet. Only presentation is consumed here.
+            if (feedback.OutcomeHandled) return false;
+            feedback.OutcomeHandled = true;
             return true;
         }
 
@@ -6482,6 +6513,9 @@ namespace SteelAndBone
             public bool IsAreaAttack;
             public DamageTag Tags;
             public string PhysicalTypeHint;
+            public bool HasResolvedPhysicalNative;
+            public float ResolvedPhysicalNative;
+            public string ResolvedPhysicalSubtype;
 
             public bool HasSpecificPhysicalType()
             {
@@ -6496,6 +6530,8 @@ namespace SteelAndBone
 
         private sealed class PendingDamageFeedback
         {
+            public List<CombatLesson> Lessons;
+            public bool OutcomeHandled;
             public object Damage;
             public float Multiplier;
             public string TargetLabel;
@@ -6807,10 +6843,11 @@ namespace SteelAndBone
                 shareEnumerator.Dispose();
             }
 
-            if (shareSum <= 0.0001f || float.IsNaN(shareSum) || float.IsInfinity(shareSum))
+            if (float.IsNaN(shareSum) || float.IsInfinity(shareSum))
             {
                 return false;
             }
+            if (shareSum <= 0.0001f) shareSum = 1.0f;
 
             bool amplifyVanilla = _amplifyVanillaMultipliers != null
                 && _amplifyVanillaMultipliers.Value;
@@ -6825,6 +6862,8 @@ namespace SteelAndBone
             bool hasCustomRule = false;
             bool compositionChanged = false;
             int partIndex = 0;
+            List<CombatLesson> lessons = (!damage.IsDamageOverTime || damageClass.IsBleed || damageClass.IsPoison) && CombatLessonsEnabled()
+                ? new List<CombatLesson>() : null;
 
             var partEnumerator = damage.DamageTypeData.Parts.GetEnumerator();
             try
@@ -6843,17 +6882,34 @@ namespace SteelAndBone
                         nativeMultiplier = 1.0f;
                     }
 
-                    float amplifiedMultiplier = nativeMultiplier;
-                    float amplificationRatio = 1.0f;
-                    if (amplificationStrength > 0.0001f
+                    DamageSubType resolvedSubtype = ResolveNativePartSubtype(part.SubType, damageClass);
+                    bool physicalPart = _partDamageClassification.HasAny(PhysicalDamageTags);
+                    float resolvedNative = nativeMultiplier;
+                    if (resolvedSubtype != part.SubType && damage.DamageReceivedMultiplierData != null)
+                    {
+                        resolvedNative = damage.DamageReceivedMultiplierData.GetMultiplierForSubtype(resolvedSubtype);
+                        if (float.IsNaN(resolvedNative) || float.IsInfinity(resolvedNative) || resolvedNative < 0.0f)
+                        {
+                            resolvedNative = nativeMultiplier;
+                        }
+                    }
+                    // Never resurrect a share already removed by native immunity.
+                    if (nativeMultiplier <= 0.0001f) resolvedNative = 0.0f;
+                    _partDamageClassification.HasResolvedPhysicalNative = physicalPart;
+                    _partDamageClassification.ResolvedPhysicalNative = resolvedNative;
+                    _partDamageClassification.ResolvedPhysicalSubtype = resolvedSubtype.ToString();
+
+                    float amplifiedMultiplier = resolvedNative;
+                    if (!physicalPart && amplificationStrength > 0.0001f
                         && nativeMultiplier > 0.0001f
                         && HasMeaningfulEffect(nativeMultiplier))
                     {
                         amplifiedMultiplier = AmplifyVanillaMultiplier(nativeMultiplier, amplificationStrength);
-                        amplificationRatio = amplifiedMultiplier / nativeMultiplier;
                     }
+                    float amplificationRatio = nativeMultiplier > 0.0001f
+                        ? amplifiedMultiplier / nativeMultiplier : 1.0f;
 
-                    if (HasMeaningfulEffect(nativeMultiplier))
+                    if (HasMeaningfulEffect(resolvedNative))
                     {
                         hasNativeResponse = true;
                     }
@@ -6874,6 +6930,9 @@ namespace SteelAndBone
                     hasCustomRule |= matchedPartRule;
 
                     float originalWeight = Math.Max(0.0f, part.PercentageAsFloat);
+                    if (originalWeight >= 0.25f)
+                        CollectPartLessons(lessons, targetClass, _partDamageClassification, partMatch,
+                            matchedPartRule, amplifiedMultiplier * customMultiplier);
                     weightedFeedback += originalWeight * amplifiedMultiplier * customMultiplier;
                     feedbackWeight += originalWeight;
 
@@ -6915,7 +6974,7 @@ namespace SteelAndBone
                 partEnumerator.Dispose();
             }
 
-            if (weightedAdjustment <= 0.0001f
+            if (weightedAdjustment < 0.0f
                 || float.IsNaN(weightedAdjustment)
                 || float.IsInfinity(weightedAdjustment))
             {
@@ -6935,9 +6994,9 @@ namespace SteelAndBone
                     {
                         ref DamageTypeDataPart part = ref updateEnumerator.Current;
                         float normalizedShare = part.TotalDamageMultiplier / shareSum;
-                        float adjustedShare = normalizedShare
-                            * _damagePartAdjustments[adjustmentIndex++]
-                            / weightedAdjustment;
+                        float adjustment = _damagePartAdjustments[adjustmentIndex++];
+                        float adjustedShare = weightedAdjustment > 0.0001f
+                            ? normalizedShare * adjustment / weightedAdjustment : 0.0f;
                         part.SetTotalDamageMultiplier(adjustedShare);
                     }
                 }
@@ -6954,6 +7013,8 @@ namespace SteelAndBone
                     weightedFeedback / feedbackWeight,
                     string.IsNullOrEmpty(feedbackTargetLabel) ? "Mixed" : feedbackTargetLabel,
                     string.IsNullOrEmpty(feedbackDamageLabel) ? "Mixed" : feedbackDamageLabel);
+                PendingDamageFeedback pending;
+                if (_pendingDamageFeedback.TryGetValue(RuntimeHelpers.GetHashCode(damage), out pending)) pending.Lessons = lessons;
             }
 
             if (DiagnosticsEnabled() && (compositionChanged || hasNativeResponse || hasCustomRule))
@@ -6991,6 +7052,19 @@ namespace SteelAndBone
             }
 
             return true;
+        }
+
+        private static DamageSubType ResolveNativePartSubtype(DamageSubType subtype, DamageClassification overall)
+        {
+            if (subtype != DamageSubType.GenericPhysical || overall == null
+                || overall.IsMiningToolCombatHit || string.IsNullOrEmpty(overall.PhysicalTypeHint))
+            {
+                return subtype;
+            }
+            if (overall.IsBludgeoning) return DamageSubType.Bludgeoning;
+            if (overall.IsPiercing) return DamageSubType.Piercing;
+            if (overall.IsSlashing) return DamageSubType.Slashing;
+            return subtype;
         }
 
         private void EnsureDamagePartAdjustmentCapacity(int partCount)
@@ -7112,6 +7186,9 @@ namespace SteelAndBone
             DamageSubType subtype,
             DamageClassification part)
         {
+            part.HasResolvedPhysicalNative = false;
+            part.ResolvedPhysicalNative = 1.0f;
+            part.ResolvedPhysicalSubtype = "";
             part.IsBloodMagic = false;
             part.IsBleed = false;
             part.IsPoison = false;

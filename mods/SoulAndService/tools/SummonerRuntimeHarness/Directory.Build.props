@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)..\..\..\..\.codex-temp\summoner-runtime-harness\obj\</BaseIntermediateOutputPath>
+    <MSBuildProjectExtensionsPath>$(MSBuildThisFileDirectory)..\..\..\..\.codex-temp\summoner-runtime-harness\obj\</MSBuildProjectExtensionsPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)..\..\..\..\.codex-temp\summoner-runtime-harness\bin\</BaseOutputPath>
+  </PropertyGroup>
+</Project>

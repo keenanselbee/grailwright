@@ -80,8 +80,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\..\tools\shared\BorrowedHeroContext.cs" />
+    <Compile Include="EncounterBalance.cs" />
     <Compile Include="SteelAndBone.cs" />
     <Compile Include="DifficultyOverhaul.cs" />
+    <Compile Include="SummonOwnership.cs" />
+    <Compile Include="PlayerArmor.cs" />
+    <Compile Include="CombatLessons.cs" />
+    <Compile Include="CombatLessonCatalog.cs" />
   </ItemGroup>
 
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

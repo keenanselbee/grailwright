@@ -81,6 +81,7 @@ namespace SoulAndService
         public string HighSoulFingerprint;
         public int HighSoulExtractionValue;
         public int HighSoulServiceCycle;
+        public string SummonerState;
     }
 
     internal static class SoulSalvageRuntime
@@ -131,7 +132,8 @@ namespace SoulAndService
         private const int RaisedPersistenceLegacyVersion = 1;
         private const int RaisedPersistencePreviousVersion = 2;
         private const int RaisedPersistenceRecoveryLedgerVersion = 3;
-        private const int RaisedPersistenceVersion = 4;
+        private const int RaisedPersistenceInvestmentVersion = 4;
+        private const int RaisedPersistenceVersion = 5;
         private const int RaisedPersistenceMagic = 0x53525032;
         private const int RaisedPersistenceMaximumRecords = 256;
         private const int RaisedPersistenceMaximumPayloadCharacters = 2097152;
@@ -184,7 +186,7 @@ namespace SoulAndService
                 "9220824b875fcec438769c4c0d58e77c", // Change of Heart Fae Monster
                 "12ef9ba53b049af499d0b743a9141e07", // Forlorn Rootambusher
                 "61f291a7f98df8d46816af23bad76acb", // Stronger Rootambusher
-                "53043da3f5163ac44ac2b2283ceabeb9", // Tibby
+                "53043da3f5163ac44ac2b2283ceabeb9", // Tibby; native reload validation pending
                 "81599521c97a7f84592b338f743cb49d", // Merlin Fire Golem
                 "4ac50927d38ade84eb1c1d7acc2ee1f0", // Merlin Ice Golem
                 "22def49c0a7df6f4cb29835d3cd8dafc", // Merlin Lightning Golem
@@ -501,6 +503,7 @@ namespace SoulAndService
         private static float _raiseAllEligibilityRadius;
         private static bool _raiseAllEligibilityResult;
         private static bool _creatingRaisedServant;
+        internal static bool IsCreatingRaisedServant => _creatingRaisedServant;
         private static MethodInfo _bloodMagicGetExsanguinationSeverityMethod;
         private static bool _bloodMagicApiUnavailable;
         private static MethodInfo _eyesInTheDarkRegisterCorpseDrainMethod;
@@ -517,6 +520,7 @@ namespace SoulAndService
 
         internal static void Patch(Harmony harmony)
         {
+            TransientServantSaveRuntime.Patch(harmony);
             harmony.Patch(
                 RequireMethod(typeof(GameplayMemory), nameof(GameplayMemory.OnBeforeSerialize)),
                 prefix: new HarmonyMethod(
@@ -966,8 +970,29 @@ namespace SoulAndService
                     || npcTemplate.NpcType == NpcType.Boss);
         }
 
+        internal static void SuspendForBorrowedHero()
+        {
+            foreach (string id in Reanimations.Keys.ToArray())
+            {
+                ReanimationRecord pending = Reanimations[id];
+                if (!pending.ServiceInitialized)
+                    RestoreSourceCorpse(id, discardRaisedCopy: true, showDiagnostic: false);
+            }
+            PendingLegacyRaisedRestores.Clear();
+            _loadedRaisedPersistence = null;
+            RemoveRaisedPersistenceSceneListener();
+            RefreshBorrowedHeroItems();
+        }
+
+        internal static void RefreshBorrowedHeroItems()
+        {
+            _itemRefreshDelay = 0.0f;
+            UpdateSoulSalvageItems();
+        }
+
         internal static void Update()
         {
+            RestoringOrderRuntime.Update();
             ExpirePendingLightLayerPreservation();
             UpdateSoulSalvageItems();
             UpdateReanimationPositions();
@@ -1085,6 +1110,7 @@ namespace SoulAndService
 
         internal static void Shutdown()
         {
+            RestoringOrderRuntime.Shutdown();
             _isDiagnosticReanimationTarget = null;
             _isPersistentDiagnosticReanimationTarget = null;
             _persistentDiagnosticReanimationBridgeResolved = false;
@@ -1566,6 +1592,7 @@ namespace SoulAndService
                 if (loadedVersion != RaisedPersistenceLegacyVersion
                     && loadedVersion != RaisedPersistencePreviousVersion
                     && loadedVersion != RaisedPersistenceRecoveryLedgerVersion
+                    && loadedVersion != RaisedPersistenceInvestmentVersion
                     && loadedVersion != RaisedPersistenceVersion)
                 {
                     throw new InvalidOperationException(
@@ -1823,7 +1850,7 @@ namespace SoulAndService
                         continue;
                     }
                     record.SpawnTemplateGuid = canonical.GUID;
-                    ((Model)raised).MarkedNotSaved = true;
+                    TransientServantSaveRuntime.Mark(raised);
                     ClearLegacyRaisedPersistence(summonId);
                     SavePersistentReanimation(summonId, record);
                 }
@@ -1969,13 +1996,13 @@ namespace SoulAndService
                         "0.##",
                         CultureInfo.InvariantCulture)
                     + ".");
-                raised = spawnTemplate.SpawnLocation(position, hero.Rotation);
+                raised = RestoringOrderRuntime.CreateServantLocation(spawnTemplate, position, hero.Rotation);
                 if (raised == null || raised.HasBeenDiscarded)
                 {
                     rejectionReason = "spawn template did not create a location";
                     return false;
                 }
-                ((Model)raised).MarkedNotSaved = true;
+                TransientServantSaveRuntime.Mark(raised);
                 NpcElement raisedNpc = raised.Element<NpcElement>();
                 EnsureRaisedServantPortrait(raisedNpc);
                 NpcElement npc;
@@ -2029,6 +2056,7 @@ namespace SoulAndService
                     HighSoulServiceCycle = snapshot.HighSoulServiceCycle
                 };
                 Reanimations[summonId] = record;
+                RestoringOrderRuntime.ObserveServant(summon, record.SourceId);
                 if (source != null)
                 {
                     source.SetInteractability(LocationInteractability.Hidden);
@@ -2101,6 +2129,7 @@ namespace SoulAndService
                     <= (int)Grailwright.Shared.CorpseQualityTier.Prime
                 && snapshot.NativeSoulVigor >= 0
                 && IsFinite(snapshot.HealthFraction)
+                && SummonerPersistenceRuntime.IsValid(snapshot.SummonerState)
                 && snapshot.HealthFraction >= 0.0f
                 && snapshot.HealthFraction <= 1.0f
                 && IsFinite(snapshot.SoulforgedOriginalMaximumHealth)
@@ -2132,7 +2161,8 @@ namespace SoulAndService
                 : attachment.NpcTemplate;
             if (npcTemplate == null
                 || (attachment.StoryOnDeath != null
-                    && attachment.StoryOnDeath.IsSet))
+                    && attachment.StoryOnDeath.IsSet
+                    && !IsReviewedSummonerTemplate(template)))
             {
                 return false;
             }
@@ -2179,6 +2209,8 @@ namespace SoulAndService
             return sourceNpc != null
                 && attachment != null
                 && attachment.NpcTemplate != null
+                && (sourceNpc.GUID != "7f2a43cfb3a24424386e9f5e4ec951de"
+                    || IsReviewedSummonerSource(source))
                 && string.Equals(
                     sourceNpc.GUID,
                     attachment.NpcTemplate.GUID,
@@ -2317,7 +2349,7 @@ namespace SoulAndService
             {
                 NpcElement npc = record.RaisedNpc;
                 Location raised = record.RaisedLocation;
-                if (npc == null || npc.HasBeenDiscarded
+                if (Grailwright.Shared.BorrowedHeroContext.IsActive || npc == null || npc.HasBeenDiscarded
                     || raised == null || raised.HasBeenDiscarded)
                 {
                     RestoreSourceCorpse(
@@ -2367,6 +2399,16 @@ namespace SoulAndService
                         ? 1.0f
                         : snapshot.EmpowermentMultiplier);
                 record.ServiceInitialized = true;
+                SummonerPersistenceRuntime.Restore(summon, snapshot.SummonerState,
+                    () =>
+                    {
+                        ReanimationRecord pending;
+                        if (Reanimations.TryGetValue(summonId, out pending) && ReferenceEquals(pending, record))
+                        {
+                            record.ServiceInitialized = false;
+                            RestoreSourceCorpse(summonId, discardRaisedCopy: true, showDiagnostic: false);
+                        }
+                    });
                 ReanimationGlyphRuntime.Attach(summonId, npc);
                 SavePersistentReanimation(summonId, record);
                 try
@@ -2645,6 +2687,7 @@ namespace SoulAndService
                         snapshot.HighSoulFingerprint);
                     writer.Write(snapshot.HighSoulExtractionValue);
                     writer.Write(snapshot.HighSoulServiceCycle);
+                    WriteRaisedPersistenceString(writer, snapshot.SummonerState);
                 }
                 writer.Flush();
                 string payload = RaisedPersistencePayloadPrefix
@@ -2688,6 +2731,7 @@ namespace SoulAndService
                 version = reader.ReadInt32();
                 if (version != RaisedPersistencePreviousVersion
                     && version != RaisedPersistenceRecoveryLedgerVersion
+                    && version != RaisedPersistenceInvestmentVersion
                     && version != RaisedPersistenceVersion)
                 {
                     throw new InvalidDataException(
@@ -2742,7 +2786,7 @@ namespace SoulAndService
                             reader.ReadInt32();
                         reader.ReadInt32();
                     }
-                    else if (version >= RaisedPersistenceVersion)
+                    else if (version >= RaisedPersistenceInvestmentVersion)
                     {
                         snapshot.EmpowermentSoulVigorInvestment =
                             reader.ReadInt32();
@@ -2752,6 +2796,10 @@ namespace SoulAndService
                         ReadRaisedPersistenceString(reader);
                     snapshot.HighSoulExtractionValue = reader.ReadInt32();
                     snapshot.HighSoulServiceCycle = reader.ReadInt32();
+                    if (version >= RaisedPersistenceVersion)
+                    {
+                        snapshot.SummonerState = ReadRaisedPersistenceString(reader);
+                    }
                     snapshots[index] = snapshot;
                 }
                 if (stream.Position != stream.Length)
@@ -2843,7 +2891,8 @@ namespace SoulAndService
                 && expected.HighSoulExtractionValue
                     == actual.HighSoulExtractionValue
                 && expected.HighSoulServiceCycle
-                    == actual.HighSoulServiceCycle;
+                    == actual.HighSoulServiceCycle
+                && string.Equals(expected.SummonerState, actual.SummonerState, StringComparison.Ordinal);
         }
 
         private static RaisedPersistenceSnapshot CaptureRaisedPersistenceSnapshot(
@@ -2901,6 +2950,7 @@ namespace SoulAndService
             snapshot.SoulforgedOriginalMaximumHealth = originalMaximumHealth;
             snapshot.SoulforgedDamageDealt = damageDealt;
             snapshot.SoulforgedRank = earnedRank;
+            snapshot.SummonerState = SummonerPersistenceRuntime.Capture(summon);
             snapshot.EmpowermentMultiplier = SummonRuntime
                 .GetEmpowermentCombatMultiplier(((Model)summon).ID);
             if (!IsValidRaisedPersistenceSnapshot(snapshot))
@@ -3967,6 +4017,7 @@ namespace SoulAndService
                     endingRecord.DismissedAsRemains = true;
                 }
             }
+            RestoringOrderRuntime.TraceDestroy(__instance);
             return true;
         }
 
@@ -5276,16 +5327,13 @@ namespace SoulAndService
                     hero,
                     plugin,
                     out summonCount,
-                    out summonLimit);
+                    out summonLimit,
+                    SummonerRuntime.GetSlotCost(targetTemplate));
             if (!hasCapacity)
             {
                 plugin.ShowSoulSalvageHeavyCastFeedback(
                     "soul-rend-servant-limit",
-                    "Soul Rend: servant limit full ("
-                    + summonCount.ToString(CultureInfo.InvariantCulture)
-                    + "/"
-                    + summonLimit.ToString(CultureInfo.InvariantCulture)
-                    + ").",
+                    "Soul Rend: " + SummonerRuntime.GetCapacityMessage(targetTemplate, hero),
                     warning: true);
                 return;
             }
@@ -5577,16 +5625,13 @@ namespace SoulAndService
             Hero hero,
             SoulAndServicePlugin plugin,
             out int summonCount,
-            out int summonLimit)
+            out int summonLimit,
+            int requiredSlots = 1)
         {
-            summonCount = 0;
-            foreach (NpcHeroSummon summon in World.All<NpcHeroSummon>())
-            {
-                summonCount += IsReanimatedMiniboss(summon) ? 2 : 1;
-            }
+            summonCount = SummonerRuntime.GetOccupiedSlots(hero);
             summonLimit = SummonRuntime.GetEffectiveSummonLimit(
                 hero.HeroStats.SummonLimit.ModifiedInt);
-            return summonCount < summonLimit;
+            return requiredSlots <= summonLimit - summonCount;
         }
 
         private static bool TryGetMinibossSummonCapacity(
@@ -5595,27 +5640,12 @@ namespace SoulAndService
             out int occupiedSlots,
             out int summonLimit)
         {
-            occupiedSlots = 0;
-            bool hasActiveMiniboss = false;
-            foreach (NpcHeroSummon summon in World.All<NpcHeroSummon>())
-            {
-                if (summon == null || summon.HasBeenDiscarded)
-                {
-                    continue;
-                }
-                ReanimationRecord record;
-                bool isMiniboss = Reanimations.TryGetValue(
-                        ((Model)summon).ID,
-                        out record)
-                    && record != null
-                    && record.IsMiniboss;
-                occupiedSlots += isMiniboss ? 2 : 1;
-                hasActiveMiniboss |= isMiniboss;
-            }
+            occupiedSlots = SummonerRuntime.GetOccupiedSlots(hero);
+            bool hasActiveMiniboss = SummonerRuntime.HasMiniboss(hero);
             summonLimit = SummonRuntime.GetEffectiveSummonLimit(
                 hero.HeroStats.SummonLimit.ModifiedInt);
             return !hasActiveMiniboss
-                && occupiedSlots <= Math.Max(0, summonLimit - 2);
+                && 2 <= summonLimit - occupiedSlots;
         }
 
         private static int GetSoulClaimPreparationHits(
@@ -5767,18 +5797,16 @@ namespace SoulAndService
                         hero,
                         plugin,
                         out summonCount,
-                        out summonLimit)))
+                        out summonLimit,
+                        SummonerRuntime.GetSlotCost(NpcTemplate.FromNpcOrDummy(source)))))
             {
                 plugin.LogWarning(
                     "Soul Rend could not raise " + source.DebugName
                     + " because the summon limit is full.");
                 plugin.ShowSoulSalvageHeavyCastFeedback(
                     "soul-rend-servant-limit",
-                    "Soul Rend: servant limit full ("
-                    + summonCount.ToString(CultureInfo.InvariantCulture)
-                    + "/"
-                    + summonLimit.ToString(CultureInfo.InvariantCulture)
-                    + ").",
+                    "Soul Rend: " + SummonerRuntime.GetCapacityMessage(
+                        NpcTemplate.FromNpcOrDummy(source), hero),
                     warning: true);
                 return false;
             }
@@ -5890,11 +5918,11 @@ namespace SoulAndService
                 {
                     TriggerRuntimeCorpseVisualEvent(source, "OnResurrectStarted");
                 }
-                raised = spawnTemplate.SpawnLocation(source.Coords, source.Rotation);
+                raised = RestoringOrderRuntime.CreateServantLocation(spawnTemplate, source.Coords, source.Rotation);
                 bool persistent = plugin.PersistentServants != null
                     && plugin.PersistentServants.Value
                     && !diagnosticReanimationTest;
-                ((Model)raised).MarkedNotSaved = true;
+                TransientServantSaveRuntime.Mark(raised);
                 NpcElement raisedNpc = raised.Element<NpcElement>();
                 bool usedFallbackPortrait = EnsureRaisedServantPortrait(raisedNpc);
                 string customHudPortrait = RaisedServantPortraitRuntime
@@ -5957,6 +5985,7 @@ namespace SoulAndService
                             highSoul.Value.ExtractionValue)
                         : 0
                 };
+                RestoringOrderRuntime.ObserveServant(summon, ((Model)source).ID);
                 if (isMiniboss
                     && !TryPrepareMinibossSourceForService(
                         source,
@@ -5982,7 +6011,7 @@ namespace SoulAndService
                     {
                         try
                         {
-                            if (npc.HasBeenDiscarded)
+                            if (Grailwright.Shared.BorrowedHeroContext.IsActive || npc.HasBeenDiscarded)
                             {
                                 RestoreSourceCorpse(
                                     summonId,
@@ -6339,6 +6368,12 @@ namespace SoulAndService
                 }
 
                 float quality01 = CalculateQuality01(source, null);
+                int requiredSlots = SummonerRuntime.GetSlotCost(
+                    NpcTemplate.FromNpcOrDummy(source));
+                if (requiredSlots > remainingCapacity)
+                {
+                    continue;
+                }
                 Grailwright.Shared.CorpseQualityTier qualityTier =
                     Grailwright.Shared.CorpseQualityBuckets.GetTier(
                         quality01,
@@ -6371,7 +6406,7 @@ namespace SoulAndService
                     continue;
                 }
                 raisedCount++;
-                remainingCapacity--;
+                remainingCapacity -= requiredSlots;
             }
 
             if (raisedCount > 0)
@@ -7443,8 +7478,7 @@ namespace SoulAndService
                 && npcTemplate.NpcType == NpcType.MiniBoss
                 && ManagedRuntimeMinibossTemplateGuids.Contains(
                     npcTemplate.GUID)
-                && !NeverReanimatableMinibossTemplateGuids.Contains(
-                    npcTemplate.GUID);
+                && !NeverReanimatableMinibossTemplateGuids.Contains(npcTemplate.GUID);
         }
 
         private static bool IsReviewedStoryMinibossSourceCandidate(
@@ -7620,12 +7654,20 @@ namespace SoulAndService
             Location source,
             NpcElement servant)
         {
+            bool reviewedSummoner = servant != null && servant.ParentModel != null
+                && IsReviewedSummonerTemplate(servant.ParentModel.Template)
+                && (source == null || IsReviewedSummonerSource(source));
+            if (reviewedSummoner && servant.StoryOnDeath != null
+                && servant.StoryOnDeath.GUID != "14380a416bd3de04996ddcc682845ff4")
+            {
+                throw new InvalidOperationException("The reviewed summoner copy has an unexpected death callback.");
+            }
             NpcTemplate sourceNpcTemplate = source == null
-                ? null
+                ? servant?.Template
                 : NpcTemplate.FromNpcOrDummy(source);
-            if (!IsApprovedMinibossStoryCallbackSource(
+            if ((!reviewedSummoner && !IsApprovedMinibossStoryCallbackSource(
                     source,
-                    sourceNpcTemplate)
+                    sourceNpcTemplate))
                 || servant == null
                 || servant.StoryOnDeath == null)
             {
@@ -7643,11 +7685,11 @@ namespace SoulAndService
                     "the approved miniboss servant retained its native story callback");
             }
             SoulAndServicePlugin.Instance?.LogDiagnostic(
-                "Suppressed the native StoryOnDeath callback on approved miniboss servant "
+                "Suppressed the native StoryOnDeath callback on reviewed servant "
                 + (servant.ParentModel == null
                     ? source.DebugName
                     : servant.ParentModel.DebugName)
-                + "; source=" + ((Model)source).ID
+                + "; source=" + (source == null ? "pending" : ((Model)source).ID)
                 + "; template=" + sourceNpcTemplate.GUID
                 + ".");
         }
@@ -8615,9 +8657,12 @@ namespace SoulAndService
                 return false;
             }
 
+            bool reviewedSummoner = IsReviewedSummonerSource(candidate)
+                && (livingNpc == null || (livingNpc.StoryOnDeath != null
+                    && livingNpc.StoryOnDeath.GUID == "14380a416bd3de04996ddcc682845ff4"));
             if ((livingNpc != null
                     && (livingNpc.IsUnique
-                        || livingNpc.StoryOnDeath != null
+                        || (livingNpc.StoryOnDeath != null && !reviewedSummoner)
                         || livingNpc.NpcPresence != null
                         || livingNpc.HasElement<NpcAlly>()))
                 || candidate.HasElement<GameplayUniqueLocation>()
@@ -8625,7 +8670,7 @@ namespace SoulAndService
                 || candidate.HasElement<Shop>()
                 || candidate.HasElement<DialogueAction>()
                 || (attachment.StoryOnDeath != null
-                    && attachment.StoryOnDeath.IsSet)
+                    && attachment.StoryOnDeath.IsSet && !reviewedSummoner)
                 || HasProtectedSoulTargetAttachment(candidate.Spec))
             {
                 rejection = "quest, scripted, merchant, guard, and companion NPCs are protected";
@@ -8666,6 +8711,31 @@ namespace SoulAndService
             }
             rejection = string.Empty;
             return true;
+        }
+
+        private static bool IsReviewedSummonerTemplate(LocationTemplate template)
+        {
+            RepetitiveNpcAttachment attachment = template == null
+                ? null : template.GetComponent<RepetitiveNpcAttachment>();
+            return template != null && template.GUID == "8e87873e072cc7f43a01cfeaba7b3546"
+                && attachment != null && attachment.NpcTemplate != null
+                && attachment.NpcTemplate.GUID == "7f2a43cfb3a24424386e9f5e4ec951de"
+                && attachment.StoryOnDeath != null && attachment.StoryOnDeath.IsSet
+                && attachment.StoryOnDeath.GUID == "14380a416bd3de04996ddcc682845ff4";
+        }
+
+        private static bool IsReviewedSummonerSource(Location source)
+        {
+            RepetitiveNpcAttachment attachment = source?.Spec?.GetComponent<RepetitiveNpcAttachment>();
+            return source != null && source.Initializer is SceneLocationInitializer
+                && IsReviewedSummonerTemplate(ResolveSoulTargetSpawnTemplate(source))
+                && attachment != null && attachment.NpcTemplate != null
+                && attachment.NpcTemplate.GUID == "7f2a43cfb3a24424386e9f5e4ec951de"
+                && attachment.StoryOnDeath != null && attachment.StoryOnDeath.IsSet
+                && attachment.StoryOnDeath.GUID == "14380a416bd3de04996ddcc682845ff4"
+                && !source.HasElement<GameplayUniqueLocation>()
+                && !source.HasElement<NpcPresence>() && !source.HasElement<Shop>()
+                && !source.HasElement<DialogueAction>() && !HasProtectedSoulTargetAttachment(source.Spec);
         }
 
         private static bool HasProtectedSoulTargetAttachment(LocationSpec spec)
@@ -9284,7 +9354,7 @@ namespace SoulAndService
                 try
                 {
                     SoulProgressionRuntime.RestoreSoulVigor(
-                        record.InvestedSoulVigor);
+                        record.InvestedSoulVigor, refundPendingService: true);
                 }
                 catch (Exception exception)
                 {
@@ -9628,7 +9698,7 @@ namespace SoulAndService
                     : (int)HeavySoulRendHoverState.RequiresSoulVigor;
                 text = (highSoulAffordable ? "Reanimate: " : "Requires ")
                     + highSoulCost.ToString(CultureInfo.InvariantCulture)
-                    + " Soul Vigor";
+                    + " Soul Vigor" + SummonerRuntime.GetSlotHint(focusedHighSoul.NpcTemplate);
                 return true;
             }
 
@@ -9661,7 +9731,7 @@ namespace SoulAndService
                         : (int)HeavySoulRendHoverState.RequiresSoulVigor;
                     text = (affordable ? "Reanimate: " : "Requires ")
                         + cost.ToString(CultureInfo.InvariantCulture)
-                        + " Soul Vigor";
+                        + " Soul Vigor" + SummonerRuntime.GetSlotHint(NpcTemplate.FromNpcOrDummy(location));
                     return true;
                 }
 
@@ -9750,7 +9820,7 @@ namespace SoulAndService
                 + FormatSoulClaimPercent(threshold)
                 + "% ("
                 + targetHealthPercent.ToString(CultureInfo.InvariantCulture)
-                + "%)";
+                + "%)" + SummonerRuntime.GetSlotHint(targetTemplate);
             return true;
         }
 

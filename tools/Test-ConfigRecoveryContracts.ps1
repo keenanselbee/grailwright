@@ -135,6 +135,9 @@ $modContracts = @(
 )
 
 $expectedPermanentExclusions = @{
+    'SteelAndBone' = @(
+        @{ Section = 'Feedback'; Key = 'ResetCombatLessons' }
+    )
     'GloriousUI' = @(
         @{ Section = 'Diagnostics'; Key = 'BuffDebuffLayoutTestMode' }
     )

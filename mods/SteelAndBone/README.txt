@@ -1,5 +1,5 @@
 Steel and Bone
-Version 4.3.2
+Version 4.5.1
 
 Platforms: Windows and Linux through Proton.
 
@@ -12,7 +12,11 @@ Its supporting difficulty systems make that preparation matter through sharper e
 MATERIAL COMBAT
 ---------------
 
-Vanilla weaknesses, resistances, and immunities run first. Steel and Bone can preserve or amplify them by preset, then adds one focused material rule only where appropriate. More specific families take precedence over broad categories, and elite enemies soften custom extremes.
+Native weaknesses, resistances, and immunities run first. Native physical reactions retain their original strength; magical reactions can be amplified by preset. Steel and Bone adds one focused material rule where appropriate. Specific identities take precedence, and elites retain half of custom weakness bonuses by default.
+
+Slash favors exposed flesh and light armor, Pierce has a medium-armor role, and Blunt has a modest heavy-armor advantage. Bone resists Slash less strongly than Pierce; native skeleton Blunt weaknesses remain intact. Living flesh receives no additional arrow bonus, and the custom arrow layer remains at or above x0.25 after preset scaling. Native resistance and immunity still apply.
+
+With a compatible Grail Floating Text installed, ShowCombatLessons displays brief contextual lessons with matching icons once across local saves, characters, and restarts. It works independently of damage numbers and diagnostics. ResetCombatLessons forgets only Steel and Bone lessons; disabling lessons cancels pending messages while preserving learned history.
 
 Mixed hits are resolved by damage part, so an enchanted weapon's physical strike, elemental payload, and status effect each keep their own matchup.
 
@@ -30,11 +34,11 @@ Material impact keeps reactions proportional to effectiveness. Every resisted di
 
 Tenacity is active from hero level 1 and grows smoothly from 40% campaign strength to 100% at level 35. Its full-strength class maxima are 12% for Trash, 18% for Normal, 30% for Elite, 38% for MiniBoss, and 50% for Boss enemies; Critters and Hero Summon targets receive none. Tempered, Hardened, and Crucible multiply the result by x0.75, x1.00, or x1.25.
 
-Host Resolve makes large summon groups draw a proportionate response without inflating enemy health or damage. The first qualifying summon is free. Summons two through eight smoothly and evenly increase the enemy's Tenacity, reaching x1.25 for Trash, Normal, and Elite enemies, x1.50 for MiniBosses, or x1.75 for Bosses at eight qualifying summons. When the 80% cap limits an endpoint, the available headroom is distributed across the complete curve so every qualifying summon through the eighth contributes. A qualifying summon must be living, active, hero-owned, use the game's native Hero Summon identity, share the target's scene, and be within 50 meters. Steel and Bone checks the shared host once per second. Soul and Service servants qualify without a hard dependency.
+Host Resolve makes large summon groups draw a proportionate response without inflating enemy health or damage. The first qualifying summon is free. Summons two through eight smoothly and evenly increase the enemy's Tenacity, reaching x1.25 for Trash, Normal, and Elite enemies, x1.50 for MiniBosses, or x1.75 for Bosses at eight qualifying summons. When the 80% cap limits an endpoint, the available headroom is distributed across the complete curve so every qualifying summon through the eighth contributes. Each living, active player-owned servant and each creature it summons counts as one when sharing the target's scene and within 50 meters of it. A dryad with two wolves counts as three creatures, independently of its service slot cost. Ownership must trace back to a native Hero Summon; unrelated allies do not qualify. Steel and Bone checks the shared host once per second. Soul and Service servants qualify without a hard dependency.
 
-Tenacity reduces player-caused poise, force, enemy stamina, and parry stamina damage at full strength. Direct non-damage-over-time health damage uses half strength. Harmful status buildup from the hero or a hero-owned summon also uses half strength, with status Tenacity capped at 60%; native Weak, Normal, Resistant, and immune thresholds remain authoritative. Player-owned persistent areas count, while positive statuses, direct status application, forced buildup completion, active status strength, duration, decay, and tick damage remain unchanged.
+Tenacity reduces player-caused poise, force, enemy stamina, and parry stamina damage at full strength. Direct and attributable player-owned damage-over-time health damage use half strength. Harmful status buildup from the hero or a hero-owned summon also uses half strength, with status Tenacity capped at 60%; native Weak, Normal, Resistant, and immune thresholds remain authoritative. Player-owned persistent areas count, while positive statuses, direct status application, forced buildup completion, active status strength, duration and decay remain unchanged.
 
-Hero-owned summon attacks count as player-caused, so servants participate in the same rule they provoke. Effective Tenacity is capped at 80% before direct-hit counterplay; a confirmed native or Steel and Bone material weakness or a confirmed weak spot then halves it once for that hit. Criticals, backstabs, and generic bonuses do not count as weaknesses, and criticals receive no additional Tenacity penalty. Damage over time, environmental damage, unrelated NPC combat, enemy health pools, saved NPC state, preset values, and stagger immunity remain unchanged. Set TenacityEnabled to false to disable the complete system.
+Hero-owned summon attacks and harmful status buildup, including those of dependent creatures, count as player-caused, so servants participate in the same rule they provoke. Effective Tenacity is capped at 80% before direct-hit counterplay; a material advantage proportionally relieves it, reaching half Tenacity at a 20% advantage. A weak spot guarantees half Tenacity without stacking. Criticals, backstabs, and generic bonuses do not count as weaknesses, and criticals receive no additional Tenacity penalty. Environmental damage, unrelated NPC combat, enemy health pools, saved NPC state, preset values, and stagger immunity remain unchanged. Set TenacityEnabled to false to disable the complete system.
 
 The compact technique layer gives focused builds a fallback without replacing the best material counter. Pommel strikes borrow the Blunt matchup against bone, stone, and ordinary armor; heavy melee attacks partially breach custom rigid resistance; and direct area hits pressure otherwise-neutral swarms. Native reactions still take priority, and TechniqueMatchupRulesEnabled disables the complete layer.
 
@@ -49,9 +53,9 @@ Selecting Tempered, Hardened, or Crucible writes that preset's 23 balance values
 
 Tempered increases incoming health damage by 5%, reduces outgoing health damage and experience gains by 5%, adds 10% base damage to confirmed weak-spot hits, keeps resource, armor-weight, recovery, poise, enemy combat movement, combat mana regeneration, positive critical-damage bonuses, positive parry-window bonuses, and dash cost neutral, gives a third same-class potion a 5-second poisoning window, uses x1.10 arrows, and raises enemy sight, hero footstep hearing range, and native aggro persistence to x1.20. Food remains usable during combat, heals at half rate for four times its native duration, and restores 1 stamina each second outside Stamina Depleted.
 
-Hardened is the default. Incoming health damage rises by 10%, while outgoing health damage and experience gains fall by 10%. Confirmed weak spots add 20% base damage. Stamina use, mana use, and native armor-weight penalties rise by 5%; dash stamina cost uses an additional x1.15; positive combat mana regeneration, accumulated positive critical-damage bonuses above the native baseline, and accumulated positive parry-window bonuses use x0.75; a third same-class potion has a 10-second poisoning window; food cannot be consumed during combat by default, heals at 37.5% rate for four times its native duration, and restores 1 stamina each second outside Stamina Depleted; agile common enemies gain up to 5% combat movement; enemy attack slots gain 1; enemy sight, hero footstep hearing range, and native aggro persistence rise to x1.40; enemy recovery and player poise damage fall by 5%; light armor movement gains 2.5%; player armor protection remains native; and arrows use x1.30.
+Hardened is the default. Incoming health damage rises by 10%, while outgoing health damage and experience gains fall by 10%. Confirmed weak spots add 20% base damage. Stamina use, mana use, and native armor-weight penalties rise by 5%; dash stamina cost uses an additional x1.15; positive combat mana regeneration, accumulated positive critical-damage bonuses above the native baseline, and accumulated positive parry-window bonuses use x0.75; a third same-class potion has a 10-second poisoning window; food cannot be consumed during combat by default, heals at 37.5% rate for four times its native duration, and restores 1 stamina each second outside Stamina Depleted; agile common enemies gain up to 5% combat movement; enemy attack slots gain 1; enemy sight, hero footstep hearing range, and native aggro persistence rise to x1.40; enemy recovery and player poise damage fall by 5%; light armor movement gains 2.5%; player armor uses diminishing returns; and arrows use x1.30.
 
-Crucible increases incoming health damage by 15%, reduces outgoing health damage and experience gains by 15%, adds 30% base damage to confirmed weak-spot hits, uses 10% resource, armor-weight, recovery, poise, and enemy combat movement pressure, applies an additional x1.30 dash stamina cost, and reduces positive combat mana regeneration, accumulated positive critical-damage bonuses above the native baseline, and accumulated positive parry-window bonuses to x0.50. It gives a third same-class potion a 15-second poisoning window, prevents food consumption during combat by default, makes food heal at 25% rate for four times its native duration with 1 stamina restored each second outside Stamina Depleted, raises enemy sight, hero footstep hearing range, and native aggro persistence to x1.60, adds 2 enemy attack slots, grants 5% light armor movement, leaves player armor protection native, and uses x1.50 arrows.
+Crucible increases incoming health damage by 15%, reduces outgoing health damage and experience gains by 15%, adds 30% base damage to confirmed weak-spot hits, uses 10% resource, armor-weight, recovery, poise, and enemy combat movement pressure, applies an additional x1.30 dash stamina cost, and reduces positive combat mana regeneration, accumulated positive critical-damage bonuses above the native baseline, and accumulated positive parry-window bonuses to x0.50. It gives a third same-class potion a 15-second poisoning window, prevents food consumption during combat by default, makes food heal at 25% rate for four times its native duration with 1 stamina restored each second outside Stamina Depleted, raises enemy sight, hero footstep hearing range, and native aggro persistence to x1.60, adds 2 enemy attack slots, grants 5% light armor movement, uses player armor diminishing returns, and uses x1.50 arrows.
 
 PlayerArrowGravityMultiplier also remains independent from presets and defaults to 0.75, reducing player-arrow gravity by 25% on every preset without tilting the native launch direction.
 
@@ -62,7 +66,11 @@ Every global modifier has its own control. Set WeakSpotDamageBonus=0 to disable 
 VANILLA SYSTEMS
 ---------------
 
-Steel and Bone reads the game's current Light, Medium, Heavy, or Overload armor tier. It scales the native armor-penalty stat, so vanilla thresholds, individual penalty rules, armor proficiency, and overload behavior remain in control. Light receives a modest movement bonus, while every tier keeps its native protection. Overload retains its native protection and penalties.
+Player armor uses diminishing returns on every preset: protection = armor / (armor + 50), capped at 95%, after native penetration. 8 armor gives 13.8% protection, 28 gives 35.9%, 64 gives 56.1%, and 90 gives 64.3%. This strengthens low armor and reduces high-armor stacking; heavily armored existing characters take more damage than before. Enemies and summons keep native armor.
+
+Equipment and attribute comparisons remain armor points. The inventory percentage, including Better UI's copied label, shows armor protection before penetration and separate defenses. Upgrades, equipment requirements, perks, NG+ adjustments, damage eligibility, shields, and IgnoreArmor remain native. ModifyPlayerArmorCurve is an independent opt-out; disabling it or Difficulty Modifiers restores native armor and its display without altering saves. Disable it when another mod replaces the player armor formula.
+
+Steel and Bone reads the game's Light, Medium, Heavy, or Overload tier and scales native armor-weight penalties. Native thresholds, proficiency, and individual weight penalties remain in control. Light receives a modest movement bonus on higher presets.
 
 Player arrows are scaled at the native bow launch and use 0.75x gravity by default on every preset. The separate gravity control reduces drop without changing native aim, draw strength, projectile offsets, collision, elemental payloads, or damage. Hostile NPC arrows receive preset-scaled minimum aim scatter at the native target-point route, then their speed is scaled before the game's movement-prediction and ballistic solve. Larger authored scatter and native gravity are preserved. The optional material layer modifies only the physical share of direct player arrow hits.
 
@@ -123,6 +131,7 @@ ModifyPlayerArrowVelocity = true
 ModifyPlayerArrowDrop = true
 PlayerArrowGravityMultiplier = 0.75
 ModifyArmorWeightPenalties = true
+ModifyPlayerArmorCurve = true
 ModifyLightArmorMobility = true
 ModifyPotionOverdrinking = true
 ModifyFoodRecovery = true
@@ -211,3 +220,7 @@ TROUBLESHOOTING
 ---------------
 
 Enable Diagnostics for target classification, modifier, armor, projectile, enemy-awareness, and compatibility details. Repeated EnemyHearingRange messages are capped at one every two seconds. ShowGrailFloatingTextDiagnostics defaults to true and, only while Diagnostics is enabled, controls short collapsed summaries when the final target, damage, or multiplier decision changes. Disabling the GFT switch leaves detailed BepInEx logging active. Disable other damage-number overlays if duplicate combat text appears.
+
+Borrowed-hero encounters
+------------------------
+During temporary preset-hero sequences such as Sarras Afterimages, this mod automatically uses native encounter rules. Your configured settings resume when your original character returns. Ordinary Sarras exploration keeps the mod active. With Grail Floating Text 2.7.0 or newer, a short explanation appears once.

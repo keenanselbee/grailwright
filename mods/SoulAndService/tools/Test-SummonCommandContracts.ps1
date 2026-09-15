@@ -863,7 +863,7 @@ foreach ($required in @(
     'minibossPercentPerMinute',
     'minibossPercent',
     'dmgModifier *= 0.60f',
-    'effectiveLimit--',
+    'effectiveLimit -= SummonerRuntime.GetSlotCost(summon) - 1;',
     '|| SoulSalvageRuntime.IsReanimatedMiniboss(summon)')) {
     if (!$runtimeSource.Contains($required)) {
         throw "Miniboss summon balance contract is missing: $required"
@@ -880,7 +880,7 @@ if (($runtimeSource -notmatch '(?s)GetMinibossUpkeepPercentPerMinute\(.*?power <
 foreach ($required in @(
     '45 m',
     'dismantles an owned servant safely in layers',
-    'Version under test: 3.6.5',
+    ('Version under test: ' + (Get-Content -LiteralPath (Join-Path $modRoot 'mod.json') -Raw | ConvertFrom-Json).version),
     'SAS-SMOKE-30',
     'SAS-SMOKE-31',
     'SAS-SMOKE-16',

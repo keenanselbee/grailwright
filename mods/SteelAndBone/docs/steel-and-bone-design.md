@@ -107,9 +107,9 @@ Version 4.1.0 turned the former late-game Progressive Tenacity layer into a camp
 
 Host Resolve scales every Tenacity-eligible class. The first qualifying summon is free. Summons two through eight evenly interpolate from x1.00 to maximum factors of x1.25 for Trash, Normal, and Elite enemies, x1.50 for MiniBosses, and x1.75 for Bosses. When the 80% Tenacity cap limits a raw endpoint, the implementation normalizes the current factor against that class maximum and interpolates the available headroom across the same linear curve. This preserves the one- and eight-summon endpoints while ensuring every qualifying summon through the eighth contributes predictably. A qualifying actor must be a living, active, hero-owned native `NpcHeroSummon` in the target's scene and within 50 meters. One shared snapshot is refreshed at most once per second instead of enumerating the summon host for every target. This identity contract gives direct Soul and Service compatibility without a hard dependency or mod-specific summon registry.
 
-Tenacity applies at full strength to player-caused poise, force, and enemy stamina damage, including the direct and parry routes that can drive native stamina stagger. Native hero-owned summons count as player-caused sources, while Hero Summon targets remain exempt. Direct non-damage-over-time health damage uses half strength as a bounded burst brake without changing enemy maximum health. The effective value is capped at 80%, after which a confirmed native or Steel and Bone material weakness or confirmed weak spot halves Tenacity once for that hit. Critical, backstab, and generic damage bonuses do not, and critical damage receives no separate penalty.
+Tenacity applies at full strength to player-caused poise, force, and enemy stamina damage, including the direct and parry routes that can drive native stamina stagger. Native hero-owned summons count as player-caused sources, while Hero Summon targets remain exempt. Direct and attributable player-owned damage-over-time health damage use half strength as a bounded burst brake without changing enemy maximum health. The effective value is capped at 80%, after which material relief scales continuously to half Tenacity at a 20% advantage. A weak spot guarantees half Tenacity without stacking. Critical, backstab, and generic damage bonuses do not, and critical damage receives no separate penalty.
 
-Version 4.2.1 extends half-strength Tenacity to harmful buildup caused by the hero or a hero-owned summon. Status Tenacity is capped at 60%, preserving at least 70% of every contribution while native per-status thresholds remain authoritative. The shared `CharacterStatuses.BuildupStatus` route handles new and continuing buildup, and a narrow transactional `PersistentAoE.ApplyBuildupStatus` scope restores the owner that native source construction omits. Positive buildup, direct `AddStatus`, forced `CompleteBuildup`, active duration, strength, decay, and tick damage remain unchanged. Damage over time, environmental damage, and unrelated NPC combat are excluded. The complete system adds no adaptive performance tracking, stagger immunity, saved NPC state, dynamic health or damage scaling, material-feedback reclassification, Host Resolve toggle, or Host Resolve notification.
+Version 4.2.1 extends half-strength Tenacity to harmful buildup caused by the hero or a hero-owned summon. Status Tenacity is capped at 60%, preserving at least 70% of every contribution while native per-status thresholds remain authoritative. The shared `CharacterStatuses.BuildupStatus` route handles new and continuing buildup, and a narrow transactional `PersistentAoE.ApplyBuildupStatus` scope restores the owner that native source construction omits. Positive buildup, direct `AddStatus`, forced `CompleteBuildup`, active duration, strength, and decay remain unchanged. Environmental damage, and unrelated NPC combat are excluded. The complete system adds no adaptive performance tracking, stagger immunity, saved NPC state, dynamic health or damage scaling, material-feedback reclassification, Host Resolve toggle, or Host Resolve notification.
 
 ## Non-Goals
 
@@ -118,7 +118,7 @@ Version 4.2.1 extends half-strength Tenacity to harmful buildup caused by the he
 | Full Requiem-style overhaul | Tainted Grail does not need a world, perk, AI, and encounter rebuild for this mod's purpose. |
 | Enemy health scaling | Larger health pools do not create better combat decisions. Steel and Bone changes incoming pressure and player choices without turning enemies into health sponges. |
 | Preset-exclusive matchups | Tempered, Hardened, and Crucible should not have different enemy rules. They should scale the same rules. |
-| Broad armor and AI rewrites | Steel and Bone narrowly scales native armor penalties, Light mobility, and arrow velocity while leaving player armor protection native; enemy AI and armor classification remain native. |
+| Broad armor and AI rewrites | Steel and Bone changes player armor conversion through the bounded [armor curve](player-armor.md), alongside native armor penalties, Light mobility, and arrow velocity. Raw armor, enemy armor and classification, and enemy AI remain native. |
 | Perfect taxonomy for every NPC | Start with family rules that catch common enemies. Add exceptions only when templates or testing prove they are needed. |
 
 ## Preset Philosophy
@@ -209,36 +209,37 @@ This section describes the material-rule engine introduced before 1.0 and extend
 
 The table below lists the base Hardened multiplier. Tempered applies 55% of the distance from neutral. Crucible applies 135% of the distance from neutral, clamped to the safe `0.05` to `2.0` range.
 
-Vanilla enemy subtype multipliers are handled before these overlays. Steel and Bone evaluates each runtime damage part independently, applies any vanilla amplification and custom rule to that part, then recombines the hit from its post-vanilla shares. This keeps physical, elemental, and status payloads independent on arrows, enchanted weapons, and multi-element spells without double-counting the game's own multiplier. Inferred weapon hints remain overlay evidence, not proof that vanilla applied a subtype.
+Native enemy subtype multipliers are handled before these overlays. Steel and Bone evaluates each runtime damage part independently, preserves native physical reactions, applies configured amplification only to magical parts, and recombines the hit from its post-native shares. A confidently identified GenericPhysical weapon part resolves the matching native Slash/Pierce/Blunt response and corrects the already-applied native share by a ratio. Umbrella physical resistance remains included; explicit subtypes remain authoritative, unknown types retain GenericPhysical, and mining-tool classification is excluded from this correction. Native immunity cannot be resurrected.
 
 | Target family | Damage tags | Base multiplier | Priority | Design intent | Accuracy note |
 |---|---|---:|---:|---|---|
 | Construct | Necrotic | 0.25 | 140 | Inert construction strongly resists soul-decay magic. | Exact Construct family wins before every other Necrotic matchup. |
 | Confirmed skeleton | Necrotic | 0.40 | 140 | Sparse dry bone leaves little living or spiritual substance to decay. | Requires confirmed skeleton evidence or the exact drowned-skeleton correction; broad BoneMask/BoneUndead classification is not enough. |
-| DrownedZombie, FleshUndead | Necrotic | 0.60 | 140 | Dead tissue resists decay more than living tissue. | Drowned resolves before broad FleshUndead. |
+| DrownedZombie / FleshUndead | Necrotic | 0.675 / 0.60 | 140 | Dead tissue resists decay more than living tissue. | Drowned resolves before broad FleshUndead. |
 | InfectedFlesh | Necrotic | 0.85 | 140 | Corrupted living tissue is partially resistant. | Specific infected identity wins before broad Flesh. |
-| Wyrd | Necrotic | 0.90 | 140 | Wyrd corruption provides mild resistance. | Exact Wyrdheir correction prevents an ordinary-flesh fallback. |
+| Wyrd | Necrotic | 0.875 | 140 | Wyrd corruption provides mild resistance. | Exact Wyrdheir correction prevents an ordinary-flesh fallback. |
 | Flesh, ArmoredHumanoid, SeaFlesh | Necrotic | 1.10 | 140 | Living animal tissue is a valid decay target. | Necrotic excludes the separate armored-spell rule. |
-| Spirit, Flora, confirmed fungal body | Necrotic | 1.15 | 140 | Soul matter and living plant/fungal matter are especially susceptible. | Wailcaps retain SeaFlesh generally but their exact fungal-body flag wins over SeaFlesh in the Necrotic resolver. |
+| Spirit / Flora or confirmed fungal body | Necrotic | 1.225 / 1.175 | 140 | Soul matter and living plant/fungal matter are especially susceptible. | Wailcaps retain SeaFlesh generally but their exact fungal-body flag wins over SeaFlesh in the Necrotic resolver. |
 | BoneUndead | Cold | 0.66 | 60 | Inert bone has no living warmth for Cold to attack. | Matches the final Hardened Cold resistance of many higher-tier skeletons; native subtype reactions still win, and independent Chill buildup remains intact. |
 | BoneUndead | Blood magic, bleed | 0.25 | 100 | Dry bone should not care about blood or bleeding. | Bleed immunity is strongly supported by templates. Blood magic is a design extension. |
-| BoneBody | Slashing, piercing | 0.55 | 80 | Blades and points are worse into bone or empty armor. | Applies from bone material independently of Spirit, undead, or other identity. |
-| BoneBody | Bludgeoning | 1.08 | 70 | Blunt remains the expected physical answer. | Skipped when vanilla already has a non-neutral Bludgeoning multiplier. |
+| BoneBody | Slashing | 0.85 | 80 | Blades remain usable against bone. | Applies from bone material independently of Spirit, undead, or other identity. |
+| BoneBody | Piercing | 0.55 | 80 | Points are strongly resisted by bone. | Native reactions take precedence. |
+| BoneBody | Bludgeoning | 1.15 | 70 | Blunt remains the expected physical answer. | Native Bludgeoning reactions take precedence without extra physical amplification. |
 | BoneBody | Generic Physical | 0.85 | 40 | Untyped physical should be safe but not a best answer against bone. | Fallback only. Specific slash, pierce, or blunt rules win when detected. |
 | Construct | Cold | 0.66 | 60 | Inert stone and animated armor resist thermal injury without becoming immune to magical hindrance. | Applies only when native Cold data is neutral; exact fire, crystal, ice, and other elemental reactions remain authoritative. |
 | Construct | Blood magic, bleed, poison | 0.25 | 100 | Stone and constructs are not biological targets. | Fits many constructs, but element rules remain per subtype or vanilla exception. |
 | StoneBody | Slashing, piercing | 0.75 | 70 | Edged and pointed weapons are less effective against hard bodies. | Applies from stone material independently of Construct or Wyrd identity. |
 | StoneBody | Bludgeoning | 1.15 | 80 | Impact weapons get a clear hard-body lane. | Steel and Bone overlay unless vanilla has a subtype rule. |
 | StoneBody | Generic Physical | 0.85 | 40 | Untyped physical should not erase the material weapon-choice lesson. | Fallback only. Specific slash, pierce, or blunt rules win when detected. |
-| ArmoredHumanoid | Physical weapon types | 0.82-1.15 | 90 | Slash loses effectiveness faster than Pierce while Blunt improves with armor weight. | Uses the equipped Light/Medium/Heavy tier and dampens added resistance when vanilla numerical armor is already active. |
+| ArmoredHumanoid | Physical weapon types | 0.85-1.15 | 90 | Slash favors exposed/light targets, Pierce medium armor, and Blunt heavy armor. | Uses equipped tiers and dampens added resistance when native numerical armor is already active. |
 | Flesh | Bleed, poison | 1.06 | 20 | Ordinary flesh gives status/body damage a small home. | Broad but mild; only applies after stronger families miss. |
-| Flesh | Slashing, piercing | 1.04 | 15 | Blades and points stay slightly better into ordinary flesh. | Broad but mild; only applies after stronger families miss. |
+| Flesh | Slashing / piercing | 1.15 / 1.05 | 15 / 16 | Blades lead against ordinary flesh; points retain a modest advantage. | Only applies after stronger families miss. |
 | FleshUndead | Blood magic, bleed, poison | 0.78 | 55 | Fleshy undead are worse biological targets without using skeleton-level lockouts. | Broad but mild; drowned and infected specifics win when detected. |
 | FleshUndead | Fire | 1.08 | 50 | Fire becomes a modest default answer where vanilla and specific families are silent. | Skipped when vanilla already has a non-neutral Fire multiplier. |
-| FleshUndead | Bludgeoning | 1.05 | 45 | Blunt gives a small physical fallback. | Mild overlay. |
+| FleshUndead | Slashing / piercing / Bludgeoning | 1.05 / 0.90 / 1.05 | 56 / 56 / 45 | Blades and blunt impacts remain useful; points are mildly resisted. | Mild overlay. |
 | DrownedZombie | Blood magic, bleed | 0.65 | 80 | Waterlogged undead are worse blood/bleed targets. | Overlay; Drowners do not have vanilla bleed immunity. |
 | DrownedZombie | Electric | 1.15 | 70 | Electric becomes a readable drowned counter. | Overlay; no broad vanilla Electric weakness found. |
-| DrownedZombie | Bludgeoning | 1.10 | 60 | Blunt gives a physical fallback. | Overlay. |
+| DrownedZombie | Slashing / piercing / Bludgeoning | 1.05 / 0.90 / 1.05 | 65 / 65 / 60 | Blades and blunt impacts share a mild physical advantage. | Overlay. |
 | InfectedFlesh | Poison | 0.66 | 80 | Infected enemies are poor poison targets. | Red Death poison resistance is vanilla and will be skipped as duplicate. |
 | InfectedFlesh | Fire | 1.15 | 70 | Fire is the clean infected counter when vanilla has not already handled it. | Red Death fire weakness is vanilla and will be skipped as duplicate. |
 | Grindylow/Blood Abomination/Bonemask summon gaps | Cold | 1.20 | 130 | Missing summon reactions should match their ordinary family's native Cold weakness. | Exact summon terms only; the Grindylow rule outranks SeaFlesh Cold resistance. |
@@ -278,15 +279,25 @@ When multiple rules match, the resolver chooses the highest-priority matching ru
 
 ### Vanilla Multiplier Amplification
 
+This table applies to magical native reactions only. Every native physical
+reaction retains its original strength, including the common skeleton Blunt x1.33.
+
 | Preset | Default extra distance from neutral | Example `0.50` resistance | Example `1.33` weakness |
 |---|---:|---:|---:|
 | Tempered | 0% | 0.50 | 1.33 |
 | Hardened | 35% | 0.325 | 1.445 |
 | Crucible | 70% | 0.20 after clamp | 1.561 |
 
-True vanilla immunities remain true vanilla immunities. Non-immune amplified resistances clamp at `MinimumAmplifiedVanillaResistance` and amplified weaknesses clamp at `MaximumAmplifiedVanillaWeakness`. If a hit carries multiple native subtypes, Steel and Bone applies the product of each amplified-to-native ratio.
+True native immunities remain immune. Non-immune magical amplification uses `MinimumAmplifiedVanillaResistance` and `MaximumAmplifiedVanillaWeakness`. Mixed hits use the weighted sum of corrected post-native component shares, not a product across unrelated damage types.
 
 ### Current Feedback And Config
+
+Optional [combat lessons](combat-lessons.md) teach the
+[authored matchup catalog](combat-lesson-catalog.md) through GFT's persistent
+once-only provider. They are independent of number modes and diagnostics.
+Resistance notices use raw material effectiveness, while color sensitivity
+changes presentation only. A damage outcome consumes presentation once while
+retaining its bounded material record for later control and Tenacity hooks.
 
 | Implemented item | Current behavior | Keep or change |
 |---|---|---|
@@ -301,8 +312,8 @@ True vanilla immunities remain true vanilla immunities. Non-immune amplified res
 | Precision feedback | Reads native critical and weak-spot bonus components, adds the active Steel and Bone weak-spot bonus, and uses the combined value for number size and red tint up to `0.50` on unresisted hits. Material resistance scales down only that tint and size emphasis, while hit-marker frames and separate critical or weak-spot overlays retain their normal identities. | Keep. One channel communicates matchup and another communicates execution without falsely promoting resisted hits into weakness frames. |
 | Damage-number color scaling | The baseline number color is `#E3BD02`; stronger resistances shrink and desaturate toward grey, while stronger weaknesses grow and warm toward red-orange. | Tune after in-game visibility testing. |
 | Final-damage outcome hook | Patches the post-health-decrease event and reads the game's final damage amount and hit position for display. | Keep. This is more accurate than showing the pre-final `Damage.Amount`. |
-| Vanilla amplification config | `AmplifyVanillaMultipliers`, per-preset amplification values, and min/max clamps control how strongly vanilla-authored matchups are pushed. | Keep. This is central to the 0.9.0 atlas goal because it makes confirmed vanilla data matter more without duplicating it as custom rules. |
-| Elite clamp config | `EliteRuleClampsEnabled`, `EliteWeaknessBonusReduction`, and `EliteMinimumResistanceMultiplier` reduce custom Steel and Bone weakness bonuses and floor custom resistances on elite-class targets. | Keep. Elite is not a family rule because the template research shows elite status is a weak resistance predictor by itself. |
+| Native amplification config | `AmplifyVanillaMultipliers`, live `VanillaAmplificationStrength`, and min/max clamps control magical native amplification. Physical reactions remain native. | Named presets write the live strength; safe custom strengths remain recoverable. |
+| Elite clamp config | `EliteRuleClampsEnabled`, `EliteWeaknessBonusRetention`, and `EliteMinimumResistanceMultiplier` proportionally reduce custom weakness bonuses and floor custom resistances. | Retention is a fraction, default 0.50; removed flat-reduction values are not reinterpreted. |
 | Metadata-first family evidence | Diagnostics report whether a family came from metadata or fallback terms, such as `metadata:Construct` or `terms:DrownedZombie`. | Keep. Runtime logs should drive 0.9 validation and polish. |
 | Physical weapon hints | Generic physical hits can infer slash, pierce, or blunt from TG item identity when no specific physical subtype is present. PhysicalHitSource attacks from Mining tools are forced to Pierce before the Axe fallback; their Interact mining route remains excluded from all modifiers. | Keep. This preserves pickaxe identity in combat without changing ore extraction or granting the special Axe-versus-flora bonus. |
 | Preset config | `Tempered`, `Hardened`, and `Crucible` scale the same rule table. | Keep. No preset-exclusive matchups. |
@@ -326,7 +337,7 @@ The 0.9.0 rule engine is intentionally small, table-driven, and feature-complete
 | Validate metadata detection | Fewer false positives from display names. | Compare `metadata:*` and `terms:*` evidence in diagnostics against representative enemies. | Same detection on every preset. |
 | Validate flesh, flesh-undead, and armor baselines | Broad body families get useful but not overbearing physical/status identity. | Confirm broad `Flesh` and `FleshUndead` only fire after stronger families miss, and `ArmoredHumanoid` does not steal construct, bone, sea, spirit, flora, or Wyrd cases. | Scale through the same preset intensity. |
 | Split high-overlap families | Drowned, sea, flora, and spirit overlap less. | Add priority or exclusion helpers only for repeatedly bad classifications. | Same rule resolver on every preset. |
-| Tune elite clamps | Correct weaknesses stay useful without deleting bosses. | Review `targetFlags=EliteClass` diagnostics and adjust `EliteWeaknessBonusReduction` or `EliteMinimumResistanceMultiplier` only if real fights need it. | Clamp is shared by all presets; do not make it Crucible-only. |
+| Tune elite clamps | Correct weaknesses stay useful without deleting bosses. | Review `targetFlags=EliteClass` diagnostics and adjust `EliteWeaknessBonusRetention` or `EliteMinimumResistanceMultiplier` only if real fights need it. | Clamp is shared by all presets; do not make it Crucible-only. |
 
 Recommended implementation order:
 
@@ -353,18 +364,18 @@ Recommended Hardened baseline:
 
 | Family | Slash | Pierce | Blunt | Generic Physical | Evidence note |
 |---|---:|---:|---:|---:|---|
-| Flesh | 1.04 | 1.06 | 1.00 | 1.00 | Mild living-flesh baseline; vanilla usually leaves ordinary flesh neutral. |
-| Infected flesh | 1.04 | 1.06 | 1.00 | 1.00 | Shares the living-flesh physical baseline while keeping its Poison/Fire identity. |
-| Light armor | 0.98 | 1.03 | 1.00 | 0.98 | Edges remain usable and Pierce retains a slight advantage. |
-| Medium armor | 0.92 | 1.00 | 1.08 | 0.94 | Slash begins losing ground while Blunt becomes favorable. |
-| Heavy armor | 0.82 | 0.90 | 1.15 | 0.88 | Slash is the poorest ordinary weapon match, Pierce remains better, and Blunt is the clear counter. |
-| Bone body | 0.55 | 0.55 | 1.08 | 0.85 | Blunt `1.33` is common skeleton data and wins through vanilla-skip behavior; the table shows the fallback body-material overlay. |
-| Drowned zombie | 1.00 | 0.90 | 1.10 | 1.00 | Dead organs make pierce mildly poor, severing slash stays neutral, and blunt disrupts the degraded body. |
-| Flesh undead | 1.00 | 0.90 | 1.05 | 1.00 | Dead organs make pierce mildly poor while slash stays neutral and blunt is a mild structural counter. |
+| Flesh | 1.15 | 1.05 | 1.00 | 1.00 | Slash leads; native reactions remain authoritative. |
+| Infected flesh | 1.10 | 1.05 | 1.00 | 1.00 | Living flesh retains a cutting advantage alongside its Poison/Fire identity. |
+| Light armor | 1.08 | 1.05 | 1.00 | 0.98 | Slash leads, with Pierce remaining useful. |
+| Medium armor | 0.95 | 1.05 | 1.00 | 0.94 | Pierce leads; Slash is mildly resisted. |
+| Heavy armor | 0.85 | 1.00 | 1.05 | 0.88 | Blunt has a modest advantage; Pierce remains neutral before numerical armor. |
+| Bone body | 0.85 | 0.55 | 1.15 | 0.85 | Native Blunt `1.33` is common skeleton data and remains unchanged; this row shows the custom fallback. |
+| Drowned zombie | 1.05 | 0.90 | 1.05 | 1.00 | Slash and Blunt remain useful while Pierce is mildly resisted. |
+| Flesh undead | 1.05 | 0.90 | 1.05 | 1.00 | Slash and Blunt share a mild advantage. |
 | Spirit | 0.85 | 0.85 | 0.85 | 0.85 | Cautious overlay; no broad vanilla physical resistance was found. Wyrdness supplies the positive counter. |
 | Stone body | 0.75 | 0.75 | 1.15 | 0.85 | Design overlay. Biological Construct identity is resolved separately, and elemental reactions remain archetype-specific. |
 | Flora | 1.15 | 0.70 | 1.00 | 1.00 | Design overlay; Wailcap poison resistance is confirmed, but broad flora damage data is not. |
-| SeaFlesh | 1.04 | 1.06 | 1.00 | 1.00 | Shares the living-flesh physical baseline; the confirmed vanilla family pattern remains Cold resistance. |
+| SeaFlesh | 1.10 | 1.05 | 1.00 | 1.00 | Cutting favors living sea flesh; native Cold resistance remains authoritative. |
 | Wyrd | 1.00 | 1.00 | 1.00 | 1.00 | Physical damage stays neutral; vanilla WyrdnessBound does not imply a physical multiplier. |
 
 Preset scaling:
@@ -446,7 +457,7 @@ The current fixed per-rule multipliers work, but expansion will be easier if pre
 | `Preset` | Implemented as an applied template with `Custom`. | Main player-facing selector; writes the governed live values from one central matrix and leaves independent toggles and expert settings untouched. |
 | `RespectVanillaMultipliers` | Implemented, default `true`. | Prevents Steel and Bone from overwriting obvious vanilla exceptions such as Drowner Fire resistance or Lost Knight Electric weakness. |
 | `AmplifyVanillaMultipliers` | Implemented, default `true`. | Makes confirmed vanilla weaknesses and resistances more decisive on Hardened and Crucible while Tempered stays unchanged by default. |
-| Elite clamp settings | Implemented through `EliteRuleClampsEnabled`, `EliteWeaknessBonusReduction`, and `EliteMinimumResistanceMultiplier`. | Lets elite-class moderation tune custom Steel and Bone overlays without changing vanilla multipliers. |
+| Elite clamp settings | Implemented through `EliteRuleClampsEnabled`, `EliteWeaknessBonusRetention`, and `EliteMinimumResistanceMultiplier`. | Lets elite-class moderation tune custom Steel and Bone overlays without changing vanilla multipliers. |
 | Feedback controls | Implemented through `DamageNumbersEnabled` and `DamageNumberMode`. | Controls the built-in all-damage, resistance/immunity-only, and once-per-enemy floating-text routes for outgoing player hits. |
 | Per-family term configs | Implemented for shipped families. | Lets users fix false positives without a new build. |
 | Per-family enable toggles | Later, only if requested. | Useful for compatibility but more surface area to test. |
@@ -460,7 +471,7 @@ Elite handling should preserve family logic without letting the right answer del
 | Idea | Minimal implementation | Preset behavior |
 |---|---|---|
 | Runtime elite detection | Current implementation reads reachable metadata text and treats `Elite`, `MiniBoss`, `Boss`, and `Type:Elite` as elite-class target flags. | Shared across presets. Continue validating `targetFlags=EliteClass` in diagnostics. |
-| Elite weakness clamp | Current default reduces custom Steel and Bone positive weakness bonuses by `0.10`. | Shared clamp, then preset strength still applies. |
+| Elite weakness clamp | `EliteWeaknessBonusRetention` retains `0.50` of each positive custom bonus by default. | Applied after preset intensity; native physical reactions are not custom bonuses. |
 | Elite resistance floor | Current default prevents custom Steel and Bone non-immunity resistance from dropping below `0.20`. | Shared floor, not a Crucible-only rule. |
 | Named enemy terms | Add names like `Giant Sentinel`, `Tibby`, `Scourge`, and `Stagfather` to an elite term list only as fallback. | Good fallback if no real elite flag is reachable. |
 | Boss override table | Only for enemies that test badly. | Avoid until family rules fail. |

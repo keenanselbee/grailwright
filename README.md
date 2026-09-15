@@ -1,3 +1,5 @@
+<p align="center"><a href="https://www.nexusmods.com/profile/keenanselbee/mods?gameId=5886&amp;sortBy=downloads"><img src="https://staticdelivery.nexusmods.com/mods/1704/images/27633/27633-1785657285-397105425.png" alt="Grailwright mods on Nexus Mods" width="400"></a></p>
+
 # Grailwright
 
 Grailwright is the source-of-truth workspace for Keenan's Tainted Grail: The

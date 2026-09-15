@@ -25,7 +25,7 @@ foreach ($requiredToken in @(
     'EndHealingOverTimeScope();',
     'private void AdvanceHealingQueue()',
     'AdvanceHealingQueue();',
-    'public const int ApiVersion = 13;',
+    'public const int ApiVersion = 14;',
     'TrySetBuiltInEventPresentationClaim(',
     '"BuiltInEventPresentationClaims"',
     'blood-magic-healed',

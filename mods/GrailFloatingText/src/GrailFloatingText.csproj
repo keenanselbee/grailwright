@@ -85,6 +85,8 @@
 
   <ItemGroup>
     <Compile Include="GrailFloatingText.cs" />
+    <Compile Include="OnceEventLedger.cs" />
+    <Compile Include="OnceEvents.cs" />
   </ItemGroup>
 
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

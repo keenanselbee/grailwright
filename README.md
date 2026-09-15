@@ -19,12 +19,12 @@ page when one is known; addon rows also include the parent Nexus mod they patch.
 | [Ambush Integrity - Stealth Overhaul](mods/AmbushIntegrity) | 0.1.8 | Unpublished |
 | [Glorious UI](mods/GloriousUI) | 1.7.6 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/248) |
 | [Blood Magic Expansion](mods/BloodMagicExpansion) | 3.2.9 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/224) |
-| [Deeds of Avalon - Character Statistics](mods/DeedsOfAvalon) | 1.9.4 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/277) |
+| [Deeds of Avalon - Character Statistics](mods/DeedsOfAvalon) | 1.9.5 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/277) |
 | [Dishonored Dynamic Crosshair](mods/DishonoredDynamicCrosshair) | 3.7.4 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223) |
 | [Enemy Respawn Control](mods/EnemyRespawnControl) | 2.2.2 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/240) |
 | [Eyes in the Dark - Wyrdnight Overhaul](mods/EyesInTheDark) | 1.4.4 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/254) |
 | [First Person Arms Adjuster](mods/FirstPersonArmsAdjuster) | 1.0.4 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/263) |
-| [Grail Floating Text](mods/GrailFloatingText) | 2.6.3 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247) |
+| [Grail Floating Text](mods/GrailFloatingText) | 2.7.0 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247) |
 | [Killing Blow Mastery](mods/KillingBlowMastery) | 2.0.7 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/234) |
 | [King's Elegy - Main Menu Music](mods/KingsElegyMainMenuMusic) | 2.2.6 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/230) |
 | [KS Better Movement Addon](mods/KSAddons/KSBetterMovementAddon) | 0.2.4 | [KS Addons](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/225); targets [Better Movement](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/102) |

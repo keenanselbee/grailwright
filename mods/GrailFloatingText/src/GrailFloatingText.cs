@@ -46,15 +46,39 @@ using UnityEngine.UI;
 [assembly: AssemblyDescription("Shared floating text overlay any Tainted Grail mod author can use")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Grail Floating Text")]
-[assembly: AssemblyVersion("2.6.3.0")]
-[assembly: AssemblyFileVersion("2.6.3.0")]
-[assembly: AssemblyInformationalVersion("2.6.3")]
+[assembly: AssemblyVersion("2.7.0.0")]
+[assembly: AssemblyFileVersion("2.7.0.0")]
+[assembly: AssemblyInformationalVersion("2.7.0")]
 
 namespace GrailFloatingText
 {
     public static class NotificationApi
     {
-        public const int ApiVersion = 13;
+        public const int ApiVersion = 14;
+
+        public static string GetOnceEventState(string sourceId, string lessonId, int revision)
+        {
+            GrailFloatingTextPlugin plugin = GrailFloatingTextPlugin.Instance;
+            return plugin == null ? "Unavailable" : plugin.GetOnceEventState(sourceId, lessonId, revision);
+        }
+
+        public static bool TryShowOnceEvent(string sourceId, string lessonId, int revision, string text, string iconId)
+        {
+            GrailFloatingTextPlugin plugin = GrailFloatingTextPlugin.Instance;
+            return plugin != null && plugin.TryShowOnceEvent(sourceId, lessonId, revision, text, iconId);
+        }
+
+        public static bool ResetOnceEvents(string sourceId)
+        {
+            GrailFloatingTextPlugin plugin = GrailFloatingTextPlugin.Instance;
+            return plugin != null && plugin.ResetOnceEvents(sourceId);
+        }
+
+        public static bool CancelOnceEvents(string sourceId)
+        {
+            GrailFloatingTextPlugin plugin = GrailFloatingTextPlugin.Instance;
+            return plugin != null && plugin.CancelOnceEvents(sourceId);
+        }
 
         public static bool SupportsFeature(string feature)
         {
@@ -276,7 +300,7 @@ namespace GrailFloatingText
     {
         public const string PluginGuid = "ks.tgfoa.grail-floating-text";
         public const string PluginName = "Grail Floating Text";
-        public const string PluginVersion = "2.6.3";
+        public const string PluginVersion = "2.7.0";
 
         private const string WyrdHuntAddonPluginGuid = "ks.tgfoa.wyrd-hunt-addon";
         private const string GloriousUiPluginGuid = "ks.tgfoa.glorious-ui";
@@ -670,6 +694,7 @@ namespace GrailFloatingText
                     ConfigRecoveryKeepCurrentDefaultRules,
                     ConfigRecoveryPermanentExclusions);
                 LoadDeferredNotifications();
+                Canvas.willRenderCanvases += OnOnceEventsRender;
                 LoadIconTextures();
                 ShowPendingConfigResetNotification();
                 PatchXpNotifications();
@@ -689,6 +714,7 @@ namespace GrailFloatingText
 
         private void OnDestroy()
         {
+            Canvas.willRenderCanvases -= OnOnceEventsRender;
             for (int i = 0; i < _colorGroups.Count; i++)
             {
                 ColorGroupSettings group = _colorGroups[i];
@@ -747,6 +773,7 @@ namespace GrailFloatingText
                 string.Equals(feature, "ApiVersion11", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(feature, "ApiVersion12", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(feature, "ApiVersion13", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(feature, "ApiVersion14", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(feature, "CompatibilityNotices", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(feature, "QuickWheelPanels", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(feature, "quick-wheel-panels-v1", StringComparison.OrdinalIgnoreCase) ||
@@ -756,6 +783,7 @@ namespace GrailFloatingText
                 string.Equals(feature, "EventIds", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(feature, "DurationBuckets", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(feature, "SystemDuration", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(feature, "OnceEvents", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(feature, "DeferredDelivery", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(feature, "OnMainMenuDelivery", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(feature, "OnLoadDelivery", StringComparison.OrdinalIgnoreCase) ||
@@ -4000,6 +4028,7 @@ namespace GrailFloatingText
             PruneExpired(now);
             AdvanceXpQueue();
             AdvanceHealingQueue();
+            AdvanceOnceEvents(now);
             if (_notifications.Count == 0)
             {
                 SetNotificationViewsActive(0);
@@ -4075,7 +4104,7 @@ namespace GrailFloatingText
                 float alpha = GetNotificationAlpha(entry, elapsed)
                     * Clamp01(entry.Opacity)
                     * Clamp01(_globalOpacity.Value);
-                if (alpha <= 0.001f)
+                if (alpha <= 0.001f || !CanRenderOnceEvent(entry))
                 {
                     view.Root.gameObject.SetActive(false);
                     continue;
@@ -4119,6 +4148,7 @@ namespace GrailFloatingText
                     animationScale,
                     1.0f);
                 view.Root.SetAsLastSibling();
+                if (ReferenceEquals(entry, _activeOnceNotification)) _onceRenderView = view;
             }
 
             SetNotificationViewsActive(layoutCount);

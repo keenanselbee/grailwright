@@ -4,7 +4,7 @@
 
 [line]
 
-[b]Deeds of Avalon - Character Statistics[/b] records a character's accomplishments inside the active save and presents them through a responsive two-column panel beside the quick wheel, root ESC system menu, and gameplay loading screens.
+[b]Deeds of Avalon - Character Statistics[/b] records a character's accomplishments inside the active save and presents them through a responsive panel with one or two columns beside the quick wheel, root ESC system menu, and gameplay loading screens.
 
 The panel uses [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247]Grail Floating Text[/url] for its fonts, semantic colors, icons, text effects, and charcoal backplates. Statistics tracking and readable JSON export continue to work when GFT is absent; only the presentation panels require it.
 
@@ -15,7 +15,7 @@ The panel uses [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/2
 [*][b]Statistics that belong to the save:[/b] Counters are stored per character in the active save instead of a global config or external report.[/*]
 [*][b]Three independently toggleable placements:[/b] See level, XP, resources, available points, deeds, progression, and combat totals beside the quick wheel, on the root pause menu, or during gameplay loading screens. Each placement has its own setting, so you can enable any combination. Loading-screen presentation is opt-in; enabling it also activates per-save-slot snapshots so known characters can appear from the beginning of a main-menu load.[/*]
 [*][b]Detailed foe attribution:[/b] Track individual one-handed and two-handed weapon types, bows, shields, unarmed attacks, throwables, named spells, damage types, Blood Magic, summons, and fallbacks.[/*]
-[*][b]Useful activity records:[/b] Follow exploration, crafting, consumption, fishing, thievery, crime, bounty, rest, deaths, and total Gold earned. Statistics at zero stay hidden, except Deaths.[/*]
+[*][b]Useful activity records:[/b] Follow exploration, crafting, consumption, fishing, thievery, crime, bounty, rest, deaths, and total Gold earned. Enabled statistics at zero stay hidden, except Deaths.[/*]
 [*][b]Highest kills first:[/b] Foe rows sort from highest to lowest by default. Disable the option to restore the authored weapon and magic grouping.[/*]
 [*][b]Readable in bright and dark scenes:[/b] Two subtly different charcoal backplates, native SDF outlines, and a soft text backing remain configurable.[/*]
 [*][b]Hardened against drift:[/b] Important totals reconcile from their component values, crime reports are deduplicated, failed saves do not publish statistics, and unavailable services retry safely.[/*]
@@ -32,7 +32,7 @@ The panel uses [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/2
 
 The character summary is one continuous block: Level/XP, HP/MP/SP, Ethereal Cobweb, current Gold, Encumbrance, available Attribute/Skill/Catalyst/Arthur values, and contextual Wyrd Whispers. Zero or exhausted point categories are omitted. A slight gap separates that live summary from the first recorded deed.
 
-Deaths remains the final left-column statistic and is visible even at zero. Foe categories normally appear only after they have a positive count.
+When enabled, Deaths remains the final left-column statistic and is visible even at zero. Foe categories normally appear only after they have a positive count.
 
 [b]SortFoesByKillCount[/b] defaults to enabled. It orders the final visible weapon, magic, Summons, and Other rows from highest to lowest displayed count while keeping Total fixed above them. Equal counts use label order. Weapon and magic limits plus collapsed Other values are resolved before sorting. In this mixed sorted list, weapon and magic fallback or collapsed rows are labeled [b]Other Weapons[/b] and [b]Other Magic[/b]. Disable the setting to restore the authored category order and the shorter [b]Other[/b] label, where position and icons distinguish the two sections.
 
@@ -195,6 +195,15 @@ Start the game once to generate:
 [code]
 BepInEx/config/ks.tgfoa.deeds-of-avalon.cfg[/code]
 
+[b]Choose which statistics you see[/b]
+The Character Summary, Deeds, Blood Magic Display, and Soul and Service Display settings give individual values their own Show switches. Hide Deaths, remove unwanted activity counters, or keep just Blood Essence and Soul Vigor. New switches default to visible, preserving the current panel and your existing configuration.
+
+These switches only hide the display. Statistics continue to be tracked, saved, and exported under the normal tracking/export settings, and re-enabling a value shows its current total. They do not change Blood Magic or Soul and Service progression. Existing zero-value rules still apply.
+
+Show Foes Defeated hides the entire right column while keeping the existing weapon/magic breakdown, sorting, and row limits. Blood Essence and Blood Power can be shown separately, as can Soul Vigor and Necromantic Power. Keep the integration's main switch enabled; Simple mode uses the total corpse-count switch, while Detailed mode uses the individual tier switches.
+
+For just Essence and Vigor, hide the Character Summary and Deeds values, turn off Show Foes Defeated, and hide both Power values and the corpse statistics. Empty columns disappear, the remaining column stays right-aligned, and hiding everything clears the panel. Loading screens skip snapshots made with incompatible display choices until the selected save's live data is ready.
+
 [b]Common defaults[/b]
 [code]
 | Setting                  | Default  |
@@ -234,7 +243,7 @@ BepInEx/plugins/DeedsOfAvalon/DeedsOfAvalon.dll[/code]
 [*][b]Tainted Grail: The Fall of Avalon[/b] on the Mono branch.[/*]
 [*][b][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description]BepInEx 5[/url] for the Mono build[/b].[/*]
 [*]Supports Windows and Linux.[/*]
-[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247]Grail Floating Text[/url] 2.5.9+ for the quick-wheel and pause-menu panels.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247]Grail Floating Text[/url] 2.6.4 or newer for the quick-wheel, pause-menu, and loading-screen panels.[/*]
 [/list]
 
 [line]

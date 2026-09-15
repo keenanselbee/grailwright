@@ -12,7 +12,7 @@ namespace GrailFloatingText
 {
     public static class QuickWheelPanelApi
     {
-        public const int ApiVersion = 15;
+        public const int ApiVersion = 16;
 
         public static bool TryRegisterIcons(
             string sourceId,
@@ -733,20 +733,30 @@ namespace GrailFloatingText
             int leftRowCount = state.LeftTexts.Length + (hasLeftResourceLine ? 1 : 0);
             const float leftSectionGapReference = 6.0f;
             int leftSummaryRowCount = Math.Max(0, Math.Min(state.LeftTexts.Length, state.LeftSummaryRowCount));
-            bool hasLeftSectionGap = leftSummaryRowCount > 0 && leftSummaryRowCount < state.LeftTexts.Length;
+            int resourceLineAfterRowCount = hasLeftResourceLine ? Math.Min(1, leftSummaryRowCount) : -1;
+            bool hasLeftSectionGap = (leftSummaryRowCount > 0 || hasLeftResourceLine) && leftSummaryRowCount < state.LeftTexts.Length;
             float leftSectionGap = hasLeftSectionGap ? leftSectionGapReference * scale : 0.0f;
             float backgroundPadding = state.PanelBackgroundPadding * scale;
             float backgroundTextureBleed = 10.0f * scale;
-            float leftBackgroundHeight = (66.0f + leftRowCount * 24.0f) * scale;
-            float rightBackgroundHeight = (66.0f + state.RightTexts.Length * 24.0f) * scale;
+            bool hasLeftColumn = leftRowCount > 0 || !string.IsNullOrEmpty(state.LeftTitle) || !string.IsNullOrEmpty(state.LeftSubtitle);
+            bool hasRightColumn = state.RightTexts.Length > 0 || !string.IsNullOrEmpty(state.RightTitle) || !string.IsNullOrEmpty(state.RightSubtitle);
+            float leftTitleHeight = string.IsNullOrEmpty(state.LeftTitle) ? 0.0f : 29.0f * scale;
+            float rightTitleHeight = string.IsNullOrEmpty(state.RightTitle) ? 0.0f : 29.0f * scale;
+            float leftContentTop = leftTitleHeight + (string.IsNullOrEmpty(state.LeftSubtitle) ? 0.0f : 24.0f * scale);
+            float rightContentTop = rightTitleHeight + (string.IsNullOrEmpty(state.RightSubtitle) ? 0.0f : 24.0f * scale);
+            float leftBackgroundHeight = hasLeftColumn ? leftContentTop + 13.0f * scale + leftRowCount * rowHeight + leftSectionGap : 0.0f;
+            float rightBackgroundHeight = hasRightColumn ? rightContentTop + 13.0f * scale + state.RightTexts.Length * rowHeight : 0.0f;
             float height = Math.Max(leftBackgroundHeight, rightBackgroundHeight);
+            view.Root.gameObject.SetActive(hasLeftColumn || hasRightColumn);
             view.Root.anchorMin = Vector2.one;
             view.Root.anchorMax = Vector2.one;
             view.Root.pivot = Vector2.one;
             view.Root.anchoredPosition = new Vector2(-state.RightOffset, -state.TopOffset);
-            view.Root.sizeDelta = new Vector2(columnWidth * 2.0f + columnGap, height);
+            view.Root.sizeDelta = new Vector2(hasLeftColumn && hasRightColumn ? columnWidth * 2.0f + columnGap : columnWidth, height);
 
-            float rightX = columnWidth + columnGap;
+            float rightX = hasLeftColumn ? columnWidth + columnGap : 0.0f;
+            view.LeftBackground.gameObject.SetActive(hasLeftColumn);
+            view.RightBackground.gameObject.SetActive(hasRightColumn);
             LayoutPanelBackground(
                 view.LeftBackground,
                 -backgroundPadding - backgroundTextureBleed,
@@ -771,9 +781,9 @@ namespace GrailFloatingText
             ConfigurePanelShadow(view.RightTitle, state);
             ConfigurePanelShadow(view.RightSubtitle, state);
             LayoutText(view.LeftTitle, 0.0f, 0.0f, columnWidth, 28.0f * scale);
-            LayoutText(view.LeftSubtitle, 0.0f, -29.0f * scale, columnWidth, 25.0f * scale);
+            LayoutText(view.LeftSubtitle, 0.0f, -leftTitleHeight, columnWidth, 25.0f * scale);
             LayoutText(view.RightTitle, rightX, 0.0f, columnWidth, 28.0f * scale);
-            LayoutText(view.RightSubtitle, rightX, -29.0f * scale, columnWidth, 25.0f * scale);
+            LayoutText(view.RightSubtitle, rightX, -rightTitleHeight, columnWidth, 25.0f * scale);
             Color headerColor = ResolveStyleColor(state.HeaderColor, 1.0f);
             Color subheaderColor = ResolveStyleColor(state.SubheaderColor, 1.0f);
             float headerOutlineMultiplier = StyleEquals(state.HeaderColor, "White") ? state.WhiteTextOutlineStrengthMultiplier : 1.0f;
@@ -783,9 +793,9 @@ namespace GrailFloatingText
             ConfigurePanelColor(view.LeftSubtitle, subheaderColor, subheaderOutlineMultiplier);
             ConfigurePanelColor(view.RightSubtitle, subheaderColor, subheaderOutlineMultiplier);
 
-            UpdatePanelRows(view.LeftRows, state.LeftTexts, state.LeftIconIds, state.LeftStyles, 0.0f, -53.0f * scale, columnWidth, rowHeight, scale, font, hasLeftResourceLine, leftSummaryRowCount, leftSectionGap);
-            UpdateResourceLine(view, state, 0.0f, -77.0f * scale, columnWidth, rowHeight, scale, font);
-            UpdatePanelRows(view.RightRows, state.RightTexts, state.RightIconIds, state.RightStyles, rightX, -59.0f * scale, columnWidth, rowHeight, scale, font, false, 0, 0.0f);
+            UpdatePanelRows(view.LeftRows, state.LeftTexts, state.LeftIconIds, state.LeftStyles, 0.0f, -leftContentTop, columnWidth, rowHeight, scale, font, resourceLineAfterRowCount, leftSummaryRowCount, leftSectionGap);
+            UpdateResourceLine(view, state, 0.0f, -leftContentTop - Math.Max(0, resourceLineAfterRowCount) * rowHeight, columnWidth, rowHeight, scale, font);
+            UpdatePanelRows(view.RightRows, state.RightTexts, state.RightIconIds, state.RightStyles, rightX, -rightContentTop - 6.0f * scale, columnWidth, rowHeight, scale, font, -1, 0, 0.0f);
             view.Root.SetAsLastSibling();
             _quickWheelPanelLayoutDirty = false;
         }
@@ -834,7 +844,7 @@ namespace GrailFloatingText
             float rowHeight,
             float scale,
             FontAsset font,
-            bool leaveResourceLineAfterFirstRow,
+            int resourceLineAfterRowCount,
             int sectionBreakAfterRowCount,
             float sectionGap)
         {
@@ -859,7 +869,7 @@ namespace GrailFloatingText
                 row.Root.anchorMin = new Vector2(0.0f, 1.0f);
                 row.Root.anchorMax = new Vector2(0.0f, 1.0f);
                 row.Root.pivot = new Vector2(0.0f, 1.0f);
-                int visualIndex = leaveResourceLineAfterFirstRow && i > 0 ? i + 1 : i;
+                int visualIndex = resourceLineAfterRowCount >= 0 && i >= resourceLineAfterRowCount ? i + 1 : i;
                 float sectionOffset = sectionGap > 0.0f && i >= sectionBreakAfterRowCount
                     ? sectionGap
                     : 0.0f;

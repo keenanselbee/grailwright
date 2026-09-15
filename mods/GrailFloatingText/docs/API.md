@@ -1,5 +1,57 @@
 # Grail Floating Text API
 
+## Contextual once-only events (NotificationApi v14)
+
+Probe `SupportsFeature("OnceEvents")` before binding these optional static calls:
+
+```csharp
+string GetOnceEventState(string sourceId, string lessonId, int revision);
+bool TryShowOnceEvent(string sourceId, string lessonId, int revision, string text, string iconId);
+bool CancelOnceEvents(string sourceId);
+bool ResetOnceEvents(string sourceId);
+```
+
+This capability is a small combat-teaching surface: Discovery style, Combat
+category, Low priority, the configured Long duration, and a supplied built-in icon.
+Existing general-purpose notification methods retain their behavior.
+
+IDs must contain 1-120 lowercase ASCII letters, digits, dots, underscores, or
+hyphens. Revisions are positive integers; text is limited to 300 characters.
+The semantic key is `(sourceId, lessonId, revision)`. Do not use enemy instances,
+save IDs, translated text, numbers, or release versions as the lesson identity.
+
+State is `Unseen`, `Pending`, `Shown`, or `Unavailable`. Enqueue returns true for
+an accepted, already-pending, or already-shown identity; this is **not proof of
+display**. Select an unseen demonstrated lesson, then offer it. GFT records a
+shown receipt only at an eligible canvas-render callback with a visible text
+view. Disabled categories/sources, zero opacity, focus loss, loading, transitions,
+and cutscenes do not consume unseen lessons. Invalid IDs, unreadable history,
+and capacity limits can return unavailable/false.
+
+GFT allows one contextual lesson at a time, at least ten seconds between starts
+for a source, and three recent pending candidates per source. Repeated enqueue
+does not refresh a pending lesson's thirty-second expiry. Old pending candidates
+are evicted when necessary; ordinary higher-priority notices take precedence.
+Pending messages are memory-only and never reappear as a startup backlog.
+
+Shown history is stored beside the config in
+`ks.tgfoa.grail-floating-text.shown-lessons.txt`, independently of config schemas.
+It spans saves, characters, and restarts using that local config directory.
+History is replaced atomically. An unreadable history file is preserved and
+learning fails closed; a write failure pauses new lessons for the session.
+Receipt capacity is 16,384; pending capacity is 96 globally. Shown receipts are
+never evicted automatically to admit new lessons.
+
+`CancelOnceEvents` drops a source's pending/current lessons and retains its shown
+history. Call it when the producing feature is disabled. `ResetOnceEvents`
+explicitly forgets only that source and cancels its pending/current lessons.
+Other sources retain their receipts. Ordinary tuning and translation changes
+should preserve revisions; increment a revision only for changed teaching meaning.
+
+For example, Steel and Bone queries `bone-pierce`, revision 1, only after a
+confirmed piercing-versus-bone result and uses `one_handed_spear` as its icon.
+It does not claim a lesson was learned merely because the provider accepted it.
+
 Use Grail Floating Text as an optional BepInEx dependency:
 
 ```csharp
@@ -381,11 +433,17 @@ private bool InvokeTryShowEvent(
 
 For optional versioned behavior, probe the named capability (for example, `CompatibilityNotices`, `OnMainMenuDelivery`, or `BuiltInEventPresentationClaims`) and still verify the exact reflected method before invoking it. A missing feature, missing method, exception, or `false` result should leave your mod on its normal safe path.
 
-QuickWheelPanelApi v15 exposes `GrailFloatingText.QuickWheelPanelApi` for a persistent
-right-anchored two-column surface. Call `TrySet` while your quick-wheel owner is
+QuickWheelPanelApi v16 exposes `GrailFloatingText.QuickWheelPanelApi` for a persistent
+right-anchored surface with one or two columns. Call `TrySet` while your quick-wheel owner is
 active, `SetTooltipActive` when its normal item tooltip opens or closes, and
 `Clear` when the wheel closes. The caller owns the rows and limits; GFT owns
 font resolution, configured style colors, built-in icons, layout, and fading.
+
+The v16 call signature is unchanged. An empty column (empty title, subtitle,
+rows, and resource strip) has no heading space or backplate. A single remaining
+column stays right-aligned; an entirely empty panel has no visible content.
+Empty titles and subtitles reserve no vertical space. Callers should omit hidden
+rows and their matching icons/styles before applying row limits.
 
 ```text
 TrySet(sourceId, leftTitle, leftSubtitle, leftTexts, leftIconIds, leftStyles,
@@ -409,7 +467,9 @@ Clear(sourceId)
 `leftSummaryRowCount` declares how many leading entries in `leftTexts` belong to
 the character summary. When ordinary rows follow, GFT adds a fixed six-reference-
 pixel break before the first one. The optional resource strip remains part of the
-summary between its first and later text rows.
+summary between its first and later text rows, or before ordinary rows when
+there are no summary text rows. Resource-only summaries still receive the break
+before ordinary statistics.
 `panelBackgroundOpacity` accepts 0 through 1; zero disables the two charcoal
 column backplates. `panelBackgroundPadding` accepts 0 through 32 reference pixels.
 GFT sizes one simple quad to each column's content and keeps both behind the text

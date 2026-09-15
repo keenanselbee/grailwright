@@ -87,7 +87,7 @@ $essenceCommit = $corpsePayment.IndexOf(
     "TryAwardBloodEssence(corpseQuality, out essenceReceipt)",
     [StringComparison]::Ordinal)
 $xpClaim = $corpsePayment.IndexOf(
-    "TryClaimGrailFloatingTextCorpseXp(pendingRawXp, state)",
+    "TryClaimGrailFloatingTextCorpseXp(",
     [StringComparison]::Ordinal)
 $xpMutation = $corpsePayment.IndexOf(
     "AwardRawCharacterXp(pendingRawXp)",

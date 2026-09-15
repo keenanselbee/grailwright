@@ -1,3 +1,10 @@
+Version 1.9.5
+Added individual display toggles for character information, every deed, Blood Essence, Blood Power, Soul Vigor, Necromantic Power, and corpse statistics. Hidden statistics continue tracking, saving, and exporting normally.
+Added a Show Foes Defeated switch while retaining the existing weapon, magic, sorting, and row-limit controls.
+The panel now closes gaps, hides empty columns, and disappears when all content is hidden. Requires Grail Floating Text 2.6.4 or newer for panel rendering.
+Loading-screen snapshots respect the current display choices and wait for restored data when their saved presentation is out of date.
+New display settings default to visible and retain the existing configuration without a schema reset.
+
 Version 1.9.4
 Changed cumulative Hours rested to display as a conventionally rounded whole number while retaining the exact save-backed minute total.
 Kept ConfigSchemaVersion at 13 because this changes only panel formatting and no setting, default, or saved statistic.

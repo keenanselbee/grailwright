@@ -2,13 +2,15 @@
   "id": "GrailFloatingText",
   "displayName": "Grail Floating Text",
   "packageName": "GrailFloatingText",
-  "version": "2.6.3",
+  "version": "2.7.0",
   "pluginGuid": "ks.tgfoa.grail-floating-text",
   "dll": "GrailFloatingText.dll",
   "sourceFiles": [
     "src/GrailFloatingText.cs",
     "src/ConsumableNotifications.cs",
     "src/QuickWheelPanel.cs",
+    "src/OnceEventLedger.cs",
+    "src/OnceEvents.cs",
     "../../tools/shared/GrailFloatingTextLoadErrorNotifier.cs",
     "../../tools/shared/ConfigPreviousSettingsRecovery.cs"
   ],

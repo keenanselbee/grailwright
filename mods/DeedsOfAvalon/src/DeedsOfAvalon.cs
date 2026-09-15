@@ -45,9 +45,9 @@ using UnityEngine;
 [assembly: AssemblyDescription("Save-bounded character statistics and menu presentation for Tainted Grail: The Fall of Avalon")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Deeds of Avalon")]
-[assembly: AssemblyVersion("1.9.4.0")]
-[assembly: AssemblyFileVersion("1.9.4.0")]
-[assembly: AssemblyInformationalVersion("1.9.4")]
+[assembly: AssemblyVersion("1.9.5.0")]
+[assembly: AssemblyFileVersion("1.9.5.0")]
+[assembly: AssemblyInformationalVersion("1.9.5")]
 
 namespace DeedsOfAvalon
 {
@@ -189,7 +189,7 @@ namespace DeedsOfAvalon
     {
         public const string PluginGuid = "ks.tgfoa.deeds-of-avalon";
         public const string PluginName = "Deeds of Avalon";
-        public const string PluginVersion = "1.9.4";
+        public const string PluginVersion = "1.9.5";
         private const string MemoryContext = "DeedsOfAvalon";
         private const string GftPluginGuid = "ks.tgfoa.grail-floating-text";
         private const string GloriousUiPluginGuid = "ks.tgfoa.glorious-ui";
@@ -305,6 +305,52 @@ namespace DeedsOfAvalon
         private ConfigEntry<bool> _showSoulAndServiceStatistics;
         private ConfigEntry<SoulAndServiceStatisticsMode>
             _soulAndServiceStatisticsMode;
+        private ConfigEntry<bool> _showCharacterName;
+        private ConfigEntry<bool> _showLevel;
+        private ConfigEntry<bool> _showExperience;
+        private ConfigEntry<bool> _showHealth;
+        private ConfigEntry<bool> _showMana;
+        private ConfigEntry<bool> _showStamina;
+        private ConfigEntry<bool> _showEtherealCobweb;
+        private ConfigEntry<bool> _showGold;
+        private ConfigEntry<bool> _showEncumbrance;
+        private ConfigEntry<bool> _showAttributePoints;
+        private ConfigEntry<bool> _showSkillPoints;
+        private ConfigEntry<bool> _showCatalystPoints;
+        private ConfigEntry<bool> _showArthurMemories;
+        private ConfigEntry<bool> _showWyrdWhispers;
+        private ConfigEntry<bool> _showWyrdnightsSurvived;
+        private ConfigEntry<bool> _showQuestsCompleted;
+        private ConfigEntry<bool> _showLocationsDiscovered;
+        private ConfigEntry<bool> _showRecipesLearned;
+        private ConfigEntry<bool> _showItemsCrafted;
+        private ConfigEntry<bool> _showTotalGoldEarned;
+        private ConfigEntry<bool> _showFoodEaten;
+        private ConfigEntry<bool> _showPotionsUsed;
+        private ConfigEntry<bool> _showFishCaught;
+        private ConfigEntry<bool> _showCrimesCommitted;
+        private ConfigEntry<bool> _showLocksPicked;
+        private ConfigEntry<bool> _showItemsPickpocketed;
+        private ConfigEntry<bool> _showActiveBounty;
+        private ConfigEntry<bool> _showHighestBounty;
+        private ConfigEntry<bool> _showHoursRested;
+        private ConfigEntry<bool> _showDeaths;
+        private ConfigEntry<bool> _showBloodEssence;
+        private ConfigEntry<bool> _showBloodPower;
+        private ConfigEntry<bool> _showCorpsesDrained;
+        private ConfigEntry<bool> _showMeagerCorpses;
+        private ConfigEntry<bool> _showWorthyCorpses;
+        private ConfigEntry<bool> _showPotentCorpses;
+        private ConfigEntry<bool> _showPrimeCorpses;
+        private ConfigEntry<bool> _showSoulVigor;
+        private ConfigEntry<bool> _showNecromanticPower;
+        private ConfigEntry<bool> _showCorpsesHarvested;
+        private ConfigEntry<bool> _showMeagerHarvests;
+        private ConfigEntry<bool> _showWorthyHarvests;
+        private ConfigEntry<bool> _showPotentHarvests;
+        private ConfigEntry<bool> _showPrimeHarvests;
+        private ConfigEntry<bool> _showFoesDefeated;
+        private ConfigEntryBase[] _panelContentSettings;
         private ConfigEntry<bool> _diagnostics;
         private Grailwright.Shared.ConfigRecoveryCustomizationProfile _pendingConfigRecoveryProfile;
 
@@ -493,6 +539,103 @@ namespace DeedsOfAvalon
             _showSoulAndServiceStatistics = Config.Bind("Integrations", "ShowSoulAndServiceStatistics", true, ConfigUi("Show Soul Vigor and Necromantic Power plus corpse-harvest statistics in the Grail Floating Text statistics panel.", "Integrations", "Show Soul and Service Statistics", 80, 20));
             _soulAndServiceStatisticsMode = Config.Bind("Integrations", "SoulAndServiceStatisticsMode", SoulAndServiceStatisticsMode.Detailed, ConfigUi("Choose Simple for Soul Vigor and Necromantic Power plus the total Corpses Harvested row, or Detailed for the progression row plus Meager, Worthy, Potent, and Prime harvest rows. The total and tiers are never shown together.", "Integrations", "Soul and Service Statistics Mode", 80, 30));
             _diagnostics = Config.Bind("Diagnostics", "Diagnostics", false, ConfigUi("Log event binding, panel integration, save export, and compatibility details.", "Diagnostics", "Diagnostics", 90, 0));
+            _showCharacterName = Config.Bind("Character Summary", "ShowCharacterName", true, ConfigUi("Show Character Name in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Character Summary", "Show Character Name", 71, 0));
+            _showLevel = Config.Bind("Character Summary", "ShowLevel", true, ConfigUi("Show Level in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Character Summary", "Show Level", 71, 10));
+            _showExperience = Config.Bind("Character Summary", "ShowExperience", true, ConfigUi("Show Experience in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Character Summary", "Show Experience", 71, 20));
+            _showHealth = Config.Bind("Character Summary", "ShowHealth", true, ConfigUi("Show Health in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Character Summary", "Show Health", 71, 30));
+            _showMana = Config.Bind("Character Summary", "ShowMana", true, ConfigUi("Show Mana in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Character Summary", "Show Mana", 71, 40));
+            _showStamina = Config.Bind("Character Summary", "ShowStamina", true, ConfigUi("Show Stamina in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Character Summary", "Show Stamina", 71, 50));
+            _showEtherealCobweb = Config.Bind("Character Summary", "ShowEtherealCobweb", true, ConfigUi("Show Ethereal Cobweb in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Character Summary", "Show Ethereal Cobweb", 71, 60));
+            _showGold = Config.Bind("Character Summary", "ShowGold", true, ConfigUi("Show Gold in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Character Summary", "Show Gold", 71, 70));
+            _showEncumbrance = Config.Bind("Character Summary", "ShowEncumbrance", true, ConfigUi("Show Encumbrance in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Character Summary", "Show Encumbrance", 71, 80));
+            _showAttributePoints = Config.Bind("Character Summary", "ShowAttributePoints", true, ConfigUi("Show Attribute Points in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Character Summary", "Show Attribute Points", 71, 90));
+            _showSkillPoints = Config.Bind("Character Summary", "ShowSkillPoints", true, ConfigUi("Show Skill Points in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Character Summary", "Show Skill Points", 71, 100));
+            _showCatalystPoints = Config.Bind("Character Summary", "ShowCatalystPoints", true, ConfigUi("Show Catalyst Points in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Character Summary", "Show Catalyst Points", 71, 110));
+            _showArthurMemories = Config.Bind("Character Summary", "ShowArthurMemories", true, ConfigUi("Show Arthur Memories in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Character Summary", "Show Arthur Memories", 71, 120));
+            _showWyrdWhispers = Config.Bind("Character Summary", "ShowWyrdWhispers", true, ConfigUi("Show Wyrd Whispers in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Character Summary", "Show Wyrd Whispers", 71, 130));
+            _showWyrdnightsSurvived = Config.Bind("Deeds", "ShowWyrdnightsSurvived", true, ConfigUi("Show Wyrdnights Survived in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Deeds", "Show Wyrdnights Survived", 72, 0));
+            _showQuestsCompleted = Config.Bind("Deeds", "ShowQuestsCompleted", true, ConfigUi("Show Quests Completed in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Deeds", "Show Quests Completed", 72, 10));
+            _showLocationsDiscovered = Config.Bind("Deeds", "ShowLocationsDiscovered", true, ConfigUi("Show Locations Discovered in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Deeds", "Show Locations Discovered", 72, 20));
+            _showRecipesLearned = Config.Bind("Deeds", "ShowRecipesLearned", true, ConfigUi("Show Recipes Learned in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Deeds", "Show Recipes Learned", 72, 30));
+            _showItemsCrafted = Config.Bind("Deeds", "ShowItemsCrafted", true, ConfigUi("Show Items Crafted in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Deeds", "Show Items Crafted", 72, 40));
+            _showTotalGoldEarned = Config.Bind("Deeds", "ShowTotalGoldEarned", true, ConfigUi("Show Total Gold Earned in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Deeds", "Show Total Gold Earned", 72, 50));
+            _showFoodEaten = Config.Bind("Deeds", "ShowFoodEaten", true, ConfigUi("Show Food Eaten in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Deeds", "Show Food Eaten", 72, 60));
+            _showPotionsUsed = Config.Bind("Deeds", "ShowPotionsUsed", true, ConfigUi("Show Potions Used in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Deeds", "Show Potions Used", 72, 70));
+            _showFishCaught = Config.Bind("Deeds", "ShowFishCaught", true, ConfigUi("Show Fish Caught in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Deeds", "Show Fish Caught", 72, 80));
+            _showCrimesCommitted = Config.Bind("Deeds", "ShowCrimesCommitted", true, ConfigUi("Show Crimes Committed in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Deeds", "Show Crimes Committed", 72, 90));
+            _showLocksPicked = Config.Bind("Deeds", "ShowLocksPicked", true, ConfigUi("Show Locks Picked in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Deeds", "Show Locks Picked", 72, 100));
+            _showItemsPickpocketed = Config.Bind("Deeds", "ShowItemsPickpocketed", true, ConfigUi("Show Items Pickpocketed in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Deeds", "Show Items Pickpocketed", 72, 110));
+            _showActiveBounty = Config.Bind("Deeds", "ShowActiveBounty", true, ConfigUi("Show Active Bounty in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Deeds", "Show Active Bounty", 72, 120));
+            _showHighestBounty = Config.Bind("Deeds", "ShowHighestBounty", true, ConfigUi("Show Highest Bounty in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Deeds", "Show Highest Bounty", 72, 130));
+            _showHoursRested = Config.Bind("Deeds", "ShowHoursRested", true, ConfigUi("Show Hours Rested in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Deeds", "Show Hours Rested", 72, 140));
+            _showDeaths = Config.Bind("Deeds", "ShowDeaths", true, ConfigUi("Show Deaths in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Deeds", "Show Deaths", 72, 150));
+            _showBloodEssence = Config.Bind("Blood Magic Display", "ShowBloodEssence", true, ConfigUi("Show Blood Essence in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Blood Magic Display", "Show Blood Essence", 81, 0));
+            _showBloodPower = Config.Bind("Blood Magic Display", "ShowBloodPower", true, ConfigUi("Show Blood Power in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Blood Magic Display", "Show Blood Power", 81, 10));
+            _showCorpsesDrained = Config.Bind("Blood Magic Display", "ShowCorpsesDrained", true, ConfigUi("Show Corpses Drained in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export. Applies in Simple mode.", "Blood Magic Display", "Show Corpses Drained", 81, 20));
+            _showMeagerCorpses = Config.Bind("Blood Magic Display", "ShowMeagerCorpses", true, ConfigUi("Show Meager Corpses in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export. Applies in Detailed mode.", "Blood Magic Display", "Show Meager Corpses", 81, 30));
+            _showWorthyCorpses = Config.Bind("Blood Magic Display", "ShowWorthyCorpses", true, ConfigUi("Show Worthy Corpses in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export. Applies in Detailed mode.", "Blood Magic Display", "Show Worthy Corpses", 81, 40));
+            _showPotentCorpses = Config.Bind("Blood Magic Display", "ShowPotentCorpses", true, ConfigUi("Show Potent Corpses in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export. Applies in Detailed mode.", "Blood Magic Display", "Show Potent Corpses", 81, 50));
+            _showPrimeCorpses = Config.Bind("Blood Magic Display", "ShowPrimeCorpses", true, ConfigUi("Show Prime Corpses in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export. Applies in Detailed mode.", "Blood Magic Display", "Show Prime Corpses", 81, 60));
+            _showSoulVigor = Config.Bind("Soul and Service Display", "ShowSoulVigor", true, ConfigUi("Show Soul Vigor in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Soul and Service Display", "Show Soul Vigor", 82, 0));
+            _showNecromanticPower = Config.Bind("Soul and Service Display", "ShowNecromanticPower", true, ConfigUi("Show Necromantic Power in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Soul and Service Display", "Show Necromantic Power", 82, 10));
+            _showCorpsesHarvested = Config.Bind("Soul and Service Display", "ShowCorpsesHarvested", true, ConfigUi("Show Corpses Harvested in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export. Applies in Simple mode.", "Soul and Service Display", "Show Corpses Harvested", 82, 20));
+            _showMeagerHarvests = Config.Bind("Soul and Service Display", "ShowMeagerHarvests", true, ConfigUi("Show Meager Harvests in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export. Applies in Detailed mode.", "Soul and Service Display", "Show Meager Harvests", 82, 30));
+            _showWorthyHarvests = Config.Bind("Soul and Service Display", "ShowWorthyHarvests", true, ConfigUi("Show Worthy Harvests in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export. Applies in Detailed mode.", "Soul and Service Display", "Show Worthy Harvests", 82, 40));
+            _showPotentHarvests = Config.Bind("Soul and Service Display", "ShowPotentHarvests", true, ConfigUi("Show Potent Harvests in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export. Applies in Detailed mode.", "Soul and Service Display", "Show Potent Harvests", 82, 50));
+            _showPrimeHarvests = Config.Bind("Soul and Service Display", "ShowPrimeHarvests", true, ConfigUi("Show Prime Harvests in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export. Applies in Detailed mode.", "Soul and Service Display", "Show Prime Harvests", 82, 60));
+            _showFoesDefeated = Config.Bind("Foes Defeated", "ShowFoesDefeated", true, ConfigUi("Show Foes Defeated in the statistics panel. Hiding this display does not stop tracking, saving, or JSON export.", "Foes Defeated", "Show Foes Defeated", 73, 0));
+            _panelContentSettings = new ConfigEntryBase[]
+            {
+                _showCharacterName,
+                _showLevel,
+                _showExperience,
+                _showHealth,
+                _showMana,
+                _showStamina,
+                _showEtherealCobweb,
+                _showGold,
+                _showEncumbrance,
+                _showAttributePoints,
+                _showSkillPoints,
+                _showCatalystPoints,
+                _showArthurMemories,
+                _showWyrdWhispers,
+                _showWyrdnightsSurvived,
+                _showQuestsCompleted,
+                _showLocationsDiscovered,
+                _showRecipesLearned,
+                _showItemsCrafted,
+                _showTotalGoldEarned,
+                _showFoodEaten,
+                _showPotionsUsed,
+                _showFishCaught,
+                _showCrimesCommitted,
+                _showLocksPicked,
+                _showItemsPickpocketed,
+                _showActiveBounty,
+                _showHighestBounty,
+                _showHoursRested,
+                _showDeaths,
+                _showBloodEssence,
+                _showBloodPower,
+                _showCorpsesDrained,
+                _showMeagerCorpses,
+                _showWorthyCorpses,
+                _showPotentCorpses,
+                _showPrimeCorpses,
+                _showSoulVigor,
+                _showNecromanticPower,
+                _showCorpsesHarvested,
+                _showMeagerHarvests,
+                _showWorthyHarvests,
+                _showPotentHarvests,
+                _showPrimeHarvests,
+                _showFoesDefeated,
+                _showBloodMagicStatistics, _bloodMagicStatisticsMode,
+                _showSoulAndServiceStatistics, _soulAndServiceStatisticsMode,
+                _maximumDeedRows, _maximumWeaponRows, _maximumMagicRows,
+                _weaponStatisticsMode, _sortFoesByKillCount, _showCollapsedRows, _diagnostics
+            };
             RestorePreservedConfigValues();
             Grailwright.Shared.ConfigPreviousSettingsRecovery.Bind(Config, Logger, PluginName, ConfigSchemaVersion, ConfigRecoveryBaselineSchema, ConfigRecoveryKeepCurrentDefaultRules, ConfigRecoveryPermanentExclusions);
             Config.Save();
@@ -607,6 +750,51 @@ namespace DeedsOfAvalon
             RestorePreserved(_bloodMagicStatisticsMode, ref restoredCount, ref clampedCount);
             RestorePreserved(_showSoulAndServiceStatistics, ref restoredCount, ref clampedCount);
             RestorePreserved(_soulAndServiceStatisticsMode, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showCharacterName, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showLevel, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showExperience, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showHealth, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showMana, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showStamina, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showEtherealCobweb, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showGold, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showEncumbrance, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showAttributePoints, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showSkillPoints, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showCatalystPoints, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showArthurMemories, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showWyrdWhispers, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showWyrdnightsSurvived, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showQuestsCompleted, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showLocationsDiscovered, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showRecipesLearned, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showItemsCrafted, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showTotalGoldEarned, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showFoodEaten, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showPotionsUsed, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showFishCaught, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showCrimesCommitted, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showLocksPicked, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showItemsPickpocketed, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showActiveBounty, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showHighestBounty, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showHoursRested, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showDeaths, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showBloodEssence, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showBloodPower, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showCorpsesDrained, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showMeagerCorpses, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showWorthyCorpses, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showPotentCorpses, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showPrimeCorpses, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showSoulVigor, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showNecromanticPower, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showCorpsesHarvested, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showMeagerHarvests, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showWorthyHarvests, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showPotentHarvests, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showPrimeHarvests, ref restoredCount, ref clampedCount);
+            RestorePreserved(_showFoesDefeated, ref restoredCount, ref clampedCount);
             RestorePreserved(_diagnostics, ref restoredCount, ref clampedCount);
 
             Logger.LogInfo(
@@ -1531,7 +1719,7 @@ namespace DeedsOfAvalon
                 && IsLoadingScreenVisible();
             PanelContent content = null;
             if (loadingScreenVisible
-                && _loadingPanelContent != null
+                && !string.IsNullOrWhiteSpace(_loadingPanelSlotId)
                 && !_loadingGameplayDeserialized)
             {
                 content = _loadingPanelContent;
@@ -1562,8 +1750,10 @@ namespace DeedsOfAvalon
                 }
             }
 
-            if (content == null || !ResolveGftApi() || !EnsureGftIconsRegistered())
+            if (content == null || !string.Equals(content.DisplaySignature, DisplaySettingsSignature(), StringComparison.Ordinal)
+                || !ResolveGftApi() || !EnsureGftIconsRegistered())
             {
+                ClearGftPanel();
                 return;
             }
             PublishPanel(content);
@@ -1577,47 +1767,50 @@ namespace DeedsOfAvalon
 
             List<PanelRow> deeds = BuildDeedRows(facts);
             LimitDeedRows(deeds, _maximumDeedRows.Value);
-            deeds.Insert(0, new PanelRow(
-                "HP: " + Math.Max(0, hero.Health.ModifiedInt).ToString("N0", CultureInfo.InvariantCulture)
-                    + "   MP: " + Math.Max(0, hero.Mana.ModifiedInt).ToString("N0", CultureInfo.InvariantCulture)
-                    + "   SP: " + Math.Max(0, hero.Stamina.ModifiedInt).ToString("N0", CultureInfo.InvariantCulture),
-                string.Empty,
-                "White",
-                0));
-            string[] resourceTexts =
+            List<string> vitalTexts = new List<string>();
+            if (_showHealth.Value) vitalTexts.Add("HP: " + Math.Max(0, hero.Health.ModifiedInt).ToString("N0", CultureInfo.InvariantCulture));
+            if (_showMana.Value) vitalTexts.Add("MP: " + Math.Max(0, hero.Mana.ModifiedInt).ToString("N0", CultureInfo.InvariantCulture));
+            if (_showStamina.Value) vitalTexts.Add("SP: " + Math.Max(0, hero.Stamina.ModifiedInt).ToString("N0", CultureInfo.InvariantCulture));
+            int leftSummaryRowCount = 0;
+            if (vitalTexts.Count > 0)
             {
-                Math.Max(0, hero.Cobweb.ModifiedInt).ToString(CultureInfo.InvariantCulture),
-                Math.Max(0, hero.Wealth.ModifiedInt).ToString(CultureInfo.InvariantCulture),
-                Mathf.CeilToInt(Math.Max(0.0f, hero.HeroItems.CurrentWeight)).ToString(CultureInfo.InvariantCulture)
-                    + "/"
-                    + Math.Max(0, hero.HeroStats.EncumbranceLimit.ModifiedInt).ToString(CultureInfo.InvariantCulture)
-                    + " kg"
-            };
-            string[] resourceIconIds = { "deeds-cobweb", "deeds-gold", "deeds-encumbrance" };
-            string[] resourceStyles = { "Pale", "Pale", "Pale" };
-            int leftSummaryRowCount = 1;
+                deeds.Insert(leftSummaryRowCount++, new PanelRow(string.Join("   ", vitalTexts.ToArray()), string.Empty, "White", 0));
+            }
+            List<PanelRow> resources = new List<PanelRow>();
+            if (_showEtherealCobweb.Value) resources.Add(new PanelRow(Math.Max(0, hero.Cobweb.ModifiedInt).ToString(CultureInfo.InvariantCulture), "deeds-cobweb", "Pale", 0));
+            if (_showGold.Value) resources.Add(new PanelRow(Math.Max(0, hero.Wealth.ModifiedInt).ToString(CultureInfo.InvariantCulture), "deeds-gold", "Pale", 0));
+            if (_showEncumbrance.Value)
+            {
+                resources.Add(new PanelRow(
+                    Mathf.CeilToInt(Math.Max(0.0f, hero.HeroItems.CurrentWeight)).ToString(CultureInfo.InvariantCulture)
+                        + "/" + Math.Max(0, hero.HeroStats.EncumbranceLimit.ModifiedInt).ToString(CultureInfo.InvariantCulture) + " kg",
+                    "deeds-encumbrance", "Pale", 0));
+            }
+            string[] resourceTexts = Texts(resources);
+            string[] resourceIconIds = Icons(resources);
+            string[] resourceStyles = Styles(resources);
             List<string> availablePoints = new List<string>(4);
             int attributePoints = Math.Max(0, hero.Development.BaseStatPoints.ModifiedInt);
-            if (attributePoints > 0)
+            if (_showAttributePoints.Value && attributePoints > 0)
             {
                 availablePoints.Add("Attribute: " + attributePoints.ToString("N0", CultureInfo.InvariantCulture));
             }
             int skillPoints = Math.Max(0, hero.Development.TalentPoints.ModifiedInt);
-            if (skillPoints > 0
+            if (_showSkillPoints.Value && skillPoints > 0
                 && HeroPointsHelper.OwnedPoints(HeroStatType.TalentPoints)
                     < HeroPointsHelper.MaxPoints(HeroStatType.TalentPoints))
             {
                 availablePoints.Add("Skill: " + skillPoints.ToString("N0", CultureInfo.InvariantCulture));
             }
             int catalystPoints = Math.Max(0, hero.Stat(HeroStatType.CatalystTalentPoints).ModifiedInt);
-            if (catalystPoints > 0
+            if (_showCatalystPoints.Value && catalystPoints > 0
                 && HeroPointsHelper.OwnedPoints(HeroStatType.CatalystTalentPoints)
                     < HeroPointsHelper.MaxPoints(HeroStatType.CatalystTalentPoints))
             {
                 availablePoints.Add("Catalyst: " + catalystPoints.ToString("N0", CultureInfo.InvariantCulture));
             }
             int arthurMemories = Math.Max(0, hero.Stat(HeroStatType.WyrdMemoryShards).ModifiedInt);
-            if (arthurMemories > 0
+            if (_showArthurMemories.Value && arthurMemories > 0
                 && WyrdArthurUI.IsViewAvailable()
                 && HeroPointsHelper.OwnedPoints(HeroStatType.WyrdMemoryShards)
                     < HeroPointsHelper.MaxPoints(HeroStatType.WyrdMemoryShards))
@@ -1633,7 +1826,7 @@ namespace DeedsOfAvalon
                     0));
             }
             int wyrdWhispers = Math.Max(0, hero.Stat(HeroStatType.WyrdWhispers).ModifiedInt);
-            if (wyrdWhispers > 0 && IsWyrdWhispersReminderVisible())
+            if (_showWyrdWhispers.Value && wyrdWhispers > 0 && IsWyrdWhispersReminderVisible())
             {
                 deeds.Insert(leftSummaryRowCount++, new PanelRow(
                     "Wyrd Whispers: " + wyrdWhispers.ToString("N0", CultureInfo.InvariantCulture),
@@ -1641,12 +1834,15 @@ namespace DeedsOfAvalon
                     "Wyrd",
                     wyrdWhispers));
             }
-            int deaths = Math.Max(0, facts.Get("deeds.deaths", 0));
-            deeds.Add(new PanelRow(
-                "Deaths: " + deaths.ToString("N0", CultureInfo.InvariantCulture),
-                "skull",
-                "Pale",
-                deaths));
+            if (_showDeaths.Value)
+            {
+                int deaths = Math.Max(0, facts.Get("deeds.deaths", 0));
+                deeds.Add(new PanelRow(
+                    "Deaths: " + deaths.ToString("N0", CultureInfo.InvariantCulture),
+                    "skull",
+                    "Pale",
+                    deaths));
+            }
             List<PanelRow> weaponRows = BuildWeaponRows(facts);
             LimitCountRows(weaponRows, _maximumWeaponRows.Value, "Other", "Red", "combat");
             List<PanelRow> magicRows = BuildMagicRows(facts);
@@ -1681,9 +1877,14 @@ namespace DeedsOfAvalon
                 });
             }
 
-            string leftSubtitle = "Level: " + DisplayInteger("Level", hero.Level.ModifiedInt).ToString(CultureInfo.InvariantCulture)
-                + "   XP: " + DisplayInteger("XP", hero.HeroStats.XP.ModifiedInt).ToString("N0", CultureInfo.InvariantCulture)
-                + " / " + DisplayInteger("XP for next level", hero.HeroStats.XPForNextLevel.ModifiedInt).ToString("N0", CultureInfo.InvariantCulture);
+            List<string> subtitleParts = new List<string>();
+            if (_showLevel.Value) subtitleParts.Add("Level: " + DisplayInteger("Level", hero.Level.ModifiedInt).ToString(CultureInfo.InvariantCulture));
+            if (_showExperience.Value)
+            {
+                subtitleParts.Add("XP: " + DisplayInteger("XP", hero.HeroStats.XP.ModifiedInt).ToString("N0", CultureInfo.InvariantCulture)
+                    + " / " + DisplayInteger("XP for next level", hero.HeroStats.XPForNextLevel.ModifiedInt).ToString("N0", CultureInfo.InvariantCulture));
+            }
+            string leftSubtitle = string.Join("   ", subtitleParts.ToArray());
             int totalFoes = Math.Max(0, facts.Get("foes.total", 0));
             if (DiagnosticPreviewEnabled())
             {
@@ -1699,7 +1900,8 @@ namespace DeedsOfAvalon
                 : hero.Name.Trim().ToUpperInvariant();
             return new PanelContent
             {
-                LeftTitle = characterName,
+                DisplaySignature = DisplaySettingsSignature(),
+                LeftTitle = _showCharacterName.Value && (deeds.Count > 0 || resources.Count > 0 || leftSubtitle.Length > 0) ? characterName : string.Empty,
                 LeftSubtitle = leftSubtitle,
                 LeftTexts = Texts(deeds),
                 LeftIconIds = Icons(deeds),
@@ -1708,21 +1910,46 @@ namespace DeedsOfAvalon
                 LeftResourceIconIds = resourceIconIds,
                 LeftResourceStyles = resourceStyles,
                 LeftSummaryRowCount = leftSummaryRowCount,
-                RightTitle = "FOES DEFEATED",
-                RightSubtitle = rightSubtitle,
-                RightTexts = Texts(foes),
-                RightIconIds = Icons(foes),
-                RightStyles = Styles(foes)
+                RightTitle = _showFoesDefeated.Value ? "FOES DEFEATED" : string.Empty,
+                RightSubtitle = _showFoesDefeated.Value ? rightSubtitle : string.Empty,
+                RightTexts = _showFoesDefeated.Value ? Texts(foes) : new string[0],
+                RightIconIds = _showFoesDefeated.Value ? Icons(foes) : new string[0],
+                RightStyles = _showFoesDefeated.Value ? Styles(foes) : new string[0]
             };
+        }
+
+        private string DisplaySettingsSignature()
+        {
+            StringBuilder signature = new StringBuilder("display-v1");
+            foreach (ConfigEntryBase setting in _panelContentSettings)
+            {
+                signature.Append('|').Append(setting.GetSerializedValue());
+            }
+            return signature.ToString();
         }
 
         private void PublishPanel(PanelContent content)
         {
+            bool hasLeft = content.LeftTexts.Length > 0 || content.LeftResourceTexts.Length > 0
+                || !string.IsNullOrEmpty(content.LeftTitle) || !string.IsNullOrEmpty(content.LeftSubtitle);
+            bool hasRight = content.RightTexts.Length > 0
+                || !string.IsNullOrEmpty(content.RightTitle) || !string.IsNullOrEmpty(content.RightSubtitle);
+            if (!hasLeft && !hasRight)
+            {
+                ClearGftPanel();
+                return;
+            }
             int leftRowCount = content.LeftTexts.Length
                 + (content.LeftResourceTexts.Length > 0 ? 1 : 0);
             float resolutionScale = Mathf.Min(1.0f, Math.Max(1.0f, Screen.height) / ReferenceScreenHeight);
-            float leftPanelHeight = PanelHeaderHeight + leftRowCount * PanelRowHeight;
-            float rightPanelHeight = PanelHeaderHeight + content.RightTexts.Length * PanelRowHeight;
+            float leftPanelHeight = hasLeft
+                ? (string.IsNullOrEmpty(content.LeftTitle) ? 0.0f : 29.0f)
+                    + (string.IsNullOrEmpty(content.LeftSubtitle) ? 0.0f : 24.0f)
+                    + 13.0f + leftRowCount * PanelRowHeight
+                    + ((content.LeftSummaryRowCount > 0 || content.LeftResourceTexts.Length > 0)
+                        && content.LeftSummaryRowCount < content.LeftTexts.Length ? 6.0f : 0.0f)
+                : 0.0f;
+            float rightPanelHeight = hasRight ? PanelHeaderHeight + content.RightTexts.Length * PanelRowHeight : 0.0f;
             float unscaledPanelHeight = Math.Max(leftPanelHeight, rightPanelHeight);
             float availableScreenHeight = Math.Max(1.0f, Screen.height - 64.0f * resolutionScale);
             float fitScale = availableScreenHeight / Math.Max(1.0f, unscaledPanelHeight);
@@ -1788,21 +2015,48 @@ namespace DeedsOfAvalon
         private List<PanelRow> BuildDeedRows(ContextualFacts facts)
         {
             List<PanelRow> rows = new List<PanelRow>();
-            AddRow(rows, facts.Get("deeds.wyrdnights_survived", 0), "Wyrdnights survived", "wyrd", "Wyrd");
-            AddRow(rows, facts.Get("deeds.quests_completed", 0), "Quests completed", "reward", "Gold");
-            AddRow(rows, facts.Get("deeds.locations_discovered", 0), "Locations discovered", "location", "Gold");
-            AddRow(rows, facts.Get("deeds.recipes_learned", 0), "Recipes learned", "recipe", "Gold");
-            AddRow(rows, facts.Get("deeds.items_crafted", 0), "Items crafted", "craft", "Gold");
+            if (_showWyrdnightsSurvived.Value)
+            {
+                AddRow(rows, facts.Get("deeds.wyrdnights_survived", 0), "Wyrdnights survived", "wyrd", "Wyrd");
+            }
+            if (_showQuestsCompleted.Value)
+            {
+                AddRow(rows, facts.Get("deeds.quests_completed", 0), "Quests completed", "reward", "Gold");
+            }
+            if (_showLocationsDiscovered.Value)
+            {
+                AddRow(rows, facts.Get("deeds.locations_discovered", 0), "Locations discovered", "location", "Gold");
+            }
+            if (_showRecipesLearned.Value)
+            {
+                AddRow(rows, facts.Get("deeds.recipes_learned", 0), "Recipes learned", "recipe", "Gold");
+            }
+            if (_showItemsCrafted.Value)
+            {
+                AddRow(rows, facts.Get("deeds.items_crafted", 0), "Items crafted", "craft", "Gold");
+            }
             int totalGoldEarned = Math.Max(0, facts.Get("deeds.total_gold_earned", 0));
-            AddRow(
-                rows,
-                totalGoldEarned,
-                "Total gold earned",
-                GoldEarnedIcon(DisplayInteger("Total gold earned", totalGoldEarned)),
-                "Gold");
-            AddRow(rows, facts.Get("deeds.food_eaten", 0), "Food eaten", "food", "Orange");
-            AddRow(rows, facts.Get("deeds.potions_used", 0), "Potions used", "potion", "Blue");
-            AddRow(rows, facts.Get("deeds.fishes_caught", 0), "Fish caught", "fish", "Cyan");
+            if (_showTotalGoldEarned.Value)
+            {
+                AddRow(
+                    rows,
+                    totalGoldEarned,
+                    "Total gold earned",
+                    GoldEarnedIcon(DisplayInteger("Total gold earned", totalGoldEarned)),
+                    "Gold");
+            }
+            if (_showFoodEaten.Value)
+            {
+                AddRow(rows, facts.Get("deeds.food_eaten", 0), "Food eaten", "food", "Orange");
+            }
+            if (_showPotionsUsed.Value)
+            {
+                AddRow(rows, facts.Get("deeds.potions_used", 0), "Potions used", "potion", "Blue");
+            }
+            if (_showFishCaught.Value)
+            {
+                AddRow(rows, facts.Get("deeds.fishes_caught", 0), "Fish caught", "fish", "Cyan");
+            }
             if (_showBloodMagicStatistics.Value)
             {
                 int bloodEssence = Math.Max(0, Mathf.RoundToInt(facts.Get("blood.essence", 0.0f)));
@@ -1810,22 +2064,42 @@ namespace DeedsOfAvalon
                 int displayedBloodEssence = DisplayInteger("Blood Essence", bloodEssence);
                 int displayedBloodPower = DisplayInteger("Blood Power", bloodPower);
                 string corpseIcon = CorpseTierIcon(facts);
-                rows.Add(new PanelRow(
-                    "Blood Essence: " + displayedBloodEssence.ToString("N0", CultureInfo.InvariantCulture)
-                        + " (" + displayedBloodPower.ToString("N0", CultureInfo.InvariantCulture) + ")",
-                    "magic_blood",
-                    "Red",
-                    displayedBloodEssence));
+                if (_showBloodEssence.Value)
+                {
+                    rows.Add(new PanelRow(
+                        "Blood Essence: " + displayedBloodEssence.ToString("N0", CultureInfo.InvariantCulture)
+                            + (_showBloodPower.Value ? " (" + displayedBloodPower.ToString("N0", CultureInfo.InvariantCulture) + ")" : string.Empty),
+                        "magic_blood", "Red", displayedBloodEssence));
+                }
+                else if (_showBloodPower.Value)
+                {
+                    rows.Add(new PanelRow("Blood Power: " + displayedBloodPower.ToString("N0", CultureInfo.InvariantCulture), "magic_blood", "Red", displayedBloodPower));
+                }
                 if (_bloodMagicStatisticsMode.Value == BloodMagicStatisticsMode.Simple)
                 {
-                    AddRow(rows, facts.Get("blood.corpses_drained.total", 0), "Corpses Drained", corpseIcon, "Red");
+                    if (_showCorpsesDrained.Value)
+                    {
+                        AddRow(rows, facts.Get("blood.corpses_drained.total", 0), "Corpses Drained", corpseIcon, "Red");
+                    }
                 }
                 else
                 {
-                    AddRow(rows, facts.Get("blood.corpses_drained.meager", 0), "Meager corpses", "corpse_meager", "Red");
-                    AddRow(rows, facts.Get("blood.corpses_drained.worthy", 0), "Worthy corpses", "corpse_worthy", "Red");
-                    AddRow(rows, facts.Get("blood.corpses_drained.potent", 0), "Potent corpses", "corpse_potent", "Red");
-                    AddRow(rows, facts.Get("blood.corpses_drained.prime", 0), "Prime corpses", "corpse_prime", "Red");
+                    if (_showMeagerCorpses.Value)
+                    {
+                        AddRow(rows, facts.Get("blood.corpses_drained.meager", 0), "Meager corpses", "corpse_meager", "Red");
+                    }
+                    if (_showWorthyCorpses.Value)
+                    {
+                        AddRow(rows, facts.Get("blood.corpses_drained.worthy", 0), "Worthy corpses", "corpse_worthy", "Red");
+                    }
+                    if (_showPotentCorpses.Value)
+                    {
+                        AddRow(rows, facts.Get("blood.corpses_drained.potent", 0), "Potent corpses", "corpse_potent", "Red");
+                    }
+                    if (_showPrimeCorpses.Value)
+                    {
+                        AddRow(rows, facts.Get("blood.corpses_drained.prime", 0), "Prime corpses", "corpse_prime", "Red");
+                    }
                 }
             }
             if (_showSoulAndServiceStatistics.Value)
@@ -1842,15 +2116,17 @@ namespace DeedsOfAvalon
                 int displayedNecromanticPower = DisplayInteger(
                     "Necromantic Power",
                     necromanticPower);
-                rows.Add(new PanelRow(
-                    "Soul Vigor: "
-                        + displayedSoulVigor.ToString("N0", CultureInfo.InvariantCulture)
-                        + " ("
-                        + displayedNecromanticPower.ToString("N0", CultureInfo.InvariantCulture)
-                        + ")",
-                    "necro",
-                    "Necrotic",
-                    displayedSoulVigor));
+                if (_showSoulVigor.Value)
+                {
+                    rows.Add(new PanelRow(
+                        "Soul Vigor: " + displayedSoulVigor.ToString("N0", CultureInfo.InvariantCulture)
+                            + (_showNecromanticPower.Value ? " (" + displayedNecromanticPower.ToString("N0", CultureInfo.InvariantCulture) + ")" : string.Empty),
+                        "necro", "Necrotic", displayedSoulVigor));
+                }
+                else if (_showNecromanticPower.Value)
+                {
+                    rows.Add(new PanelRow("Necromantic Power: " + displayedNecromanticPower.ToString("N0", CultureInfo.InvariantCulture), "necro", "Necrotic", displayedNecromanticPower));
+                }
                 int meagerHarvests = Math.Max(
                     0,
                     facts.Get("soul.harvests.meager", 0));
@@ -1866,30 +2142,60 @@ namespace DeedsOfAvalon
                 if (_soulAndServiceStatisticsMode.Value
                     == SoulAndServiceStatisticsMode.Simple)
                 {
-                    AddRow(
-                        rows,
-                        SaturatingAdd(
-                            SaturatingAdd(meagerHarvests, worthyHarvests),
-                            SaturatingAdd(potentHarvests, primeHarvests)),
-                        "Corpses Harvested",
-                        "necro",
-                        "Necrotic");
+                    if (_showCorpsesHarvested.Value)
+                    {
+                        AddRow(
+                            rows,
+                            SaturatingAdd(
+                                SaturatingAdd(meagerHarvests, worthyHarvests),
+                                SaturatingAdd(potentHarvests, primeHarvests)),
+                            "Corpses Harvested",
+                            "necro",
+                            "Necrotic");
+                    }
                 }
                 else
                 {
-                    AddRow(rows, meagerHarvests, "Meager harvests", "corpse_meager", "Necrotic");
-                    AddRow(rows, worthyHarvests, "Worthy harvests", "corpse_worthy", "Necrotic");
-                    AddRow(rows, potentHarvests, "Potent harvests", "corpse_potent", "Necrotic");
-                    AddRow(rows, primeHarvests, "Prime harvests", "corpse_prime", "Necrotic");
+                    if (_showMeagerHarvests.Value)
+                    {
+                        AddRow(rows, meagerHarvests, "Meager harvests", "corpse_meager", "Necrotic");
+                    }
+                    if (_showWorthyHarvests.Value)
+                    {
+                        AddRow(rows, worthyHarvests, "Worthy harvests", "corpse_worthy", "Necrotic");
+                    }
+                    if (_showPotentHarvests.Value)
+                    {
+                        AddRow(rows, potentHarvests, "Potent harvests", "corpse_potent", "Necrotic");
+                    }
+                    if (_showPrimeHarvests.Value)
+                    {
+                        AddRow(rows, primeHarvests, "Prime harvests", "corpse_prime", "Necrotic");
+                    }
                 }
             }
-            AddRow(rows, facts.Get("deeds.crimes_committed", 0), "Crimes committed", "crime", "Orange");
-            AddRow(rows, facts.Get("deeds.locks_picked", 0), "Locks picked", "lock", "Orange");
-            AddRow(rows, facts.Get("deeds.items_pickpocketed", 0), "Items pickpocketed", "pickpocket", "Orange");
-            AddRow(rows, Mathf.RoundToInt(facts.Get("bounty.current", 0.0f)), "Active bounty", "crime", "Orange");
-            AddRow(rows, Mathf.RoundToInt(facts.Get("bounty.highest", 0.0f)), "Highest bounty", "crime", "Red");
+            if (_showCrimesCommitted.Value)
+            {
+                AddRow(rows, facts.Get("deeds.crimes_committed", 0), "Crimes committed", "crime", "Orange");
+            }
+            if (_showLocksPicked.Value)
+            {
+                AddRow(rows, facts.Get("deeds.locks_picked", 0), "Locks picked", "lock", "Orange");
+            }
+            if (_showItemsPickpocketed.Value)
+            {
+                AddRow(rows, facts.Get("deeds.items_pickpocketed", 0), "Items pickpocketed", "pickpocket", "Orange");
+            }
+            if (_showActiveBounty.Value)
+            {
+                AddRow(rows, Mathf.RoundToInt(facts.Get("bounty.current", 0.0f)), "Active bounty", "crime", "Orange");
+            }
+            if (_showHighestBounty.Value)
+            {
+                AddRow(rows, Mathf.RoundToInt(facts.Get("bounty.highest", 0.0f)), "Highest bounty", "crime", "Red");
+            }
             int minutes = facts.Get("deeds.minutes_rested", 0);
-            if (minutes > 0 || DiagnosticPreviewEnabled())
+            if (_showHoursRested.Value && (minutes > 0 || DiagnosticPreviewEnabled()))
             {
                 int hours = (int)Math.Round(
                     Math.Max(0, minutes) / 60.0,
@@ -2265,7 +2571,7 @@ namespace DeedsOfAvalon
             Type api = info.Instance.GetType().Assembly.GetType("GrailFloatingText.QuickWheelPanelApi", false);
             if (api == null) return false;
             FieldInfo apiVersionField = api.GetField("ApiVersion", BindingFlags.Public | BindingFlags.Static);
-            if (apiVersionField == null || (int)apiVersionField.GetRawConstantValue() < 15)
+            if (apiVersionField == null || (int)apiVersionField.GetRawConstantValue() < 16)
             {
                 return false;
             }
@@ -2758,6 +3064,11 @@ namespace DeedsOfAvalon
             try
             {
                 SavedPanelCache cache = JsonUtility.FromJson<SavedPanelCache>(File.ReadAllText(path, Encoding.UTF8));
+                if (cache != null && cache.FormatVersion != 3)
+                {
+                    LogDiagnostic("Skipping an older loading-screen statistics cache until live data is restored.");
+                    return;
+                }
                 PanelContent panelContent = PanelContentFromCache(cache);
                 if (cache == null
                     || !string.Equals(cache.SlotId, saveSlot.ID, StringComparison.Ordinal)
@@ -2766,6 +3077,11 @@ namespace DeedsOfAvalon
                     throw new InvalidDataException("The cache does not match the selected save slot or panel format.");
                 }
 
+                if (!string.Equals(panelContent.DisplaySignature, DisplaySettingsSignature(), StringComparison.Ordinal))
+                {
+                    LogDiagnostic("Skipping loading-screen statistics captured with different display settings.");
+                    return;
+                }
                 _loadingPanelContent = panelContent;
                 _loadingGameplayDeserialized = false;
                 LogDiagnostic("Prepared cached loading-screen statistics for save slot " + saveSlot.ID + ".");
@@ -2793,7 +3109,8 @@ namespace DeedsOfAvalon
             {
                 SavedPanelCache cache = new SavedPanelCache
                 {
-                    FormatVersion = 2,
+                    FormatVersion = 3,
+                    DisplaySignature = panelContent.DisplaySignature,
                     SlotId = slotId,
                     WrittenUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
                     LeftTitle = panelContent.LeftTitle,
@@ -2816,6 +3133,7 @@ namespace DeedsOfAvalon
                 PanelContent roundTripPanel = PanelContentFromCache(roundTrip);
                 if (roundTrip == null
                     || !string.Equals(roundTrip.SlotId, slotId, StringComparison.Ordinal)
+                    || !string.Equals(roundTrip.DisplaySignature, panelContent.DisplaySignature, StringComparison.Ordinal)
                     || !IsValidPanelContent(roundTripPanel))
                 {
                     throw new InvalidDataException("The serialized cache failed round-trip validation.");
@@ -2853,6 +3171,7 @@ namespace DeedsOfAvalon
         private static bool IsValidPanelContent(PanelContent content)
         {
             return content != null
+                && !string.IsNullOrEmpty(content.DisplaySignature)
                 && MatchingPanelArrays(content.LeftTexts, content.LeftIconIds, content.LeftStyles, 256)
                 && MatchingPanelArrays(content.LeftResourceTexts, content.LeftResourceIconIds, content.LeftResourceStyles, 16)
                 && MatchingPanelArrays(content.RightTexts, content.RightIconIds, content.RightStyles, 256)
@@ -2862,13 +3181,14 @@ namespace DeedsOfAvalon
 
         private static PanelContent PanelContentFromCache(SavedPanelCache cache)
         {
-            if (cache == null || cache.FormatVersion != 2)
+            if (cache == null || cache.FormatVersion != 3)
             {
                 return null;
             }
 
             return new PanelContent
             {
+                DisplaySignature = cache.DisplaySignature,
                 LeftTitle = cache.LeftTitle,
                 LeftSubtitle = cache.LeftSubtitle,
                 LeftTexts = cache.LeftTexts,
@@ -2996,6 +3316,7 @@ namespace DeedsOfAvalon
             public int FormatVersion;
             public string SlotId;
             public string WrittenUtc;
+            public string DisplaySignature;
             public string LeftTitle;
             public string LeftSubtitle;
             public string[] LeftTexts;
@@ -3015,6 +3336,7 @@ namespace DeedsOfAvalon
         [Serializable]
         private sealed class PanelContent
         {
+            public string DisplaySignature;
             public string LeftTitle;
             public string LeftSubtitle;
             public string[] LeftTexts;

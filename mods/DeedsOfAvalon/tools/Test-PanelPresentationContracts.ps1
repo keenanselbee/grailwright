@@ -14,7 +14,8 @@ $requiredContracts = @(
     'int displayedBloodEssence = DisplayInteger("Blood Essence", bloodEssence);',
     'int displayedBloodPower = DisplayInteger("Blood Power", bloodPower);',
     'case "Blood Power": return 21;',
-    '+ " (" + displayedBloodPower.ToString("N0", CultureInfo.InvariantCulture) + ")"',
+    '_showBloodPower.Value ? " (" + displayedBloodPower.ToString("N0", CultureInfo.InvariantCulture) + ")" : string.Empty',
+    '_showNecromanticPower.Value ? " (" + displayedNecromanticPower.ToString("N0", CultureInfo.InvariantCulture) + ")" : string.Empty',
     '"Fish caught", "fish", "Cyan"',
     '"Food eaten", "food", "Orange"',
     '"Potions used", "potion", "Blue"',
@@ -89,7 +90,7 @@ $requiredContracts = @(
     '_panelBackgroundOpacity.Value,',
     '_panelBackgroundPadding.Value',
     'leftSummaryRowCount,',
-    'GetRawConstantValue() < 15',
+    'GetRawConstantValue() < 16',
     'GetParameters().Length != 38',
     '[HarmonyPatch(typeof(VQuickUseWheelUI), "Appear")]',
     '[HarmonyPatch(typeof(VQuickUseWheelUI), "Disappear")]',
@@ -117,7 +118,10 @@ $requiredContracts = @(
     '_loadingGameplayDeserialized = true;',
     'JsonUtility.FromJson<SavedPanelCache>',
     'JsonUtility.ToJson(cache, true)',
-    'FormatVersion = 2,',
+    'FormatVersion = 3,',
+    'cache.FormatVersion != 3',
+    'StringBuilder signature = new StringBuilder("display-v1")',
+    'DisplaySignature = DisplaySettingsSignature(),',
     'PanelContent panelContent = PanelContentFromCache(cache);',
     'SavedPanelCache roundTrip = JsonUtility.FromJson<SavedPanelCache>(json);',
     'PanelContent roundTripPanel = PanelContentFromCache(roundTrip);',
@@ -220,6 +224,46 @@ $soulsBoundIndex = $source.IndexOf('if (_showSoulAndServiceStatistics.Value)', [
 $crimesIndex = $source.IndexOf('AddRow(rows, facts.Get("deeds.crimes_committed"', [StringComparison]::Ordinal)
 if (-not (0 -le $bloodSectionIndex -and $bloodSectionIndex -lt $soulsBoundIndex -and $soulsBoundIndex -lt $crimesIndex)) {
     throw "Soul Vigor must appear immediately after the complete Blood Magic section."
+}
+
+$displayToggles = @(
+    '_showCharacterName', '_showLevel', '_showExperience', '_showHealth',
+    '_showMana', '_showStamina', '_showEtherealCobweb', '_showGold',
+    '_showEncumbrance', '_showAttributePoints', '_showSkillPoints',
+    '_showCatalystPoints', '_showArthurMemories', '_showWyrdWhispers',
+    '_showWyrdnightsSurvived', '_showQuestsCompleted', '_showLocationsDiscovered',
+    '_showRecipesLearned', '_showItemsCrafted', '_showTotalGoldEarned',
+    '_showFoodEaten', '_showPotionsUsed', '_showFishCaught', '_showCrimesCommitted',
+    '_showLocksPicked', '_showItemsPickpocketed', '_showActiveBounty',
+    '_showHighestBounty', '_showHoursRested', '_showDeaths', '_showBloodEssence',
+    '_showBloodPower', '_showCorpsesDrained', '_showMeagerCorpses',
+    '_showWorthyCorpses', '_showPotentCorpses', '_showPrimeCorpses',
+    '_showSoulVigor', '_showNecromanticPower', '_showCorpsesHarvested',
+    '_showMeagerHarvests', '_showWorthyHarvests', '_showPotentHarvests',
+    '_showPrimeHarvests', '_showFoesDefeated'
+)
+
+if ($displayToggles.Count -ne 45) {
+    throw "The display-toggle contract must enumerate all 45 authored toggles."
+}
+
+foreach ($toggle in $displayToggles) {
+    $field = 'private ConfigEntry<bool> ' + $toggle + ';'
+    if ($source.IndexOf($field, [StringComparison]::Ordinal) -lt 0) {
+        throw "Missing display-toggle field: $toggle"
+    }
+
+    $bindPattern = [regex]::Escape($toggle) + '\s*=\s*Config\.Bind\([^\r\n]+,\s*true,\s*ConfigUi\([^\r\n]+Hiding this display does not stop tracking, saving, or JSON export\.'
+    if (-not [regex]::IsMatch($source, $bindPattern)) {
+        throw "Display toggle $toggle must default on and declare its display-only tracking/export contract."
+    }
+
+    if ($source.IndexOf('RestorePreserved(' + $toggle + ',', [StringComparison]::Ordinal) -lt 0) {
+        throw "Display toggle $toggle is not included in typed config recovery."
+    }
+    if ($source.IndexOf('                ' + $toggle + ',', [StringComparison]::Ordinal) -lt 0) {
+        throw "Display toggle $toggle is missing from the display-signature setting set."
+    }
 }
 
 Write-Output "Deeds panel presentation contracts passed."

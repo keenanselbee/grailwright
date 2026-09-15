@@ -1,4 +1,6 @@
-TargetVersion=2.6.3
-BaselineVersion=2.6.2
-
-Added ShowModDiagnosticMessages as one global GFT config switch for silencing in-game diagnostic messages from every integrated mod without disabling their detailed BepInEx logs or individual diagnostic settings.
+TargetVersion=2.7.0
+BaselineVersion=2.6.4
+Added optional contextual combat lessons for compatible mods, with Discovery presentation, matching icons, Combat category controls, low priority, and the configured Long duration.
+Added persistent once-only display receipts across local saves, characters, and restarts. Pending lessons expire after 30 seconds, retain at most three candidates per source, and start at least ten seconds apart; unshown or suppressed messages are not marked learned.
+Advanced NotificationApi to v14 with the OnceEvents capability, state queries, contextual enqueue, pending cancellation, and source-scoped history reset. Existing notification calls remain supported.
+Kept config schema 29 because this provider capability is additive. Learned history is stored separately from settings and survives configuration resets.

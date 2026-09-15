@@ -12,7 +12,7 @@ foreach ($required in @(
     '"WyrdnessPalette"',
     '"NativeOrange"',
     'private const int ConfigSchemaVersion = 29;',
-    'public const int ApiVersion = 13;',
+    'public const int ApiVersion = 14;',
     '"BuiltInEventClaims"',
     'TrySetBuiltInEventClaim(',
     'IsBuiltInEventClaimed(VanillaWyrdNightEventId)',

@@ -10,7 +10,7 @@ $repoRoot = Split-Path -Parent (Split-Path -Parent $modRoot)
 $deedsSource = Get-Content -LiteralPath (Join-Path $repoRoot "mods\DeedsOfAvalon\src\DeedsOfAvalon.cs") -Raw
 
 $gftContracts = @(
-    'public const int ApiVersion = 15;',
+    'public const int ApiVersion = 16;',
     'int leftSummaryRowCount,',
     'LeftSummaryRowCount = Math.Max(0, Math.Min(',
     'float panelColumnWidth,',
@@ -56,7 +56,15 @@ $gftContracts = @(
     'Destroy(_quickWheelPanelRightBackgroundTexture);',
     'state.PanelColumnWidth * scale',
     'state.ColumnGap * scale',
-    'state.PanelBackgroundOpacity'
+    'state.PanelBackgroundOpacity',
+    'bool hasLeftColumn = leftRowCount > 0 || !string.IsNullOrEmpty(state.LeftTitle) || !string.IsNullOrEmpty(state.LeftSubtitle);',
+    'bool hasRightColumn = state.RightTexts.Length > 0 || !string.IsNullOrEmpty(state.RightTitle) || !string.IsNullOrEmpty(state.RightSubtitle);',
+    'view.Root.sizeDelta = new Vector2(hasLeftColumn && hasRightColumn ? columnWidth * 2.0f + columnGap : columnWidth, height);',
+    'float rightX = hasLeftColumn ? columnWidth + columnGap : 0.0f;',
+    'view.LeftBackground.gameObject.SetActive(hasLeftColumn);',
+    'view.RightBackground.gameObject.SetActive(hasRightColumn);',
+    'view.Root.gameObject.SetActive(hasLeftColumn || hasRightColumn);',
+    'int resourceLineAfterRowCount = hasLeftResourceLine ? Math.Min(1, leftSummaryRowCount) : -1;'
 )
 foreach ($contract in $gftContracts) {
     if ($gftSource.IndexOf($contract, [StringComparison]::Ordinal) -lt 0) {
@@ -94,7 +102,7 @@ $deedsContracts = @(
     '_panelBackgroundOpacity.Value,',
     '_panelBackgroundPadding.Value',
     'leftSummaryRowCount,',
-    'GetRawConstantValue() < 15',
+    'GetRawConstantValue() < 16',
     'GetParameters().Length != 38'
 )
 foreach ($contract in $deedsContracts) {

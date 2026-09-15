@@ -1,17 +1,26 @@
 Grail Floating Text
-Version 2.6.3
+Version 2.7.0
 
 Platforms: Windows and Linux through Proton.
 
 Grail Floating Text is a shared [BepInEx 5 Mono](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description) floating text overlay any
 Tainted Grail: The Fall of Avalon mod author can use.
 
+Compatible mods can teach contextual combat lessons once through NotificationApi v14.
+Lessons use matching icons, the Combat category, Low priority, and the configured
+Long duration. They are spaced at least ten seconds apart per source and expire
+if they cannot be shown within thirty seconds. Displayed lesson history survives
+local saves, characters, restarts, and config resets; pending messages do not.
+The history file is BepInEx/config/ks.tgfoa.grail-floating-text.shown-lessons.txt.
+Integrations can cancel pending lessons or explicitly reset only their own history.
+
 It stacks active messages instead of letting multiple mod messages draw on top
 of each other. Callers can send style, category, priority, icon, and collapse-key
 intent so status messages update cleanly while reward and event messages still
 stack normally. New messages use a short pop-in scale animation, and stacked
-messages glide into their new positions when pushed. QuickWheelPanelApi v15 provides a
-right-anchored, two-column quick-wheel panel surface with GFT fonts, colors,
+messages glide into their new positions when pushed. QuickWheelPanelApi v16 hides empty columns and closes gaps when individual
+statistics are hidden. It provides a
+right-anchored quick-wheel panel with one or two columns and GFT fonts, colors,
 built-in and source-provided icons, and a compact resource strip for
 integrations such as Deeds of Avalon.
 
@@ -265,8 +274,10 @@ exact built-in event without bypassing its user settings. API v11 adds scoped
 built-in event ownership for integrations that provide or suppress a replacement.
 NotificationApi v10 adds cancellable XP claims so a producer can remove its
 reserved line when the matching XP mutation fails. QuickWheelPanelApi provides
-persistent two-column quick-wheel panels with tooltip-aware opacity. Version 15
-uses native TextMesh Pro SDF outlines and underlay shadows for supported fonts,
+persistent quick-wheel panels with tooltip-aware opacity. Version 16 hides empty
+columns and unused heading space, keeps one column right-aligned, and positions
+the resource strip correctly when summary rows are hidden. It uses native
+TextMesh Pro SDF outlines and underlay shadows for supported fonts,
 with caller-controlled column spacing, approximate outline and shadow reach up to 16, and strength up to 8. One
 cached material-backed glyph mesh normally replaces copied effect geometry;
 unsupported non-SDF fonts use a bounded six-copy fallback. It retains version

@@ -1,10 +1,10 @@
 Deeds of Avalon - Character Statistics
-Version 1.9.4
+Version 1.9.5
 
 Platforms: Windows and Linux through Proton.
 
 Deeds of Avalon records character statistics inside the active save game and
-shows a right-anchored, two-column summary while the quick wheel, root ESC
+shows a right-anchored summary with one or two columns while the quick wheel, root ESC
 system menu, or a gameplay loading screen is open.
 
 Identity:
@@ -16,13 +16,38 @@ Readable files: BepInEx/config/DeedsOfAvalon/Characters/<character-id>/statistic
 
 FoA Mod Manager section order:
 General, Tooltip Behavior, Panel Layout, Panel Background, Panel Colors,
-Text Outline, Text Backing, Panel Content, Integrations, Diagnostics, and the
-final Import Previous Settings section.
+Text Outline, Text Backing, Panel Content, Character Summary, Deeds,
+Foes Defeated, Integrations, Blood Magic Display, Soul and Service Display,
+Diagnostics, and the final Import Previous Settings section.
 
-Grail Floating Text 2.5.9 or newer is required for the menu panels. The
+Grail Floating Text 2.6.4 or newer is required for the menu panels. The
 statistics and JSON export still work when GFT is absent.
 
-Panel layout:
+Display settings:
+
+Character Summary, Deeds, Blood Magic Display, and Soul and Service Display
+provide separate Show switches for individual values. All new switches default
+to true. These affect presentation only: hidden statistics continue tracking,
+saving, and exporting, subject to the existing master tracking/export settings.
+Turning a value back on shows its current total. Existing zero-value rules still
+apply. Show Foes Defeated hides the whole right column; the existing breakdown,
+sorting, and row-limit choices remain available in Panel Content.
+
+Essence and Power can be shown independently, as can Vigor and Necromantic Power.
+When both are visible, Power stays in parentheses; Power alone uses its own label.
+The existing integration switches control their complete sections. Simple mode
+uses the Corpses Drained/Harvested total switches; Detailed mode uses the four
+individual tier switches. To show just Blood Essence and Soul Vigor, turn off
+the Character Summary and Deeds values, Show Foes Defeated, both Power values,
+and the corpse rows, while leaving both integration sections enabled.
+
+Rows close up when values are hidden. Empty columns and their backplates are
+removed, one remaining column stays right-aligned, and hiding all content clears
+the panel. A loading-screen snapshot made with older/different display choices
+is skipped until the selected save's live data is available, so hidden values
+cannot reappear from an old snapshot.
+
+Panel layout (default visibility):
 
 <CHARACTER NAME IN ALL CAPS>   FOES DEFEATED
 Level and current/required XP  Total foes
@@ -67,8 +92,8 @@ omitting every zero or exhausted category. A separate Wyrd Whispers row appears
 only while the vanilla reminder to talk to Arthur at camp is active. Level/XP,
 HP/MP/SP, the resource line, available points, and Wyrd Whispers form one
 continuous character summary. A slight gap follows whichever summary row is
-last, before Wyrdnights survived or the first other tracked statistic. Deaths is
-always the final left-column row, including at zero.
+last, before Wyrdnights survived or the first other tracked statistic. Deaths, when enabled, is
+the final left-column row, including at zero.
 Two charcoal column backplates sit behind the text and icons for reliable
 contrast against bright scenery. Two separately seeded procedural textures give
 them subtly different mottling, fine fibers, transparent outer gutters, and
@@ -281,5 +306,5 @@ SoulAndServiceStatisticsMode = Detailed
 Troubleshooting:
 
 If statistics track but no panel appears, install or update Grail Floating Text
-to 2.5.9 or newer. Enable Diagnostics in the Deeds config and inspect
+to 2.6.4 or newer. Enable Diagnostics in the Deeds config and inspect
 BepInEx/LogOutput.log for event binding, GFT API, or export messages.

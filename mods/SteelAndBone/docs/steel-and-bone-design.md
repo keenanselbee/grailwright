@@ -18,6 +18,23 @@ This is the living implementation and tuning spec. Keep detailed enemy facts in 
 | Keep feedback readable | If damage changes, the player should get a clear visual outcome signal, not just a hidden multiplier. |
 | Keep implementation narrow | Prefer event-driven hooks, model-owned stat tweaks, small preset multipliers, rule-table expansion, and compact feedback. Avoid broad stateful rewrites when the game already exposes a focused multiplier or getter. |
 
+## Targeted equipment balance
+
+The 4.5.3 pass addresses the reported ordinary-DLC status loadout through exact item templates and skill graphs. These fixed corrections follow Difficulty Modifiers, including borrowed-hero suspension, independently of preset intensity.
+
+| Item | Current rule |
+| --- | --- |
+| Poison Ring | Fixed +50% against poisoned targets (introduced in 4.5.1). |
+| Hefty Spear (Drastus/Bleed variant) | Fixed +50% against bleeding targets. Preserve Bleed and the separate same-name dash-stagger item. |
+| Witchglass | Fixed +25% outgoing DebuffStrength. Preserve the separate incoming-strength hook and DebuffDuration wearer penalty. Recalculate the equipped passive's contribution when activation changes. |
+| Tainted Greataxe of the Four Afflictions | Fixed 1.5 times rolled weapon damage per consumed status, with its fraction clamped to 0-1. Preserve native light effects, consumption, noncritical secondary damage and 1 m area. Multiple primary targets may still produce overlapping areas; this is not a whole-swing damage cap. |
+| Stormbringer | Fixed 4 times rolled weapon damage; one native 20% roll per heavy attack and at most one burst. Preserve the 8 m area, criticals and resistance processing. |
+| Catalyst Mantle | Preserve native +25% buildup plus one percentage point per item level; show the effective computed bonus. |
+
+EquipmentBalance uses instance queries rather than editing shared assets. Witchglass's generic stat graph is qualified by DebuffStrength so its duration penalty stays native. Greataxe clamps only the two identified fraction-output nodes in its exact heavy graphs, without changing statuses themselves or global status getters. Stormbringer receives a native OnAttackStart listener owned and removed with its damage listener; the first qualifying damage event spends the chance before the native random roll. A failed roll cannot retry against another target. Weak per-skill state starts fresh on re-equipping.
+
+The helmet and relics in the report retain their native behavior. The light-hit Greataxe route applies Chill through normal status application, so the existing Frozen guard remains authoritative. No special Burn/Frozen cancellation is introduced. These values are a first tuning pass supported by traced mechanics; in-game time-to-kill, control uptime and overlapping detonation comparisons remain tracked in the test matrix.
+
 ## Game-File Ground Truth
 
 These notes are based on local Tainted Grail 1.25 files and the current Steel and Bone 3.9.6 source. The global difficulty contract is documented separately in [steel-and-bone-3.0-difficulty.md](steel-and-bone-3.0-difficulty.md).

@@ -739,6 +739,7 @@ namespace SteelAndBone
             RefreshFoaModManagerIfPending();
             Grailwright.Shared.BorrowedHeroContext.Update(_enabled != null && _enabled.Value);
             UpdateFreezeRecovery();
+            RefreshEquipmentBalance();
             UpdateStaminaVignetteFade();
             if (Time.unscaledTime < _nextDifficultyRefreshAt)
             {

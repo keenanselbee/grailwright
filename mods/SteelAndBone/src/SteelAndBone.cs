@@ -32,9 +32,9 @@ using UnityEngine.TextCore.Text;
 [assembly: AssemblyDescription("Lightweight but impactful difficulty mod for Tainted Grail: The Fall of Avalon")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Steel and Bone")]
-[assembly: AssemblyVersion("4.5.2.0")]
-[assembly: AssemblyFileVersion("4.5.2.0")]
-[assembly: AssemblyInformationalVersion("4.5.2")]
+[assembly: AssemblyVersion("4.5.3.0")]
+[assembly: AssemblyFileVersion("4.5.3.0")]
+[assembly: AssemblyInformationalVersion("4.5.3")]
 
 namespace SteelAndBone
 {
@@ -145,7 +145,7 @@ namespace SteelAndBone
     {
         public const string PluginGuid = "ks.tgfoa.steel-and-bone";
         public const string PluginName = "Steel and Bone";
-        public const string PluginVersion = "4.5.2";
+        public const string PluginVersion = "4.5.3";
 
         private const string VersatileWeaponsPluginGuid =
             "ks.tgfoa.versatile-weapons";
@@ -535,6 +535,7 @@ namespace SteelAndBone
 
                 Grailwright.Shared.BorrowedHeroContext.Patch(_harmony, EnterBorrowedHero, LeaveBorrowedHero);
                 PatchEncounterBalance();
+                PatchEquipmentBalance();
                 InitializeDifficultyOverhaul();
                 Log.LogInfo(PluginName + " " + PluginVersion + " loaded. Preset=" + _preset.Value + ".");
             }

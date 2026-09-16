@@ -1,5 +1,5 @@
 Steel and Bone
-Version 4.5.2
+Version 4.5.3
 
 Platforms: Windows and Linux through Proton.
 
@@ -220,6 +220,14 @@ TROUBLESHOOTING
 ---------------
 
 Enable Diagnostics for target classification, modifier, armor, projectile, enemy-awareness, and compatibility details. Repeated EnemyHearingRange messages are capped at one every two seconds. ShowGrailFloatingTextDiagnostics defaults to true and, only while Diagnostics is enabled, controls short collapsed summaries when the final target, damage, or multiplier decision changes. Disabling the GFT switch leaves detailed BepInEx logging active. Disable other damage-number overlays if duplicate combat text appears.
+
+Equipment balance
+-----------------
+With Difficulty Modifiers enabled, Poison Ring grants a fixed +50% damage against poisoned enemies, and the Bleed-applying Hefty Spear grants a fixed +50% against bleeding enemies. Witchglass grants a fixed +25% outgoing status strength while keeping its native wearer penalties.
+
+Tainted Greataxe of the Four Afflictions detonates each consumed status for up to 150% rolled weapon damage in its native 1 m area. Stormbringer has one 20% lightning chance per heavy attack, dealing 400% rolled weapon damage in its native 8 m area, with at most one burst per attack. Those coefficients no longer grow with item level; upgrades still improve weapon damage.
+
+Catalyst Mantle keeps its native buildup bonus and now displays the effective percentage. These rules are the same across presets and suspend with Difficulty Modifiers or during borrowed-hero encounters.
 
 Borrowed-hero encounters
 ------------------------

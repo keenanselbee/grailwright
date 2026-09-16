@@ -28,6 +28,7 @@ function Assert-Contract {
 $mainSource = Get-Content -LiteralPath $mainSourcePath -Raw
 $difficultySource = Get-Content -LiteralPath $difficultySourcePath -Raw
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+$releaseVersion = [string]$manifest.version
 $readme = Get-Content -LiteralPath $readmePath -Raw
 $testMatrix = Get-Content -LiteralPath $testMatrixPath -Raw
 $nexusFull = Get-Content -LiteralPath $nexusFullPath -Raw
@@ -44,8 +45,8 @@ Assert-Contract (-not $difficultySource.Contains('buffer.PushNotification(Plugin
 Assert-Contract ($manifest.references -contains '%GAME%/Fall of Avalon_Data/Managed/DOTween.dll') "mod.json does not reference the native vignette tween assembly."
 Assert-Contract ($mainSource.Contains('IsTrueMember(modifiersInfo, "IsCritical")')) "Hit feedback does not use the specific critical modifier."
 Assert-Contract (-not $mainSource.Contains('IsTrueMember(modifiersInfo, "AnyCritical")')) "Hit feedback still treats weak spots, sneak attacks, or backstabs as true critical hits."
-Assert-Contract ($mainSource.Contains('PluginVersion = "4.5.1"')) "Plugin version is not 4.5.1."
-Assert-Contract ($mainSource.Contains('AssemblyVersion("4.5.1.0")') -and $mainSource.Contains('AssemblyFileVersion("4.5.1.0")') -and $mainSource.Contains('AssemblyInformationalVersion("4.5.1")')) "Assembly version attributes are not 4.5.1."
+Assert-Contract ($mainSource.Contains('PluginVersion = "' + $releaseVersion + '"')) "Plugin version does not match mod.json."
+Assert-Contract ($mainSource.Contains('AssemblyVersion("' + $releaseVersion + '.0")') -and $mainSource.Contains('AssemblyFileVersion("' + $releaseVersion + '.0")') -and $mainSource.Contains('AssemblyInformationalVersion("' + $releaseVersion + '")')) "Assembly version attributes do not match mod.json."
 Assert-Contract ($mainSource.Contains('ConfigSchemaVersion = 32')) "Config schema is not 32."
 Assert-Contract ($mainSource.Contains('23,') -and $mainSource.Contains('"ConstructTerms",') -and $mainSource.Contains('The broad Crystal term was replaced with exact crystal-bodied enemy terms')) "Schema 23 does not keep the safe ConstructTerms default."
 Assert-Contract ($mainSource.Contains('24,') -and $mainSource.Contains('"FloraTerms",') -and $mainSource.Contains('"FleshUndeadTerms",')) "Schema 24 does not keep the corrected Wailcap and Wight defaults."
@@ -680,7 +681,7 @@ $physicalPayloadAdjustment = (0.80 * 0.75) + (0.20 * 1.25)
 Assert-Contract ([Math]::Abs($physicalPayloadAdjustment - 0.85) -lt 0.000001) "Independent physical and payload rules do not produce the expected weighted result."
 
 Assert-Contract ($readme.Contains("Bone, flesh, stone, and spirit. Know your enemy. Strike with purpose.")) "Packaged README lacks the defining subtext."
-Assert-Contract ($testMatrix.Contains("Version under test: 4.5.1") -and $testMatrix.Contains("SAB-SMOKE-HOST-RESOLVE-01") -and $testMatrix.Contains("x1.25 for Trash/Normal/Elite")) "Focused Host Resolve smoke coverage or release version is missing."
+Assert-Contract ($testMatrix.Contains("Version under test: $releaseVersion") -and $testMatrix.Contains("SAB-SMOKE-HOST-RESOLVE-01") -and $testMatrix.Contains("x1.25 for Trash/Normal/Elite")) "Focused Host Resolve smoke coverage or release version is missing."
 Assert-Contract ($testMatrix.Contains("SAB-SMOKE-HIT-MARKER-INTEGRATION-01") -and $testMatrix.Contains("without duplicates")) "Hit-marker ownership integration smoke coverage is missing."
 Assert-Contract ($testMatrix.Contains("SAB-SMOKE-PARRY-TOOLTIP-01") -and $testMatrix.Contains("Parrying Dagger and Radiant Shield") -and $testMatrix.Contains("+0.5/+0.375/+0.25 seconds")) "Focused parry-equipment tooltip smoke coverage is missing."
 Assert-Contract ($testMatrix.Contains("SAB-SMOKE-FOOD-TOOLTIP-01") -and $testMatrix.Contains("Food Stamina Per Second values 1, 2.5, and 0")) "Focused live food-rate tooltip smoke coverage is missing."
@@ -735,4 +736,4 @@ Assert-Contract ($nexusShort.Length -le 350) "Nexus short description exceeds 35
 Assert-Contract ($nexusFile.Length -lt $nexusShort.Length) "Nexus file description is not shorter than the short description."
 Assert-Contract ($nexusFile -ne $nexusShort) "Nexus file description duplicates the short description."
 
-Write-Output "Steel and Bone 4.5.1 difficulty contracts passed."
+Write-Output "Steel and Bone $releaseVersion difficulty contracts passed."

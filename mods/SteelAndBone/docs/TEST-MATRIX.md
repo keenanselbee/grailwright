@@ -1,11 +1,14 @@
 # Steel and Bone Test Matrix
 
-Version under test: 4.5.2
+Version under test: 4.5.3
 
 ## Focused release smoke
 
 | ID | Check | Expected result | Status |
 | --- | --- | --- | --- |
+| SAB-SMOKE-EQUIPMENT-01 | Compare Bleed Hefty Spear, the separate dash-stagger Hefty Spear, Poison Ring, Witchglass and Catalyst Mantle at low/high upgrades. Equip before toggling Difficulty Modifiers and before entering/exiting an Afterimage; save/reload. | Fixed +50% conditional ring/spear bonuses and +25% Witchglass outgoing strength; live stats and tooltips agree without re-equipping. Witchglass wearer penalties and the other spear remain native. Catalyst shows the native effective buildup bonus, normally +30% at +5. | Not run |
+| SAB-SMOKE-GREATAXE-01 | Detonate Burn, Poison and Chill separately and together, at partial/full strength, with artificially prolonged Burn and multiple nearby targets. Include upgrades, light hits, freeze recovery, Difficulty Modifiers off and Afterimages. | Each qualifying consumed status contributes 1.5 times rolled weapon damage times a fraction bounded to 0-1; coefficient has no upgrade growth. Native 1 m area, consumption, light hits and freeze guard remain intact. Disabling/suspending restores native fractions and coefficients. Record overlapping-area damage separately. | Not run |
+| SAB-SMOKE-STORMBRINGER-01 | Use heavy attacks against one and several targets; record failed and successful rolls across consecutive swings, both hands, re-equip and save/reload. Include light/secondary hits, crits, resistances, toggles and Afterimages. | One 20% chance per qualifying heavy attack, including failures; at most one 4-times-weapon-damage lightning burst across cleave targets. Next swing gets a fresh roll. Native 8 m area, crits and resistance remain; disabled/suspended behavior is native. | Not run |
 | SAB-SMOKE-BORROWED-NOTICE-01 | Remain in an Afterimage for at least a minute with GFT absent, present, and disabled; repeat with SAS installed and exit/re-enter. | No recurring five-second hitch attributable to notification lookup; one shared explanation when eligible; encounter rules and restoration remain correct. Compare frame times with the prior release. | Not run |
 | SAB-SMOKE-BORROWED-HERO-01 | Play all three Sarras Afterimages with SAB alone and with SAS, including death/retry, active food/potion effects, entry with a summon host, and a same-Hero-object return. | Native food/potion access, armor, damage, costs, enemies, and status rules throughout the preset encounter; no stale tweaks captured; saved settings resume only after native restoration and dismissals. Ordinary Sarras stays modified. | Not run |
 | SAB-SMOKE-POISON-RING-01 | Equip Poison Ring at low/high item levels, inspect its tooltip, and compare direct and DoT damage against poisoned/unpoisoned targets. Toggle Difficulty Modifiers and enter/leave a borrowed-hero encounter with the ring initialized. | Fixed +50% native damage bonus only against poisoned targets; no level growth; native value when suspended/disabled; other accessories sharing the graph unchanged. Compare full builds with DoT Tenacity separately and combined. | Not run |

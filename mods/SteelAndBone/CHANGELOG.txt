@@ -1,3 +1,9 @@
+Version 4.5.3
+Reduced the Bleed-applying Hefty Spear's bonus against bleeding enemies to a fixed +50% and Witchglass's outgoing status strength to a fixed +25%.
+Reduced Tainted Greataxe of the Four Afflictions heavy detonations to 150% rolled weapon damage per consumed status, with each status contribution bounded by its full duration or buildup. Weapon upgrades still improve weapon damage.
+Reduced Stormbringer lightning to 400% rolled weapon damage and one 20% chance per heavy attack, with at most one burst even when the attack hits several enemies. Its 8 m area remains intact.
+Added Catalyst Mantle's effective buildup bonus to its tooltip and clarified the Greataxe detonation and Stormbringer attack limits. These equipment rules follow Difficulty Modifiers and suspend during borrowed-hero encounters.
+
 Version 4.5.2
 Removed repeated full-assembly searches for optional Grail Floating Text notifications during Sarras Afterimages and other borrowed-hero encounters, addressing a likely source of five-second hitches, especially without GFT installed.
 

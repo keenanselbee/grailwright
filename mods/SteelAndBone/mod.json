@@ -2,11 +2,12 @@
   "id": "SteelAndBone",
   "displayName": "Steel and Bone - Expanded Combat and Difficulty",
   "packageName": "SteelAndBone",
-  "version": "4.5.2",
+  "version": "4.5.3",
   "pluginGuid": "ks.tgfoa.steel-and-bone",
   "dll": "SteelAndBone.dll",
   "sourceFiles": [
     "src/EncounterBalance.cs",
+    "src/EquipmentBalance.cs",
     "src/SteelAndBone.cs",
     "src/DifficultyOverhaul.cs",
     "src/SummonOwnership.cs",
@@ -18,6 +19,8 @@
     "../../tools/shared/ConfigPreviousSettingsRecovery.cs"
   ],
   "references": [
+    "%GAME%/Fall of Avalon_Data/Managed/Unity.VisualScripting.Core.dll",
+    "%GAME%/Fall of Avalon_Data/Managed/Unity.VisualScripting.Flow.dll",
     "%GAME%/Fall of Avalon_Data/Managed/netstandard.dll",
     "%BEPINEX%/BepInEx/core/BepInEx.dll",
     "%BEPINEX%/BepInEx/core/0Harmony.dll",

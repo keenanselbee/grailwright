@@ -222,6 +222,18 @@ Soul and Service servants participate naturally through their attacks, status bu
 
 With Difficulty Modifiers enabled, elites, minibosses, and bosses cannot have an active player-caused freeze repeatedly refreshed and receive a short recovery window after thawing. Cold damage and Chill remain useful during recovery.
 
+[b]Equipment balance[/b]
+
+A few powerful status combinations receive targeted adjustments while keeping their defining effects:
+[list]
+[*][b]Poison Ring and Hefty Spear:[/b] Poison Ring grants a fixed +50% damage against poisoned enemies. The Bleed-applying Hefty Spear grants a fixed +50% against bleeding enemies.[/*]
+[*][b]Witchglass:[/b] Outgoing status strength is a fixed +25%, with its native wearer penalties preserved.[/*]
+[*][b]Tainted Greataxe of the Four Afflictions:[/b] Heavy attacks detonate each consumed status for up to 150% rolled weapon damage in the native 1 m area. Each contribution is bounded by that status's full duration or buildup.[/*]
+[*][b]Stormbringer:[/b] Each heavy attack has one 20% lightning chance, dealing 400% rolled weapon damage in the native 8 m area. Hitting several enemies grants no extra rolls, and an attack can produce at most one burst.[/*]
+[*][b]Catalyst Mantle:[/b] Its tooltip shows the effective buildup bonus.[/*]
+[/list]
+These fixed effect bonuses do not grow with item level; weapon upgrades still improve weapon damage. Equipment balance follows Difficulty Modifiers, uses the same values across presets, and suspends during borrowed-hero encounters. Catalyst Mantle retains its native level scaling.
+
 
 [line]
 

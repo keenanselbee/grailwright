@@ -37,6 +37,14 @@
       <HintPath>$(BepInExStagingDir)\BepInEx\core\0Harmony.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Unity.VisualScripting.Core">
+      <HintPath>$(GameDir)\Fall of Avalon_Data\Managed\Unity.VisualScripting.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.VisualScripting.Flow">
+      <HintPath>$(GameDir)\Fall of Avalon_Data\Managed\Unity.VisualScripting.Flow.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="TG.Main">
       <HintPath>$(GameDir)\Fall of Avalon_Data\Managed\TG.Main.dll</HintPath>
       <Private>false</Private>
@@ -82,6 +90,7 @@
   <ItemGroup>
     <Compile Include="..\..\..\tools\shared\BorrowedHeroContext.cs" />
     <Compile Include="EncounterBalance.cs" />
+    <Compile Include="EquipmentBalance.cs" />
     <Compile Include="SteelAndBone.cs" />
     <Compile Include="DifficultyOverhaul.cs" />
     <Compile Include="SummonOwnership.cs" />

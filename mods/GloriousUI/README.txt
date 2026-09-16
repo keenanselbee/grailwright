@@ -134,6 +134,8 @@ The expanded Equipment panel is standalone. Glorious stores its virtual
 quick slots and weapon loadouts in GloriousEquipmentSlots.dat inside the
 active save archive, with a per-save local backup under:
 BepInEx/config/GloriousUI/Equipment/
+Equipment-state reads are limited to 1 MiB. Oversized data and truncated reads
+are rejected with a warning.
 Assignments store weapon template GUIDs. When several copies match, Glorious
 uses the highest-level and then lightest copy, and keeps dual-wielded copies
 distinct.

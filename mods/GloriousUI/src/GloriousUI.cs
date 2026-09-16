@@ -218,6 +218,7 @@ namespace GloriousUI
             "Awaken.TG.Main.Heroes.CharacterSheet.Items.Equipment.VCDefaultEquipmentSlot";
         private const string EquipmentSessionFileName =
             "GloriousEquipmentSlots.dat";
+        private const int MaximumEquipmentStateBytes = 1024 * 1024;
         private const string FistsMainHandGuid =
             "f254fb3419610b6429a08b2d0e6d9e70";
         private const string FistsOffHandGuid =
@@ -9433,13 +9434,23 @@ namespace GloriousUI
                         tryLoad.Invoke(cloudService, args);
                     if (result is bool && (bool)result)
                     {
-                        data = args[1] as byte[];
+                        byte[] fallbackData = args[1] as byte[];
+                        if (fallbackData != null
+                            && fallbackData.Length > MaximumEquipmentStateBytes)
+                        {
+                            throw new InvalidDataException(
+                                "Glorious Equipment data exceeds the size limit.");
+                        }
+                        data = fallbackData;
                     }
                 }
                 if (File.Exists(localPath))
                 {
-                    byte[] localData =
-                        File.ReadAllBytes(localPath);
+                    byte[] localData;
+                    using (FileStream stream = File.OpenRead(localPath))
+                    {
+                        localData = ReadEquipmentState(stream, stream.Length);
+                    }
                     if (ScoreEquipmentState(localData)
                         >= ScoreEquipmentState(data))
                     {
@@ -9502,10 +9513,10 @@ namespace GloriousUI
 
                 byte[] candidate;
                 using (Stream stream = entry.Open())
-                using (MemoryStream memory = new MemoryStream())
                 {
-                    stream.CopyTo(memory);
-                    candidate = memory.ToArray();
+                    // A refusal throws through the load handler, so the opaque
+                    // cloud fallback cannot retry an oversized archive entry.
+                    candidate = ReadEquipmentState(stream, entry.Length);
                 }
                 int score = ScoreEquipmentState(candidate);
                 if (score >= bestScore)
@@ -9515,6 +9526,34 @@ namespace GloriousUI
                 }
             }
             return best;
+        }
+
+        private static byte[] ReadEquipmentState(Stream stream, long length)
+        {
+            if (length < 0 || length > MaximumEquipmentStateBytes)
+            {
+                throw new InvalidDataException(
+                    "Glorious Equipment data exceeds the size limit.");
+            }
+
+            byte[] data = new byte[(int)length];
+            int offset = 0;
+            while (offset < data.Length)
+            {
+                int count = stream.Read(data, offset, data.Length - offset);
+                if (count == 0)
+                {
+                    throw new EndOfStreamException(
+                        "Glorious Equipment data is incomplete.");
+                }
+                offset += count;
+            }
+            if (stream.ReadByte() != -1)
+            {
+                throw new InvalidDataException(
+                    "Glorious Equipment data exceeds its declared size.");
+            }
+            return data;
         }
 
         private static int ScoreEquipmentState(byte[] data)

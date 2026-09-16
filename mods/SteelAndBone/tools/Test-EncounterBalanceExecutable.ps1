@@ -8,6 +8,9 @@ $borrowedPath = Join-Path $modRoot '..\..\tools\shared\BorrowedHeroContext.cs'
 $harnessPath = Join-Path $PSScriptRoot 'EncounterBalanceHarness.cs'
 $production = Get-Content -LiteralPath $productionPath -Raw
 $borrowed = Get-Content -LiteralPath $borrowedPath -Raw
+if ($borrowed.Contains('TypeByName') -or $borrowed.Contains('.GetTypes(')) {
+    throw 'Borrowed-hero notifications must not scan loaded types, including when the provider is absent.'
+}
 $harness = Get-Content -LiteralPath $harnessPath -Raw
 $difficulty = Get-Content -LiteralPath (Join-Path $modRoot 'src\DifficultyOverhaul.cs') -Raw
 if ($production.Contains('PENDING_')) { throw 'EncounterBalance constants are not finalized.' }
@@ -59,7 +62,8 @@ using UnityEngine;
 "@
     $tenacityMethods = @('DifficultyModifiersAreEnabled', 'ApplyTenacityHealthDamage', 'ApplyTenacityStaminaDamage', 'TryGetTenacity', 'TenacityEnabled') | ForEach-Object { Get-MethodBlock $difficulty $_ }
     $harness = $harness.Replace('// TENACITY_METHODS', ($tenacityMethods -join "`n"))
-    $program = $headers + (& $withoutUsings $production) + "`n" + (& $withoutUsings $borrowed) + "`n" + (& $withoutUsings $harness) + "`npublic static class Program { public static void Main() { SteelAndBone.EncounterBalanceHarness.Run(); } }"
+    $secondConsumer = $borrowed.Replace('namespace Grailwright.Shared', 'namespace Grailwright.SecondConsumer')
+    $program = $headers + (& $withoutUsings $production) + "`n" + (& $withoutUsings $borrowed) + "`n" + (& $withoutUsings $secondConsumer) + "`n" + (& $withoutUsings $harness) + "`npublic static class Program { public static void Main() { SteelAndBone.EncounterBalanceHarness.Run(); } }"
     Set-Content -LiteralPath (Join-Path $scratch 'Program.cs') -Value $program -Encoding utf8
     @"
 <Project Sdk="Microsoft.NET.Sdk">

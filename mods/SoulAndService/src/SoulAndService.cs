@@ -13,9 +13,9 @@ using HarmonyLib;
 [assembly: AssemblyDescription("A focused overhaul of hero summons and Soul Rend")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Soul and Service - Summon Overhaul")]
-[assembly: AssemblyVersion("3.8.6.0")]
-[assembly: AssemblyFileVersion("3.8.6.0")]
-[assembly: AssemblyInformationalVersion("3.8.6")]
+[assembly: AssemblyVersion("3.8.7.0")]
+[assembly: AssemblyFileVersion("3.8.7.0")]
+[assembly: AssemblyInformationalVersion("3.8.7")]
 
 namespace SoulAndService
 {
@@ -182,7 +182,7 @@ namespace SoulAndService
     {
         public const string PluginGuid = "ks.tgfoa.soul-and-service";
         public const string PluginName = "Soul and Service";
-        public const string PluginVersion = "3.8.6";
+        public const string PluginVersion = "3.8.7";
 
         private const int ConfigSchemaVersion = 30;
         private const float GravePactSoulVigorRewardBaseline = 1.25f;

@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using Awaken.TG.MVC;
 using Awaken.TG.Main.Heroes;
 using HarmonyLib;
@@ -10,10 +11,15 @@ namespace Grailwright.Shared
     internal static class BorrowedHeroContext
     {
         private const string LessonSource = "grailwright.borrowed-hero";
+        private const string NoticePluginGuid = "ks.tgfoa.grail-floating-text";
         private static bool _suspended;
         private static Action<Hero> _enter;
         private static Action _leave;
         private static float _nextNotice;
+        private static object _noticeProvider;
+        private static bool _noticeResolved;
+        private static Func<string, string, int, string, string, bool> _showNotice;
+        private static Func<string, bool> _cancelNotice;
 
         internal static bool IsActive
         {
@@ -55,22 +61,49 @@ namespace Grailwright.Shared
                 _nextNotice = Time.unscaledTime + 5.0f;
                 try
                 {
-                    Type api = AccessTools.TypeByName("GrailFloatingText.NotificationApi");
-                    api?.GetMethod("TryShowOnceEvent")?.Invoke(null, new object[] {
+                    if (TryBindNoticeProvider()) _showNotice(
                         LessonSource, "native-encounter-rules", 1,
                         "Borrowed hero: original encounter combat and summoning rules are active. Your usual mod rules resume when you return.",
-                        "shield" });
+                        "shield");
                 }
                 catch { /* Optional presentation must not affect encounter compatibility. */ }
             }
+        }
+
+        private static bool TryBindNoticeProvider()
+        {
+            BepInEx.PluginInfo info;
+            if (!BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(NoticePluginGuid, out info)
+                || info == null || info.Instance == null) return false;
+
+            if (ReferenceEquals(_noticeProvider, info.Instance) && _noticeResolved)
+                return _showNotice != null;
+
+            // Resolve only inside the registered provider's assembly. Cache unsupported
+            // providers too, but allow a plugin that loads later to become available.
+            _noticeProvider = info.Instance;
+            _noticeResolved = true;
+            _showNotice = null;
+            _cancelNotice = null;
+            Type api = info.Instance.GetType().Assembly.GetType("GrailFloatingText.NotificationApi", false);
+            if (api == null) return false;
+            MethodInfo show = api.GetMethod("TryShowOnceEvent", BindingFlags.Public | BindingFlags.Static,
+                null, new[] { typeof(string), typeof(string), typeof(int), typeof(string), typeof(string) }, null);
+            MethodInfo cancel = api.GetMethod("CancelOnceEvents", BindingFlags.Public | BindingFlags.Static,
+                null, new[] { typeof(string) }, null);
+            if (show == null || cancel == null || show.ReturnType != typeof(bool) || cancel.ReturnType != typeof(bool))
+                return false;
+            _cancelNotice = (Func<string, bool>)Delegate.CreateDelegate(typeof(Func<string, bool>), cancel);
+            _showNotice = (Func<string, string, int, string, string, bool>)Delegate.CreateDelegate(
+                typeof(Func<string, string, int, string, string, bool>), show);
+            return true;
         }
 
         private static void CancelNotice()
         {
             try
             {
-                AccessTools.TypeByName("GrailFloatingText.NotificationApi")?
-                    .GetMethod("CancelOnceEvents")?.Invoke(null, new object[] { LessonSource });
+                _cancelNotice?.Invoke(LessonSource);
             }
             catch { }
         }
@@ -81,6 +114,11 @@ namespace Grailwright.Shared
             _suspended = false;
             _enter = null;
             _leave = null;
+            _nextNotice = 0.0f;
+            _noticeProvider = null;
+            _noticeResolved = false;
+            _showNotice = null;
+            _cancelNotice = null;
         }
     }
 }

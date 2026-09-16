@@ -1,7 +1,7 @@
 Borrowed Heroes and Status Balance
 =================================
 
-Steel and Bone 4.5.1 and Soul and Service 3.8.6 use native rules during
+Steel and Bone 4.5.2 and Soul and Service 3.8.7 use native rules during
 temporary preset-character encounters, including Sarras Afterimages. Ordinary
 Sarras exploration retains the player's configured mod rules. This is automatic
 and does not rewrite settings or save a second copy of the player's character.
@@ -31,6 +31,12 @@ They do not receive Soulforged registration or spend/award the normal character'
 Soul Vigor. Native entry/exit dismissals still run. Grail Floating Text 2.7.0 can
 show one shared explanation; both mods use the same lesson identity to avoid a
 duplicate when installed together. Ordinary matchup lessons pause until return.
+
+The optional notice resolves GFT through the BepInEx plugin registry and caches
+exact display/cancellation delegates for that provider. Missing providers use a
+cheap registry retry; unsupported providers do not trigger repeated reflection.
+The five-second delivery retry remains because queued notices may expire before
+display. No encounter update or cancellation scans all loaded types.
 
 
 Targeted status balance
@@ -77,6 +83,11 @@ Executable regression coverage exercises native-context transitions, exact ring
 identity and variable reads, freeze refresh/recovery, scripted replacement chains,
 expiry without further attacks, death/teardown cleanup, and DoT admission. Existing
 combat, armor, summon, persistence, and quest contracts remain required.
+
+Notification regressions cover missing/unsupported and late-loading providers,
+throttled retries after rejection or acceptance, provider exceptions, cancellation,
+shutdown/restart, and matching notice identity across two compiled consumers.
+An in-game frame-time comparison is still required to confirm the reported hitch.
 
 Native acceptance is still required for all three Afterimages with each mod
 alone and together, low/high Vigor, death/retry, entry with an existing host,

@@ -81,6 +81,7 @@ namespace SteelAndBone
             TestFreezeReplacementRecovery();
             TestFreezeStateCleanup();
             TestBorrowedHeroLifecycle();
+            TestBorrowedHeroNotifications();
             TestTenacityHealthDamage();
         }
 
@@ -280,6 +281,78 @@ namespace SteelAndBone
             BorrowedHeroContext.Shutdown();
         }
 
+        private static void TestBorrowedHeroNotifications()
+        {
+            BorrowedHeroContext.Shutdown();
+            World.Reset();
+            BepInEx.Bootstrap.Chainloader.PluginInfos.Clear();
+            GrailFloatingText.NotificationApi.Reset();
+            Time.unscaledTime = 0f;
+            int entered = 0, left = 0;
+            BorrowedHeroContext.Patch(new HarmonyLib.Harmony("notices"), hero => entered++, () => left++);
+            World.Cache = new CachedHeroData();
+            BorrowedHeroContext.Update(true);
+            Time.unscaledTime = 5f;
+            BorrowedHeroContext.Update(true);
+            Equal(0, GrailFloatingText.NotificationApi.Attempts, "missing registered provider does not find an unrelated loaded API");
+            Equal(1, entered, "notification retries do not repeat encounter cleanup");
+
+            const string guid = "ks.tgfoa.grail-floating-text";
+            // This assembly has no GFT API, representing an unsupported provider.
+            BepInEx.Bootstrap.Chainloader.PluginInfos[guid] = new BepInEx.PluginInfo { Instance = new object() };
+            Time.unscaledTime = 10f;
+            BorrowedHeroContext.Update(true);
+            Time.unscaledTime = 15f;
+            BorrowedHeroContext.Update(true);
+            Equal(0, GrailFloatingText.NotificationApi.Attempts, "unsupported provider is harmless across retries");
+
+            BepInEx.Bootstrap.Chainloader.PluginInfos[guid].Instance = new GrailFloatingText.TestPlugin();
+            Time.unscaledTime = 20f;
+            GrailFloatingText.NotificationApi.Accept = false;
+            BorrowedHeroContext.Update(true);
+            Equal(1, GrailFloatingText.NotificationApi.Attempts, "late compatible provider is discovered");
+            Time.unscaledTime = 24f;
+            BorrowedHeroContext.Update(true);
+            Equal(1, GrailFloatingText.NotificationApi.Attempts, "notice attempts remain throttled");
+            Time.unscaledTime = 25f;
+            GrailFloatingText.NotificationApi.Accept = true;
+            BorrowedHeroContext.Update(true);
+            Time.unscaledTime = 30f;
+            BorrowedHeroContext.Update(true);
+            Equal(3, GrailFloatingText.NotificationApi.Attempts, "accepted pending notices remain eligible for retry after queue expiry");
+
+            Grailwright.SecondConsumer.BorrowedHeroContext.Patch(new HarmonyLib.Harmony("second"), hero => { }, () => { });
+            Grailwright.SecondConsumer.BorrowedHeroContext.Update(true);
+            Equal(1, GrailFloatingText.NotificationApi.Events.Count, "both consumers submit the same deduplication identity");
+            Time.unscaledTime = 35f;
+            GrailFloatingText.NotificationApi.Throw = true;
+            BorrowedHeroContext.Update(true);
+            True(BorrowedHeroContext.IsActive, "notification exceptions cannot resume encounter gameplay");
+            World.Cache = null;
+            BorrowedHeroContext.Update(true);
+            Grailwright.SecondConsumer.BorrowedHeroContext.Update(true);
+            Equal(1, left, "failed cancellation cannot prevent native-context exit");
+            True(!BorrowedHeroContext.IsActive, "native restoration still resumes gameplay after API failure");
+            GrailFloatingText.NotificationApi.Throw = false;
+            Grailwright.SecondConsumer.BorrowedHeroContext.Shutdown();
+            BorrowedHeroContext.Shutdown();
+
+            GrailFloatingText.NotificationApi.Reset();
+            Time.unscaledTime = 0f;
+            BorrowedHeroContext.Patch(new HarmonyLib.Harmony("restart"), hero => { }, () => { });
+            World.Cache = new CachedHeroData();
+            BorrowedHeroContext.Update(false);
+            Equal(0, GrailFloatingText.NotificationApi.Attempts, "disabled notice does not call provider");
+            BorrowedHeroContext.Update(true);
+            Equal(1, GrailFloatingText.NotificationApi.Attempts, "shutdown resets binding and retry clock");
+            World.Cache = null;
+            BorrowedHeroContext.Update(true);
+            Equal(1, GrailFloatingText.NotificationApi.Cancellations, "encounter exit cancels through cached binding");
+            BorrowedHeroContext.Shutdown();
+            BepInEx.Bootstrap.Chainloader.PluginInfos.Clear();
+            World.Reset();
+        }
+
         private static void TestTenacityHealthDamage()
         {
             BorrowedHeroContext.Shutdown();
@@ -400,7 +473,7 @@ namespace HarmonyLib
     {
         public static MethodInfo Method(Type type, string name, Type[] parameters = null) { return type.GetMethod(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance, null, parameters ?? Type.EmptyTypes, null); }
         public static MethodInfo DeclaredMethod(Type type, string name) { return type.GetMethod(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance); }
-        public static Type TypeByName(string name) { return null; }
+        public static Type TypeByName(string name) { throw new InvalidOperationException("Global type scan is forbidden in encounter notifications."); }
     }
 }
 
@@ -415,6 +488,38 @@ namespace UnityEngine
     }
 }
 namespace BepInEx.Configuration { public sealed class ConfigEntry<T> { public ConfigEntry(T value) { Value = value; } public T Value { get; set; } } }
+namespace BepInEx { public sealed class PluginInfo { public object Instance { get; set; } } }
+namespace BepInEx.Bootstrap
+{
+    public static class Chainloader
+    {
+        public static readonly Dictionary<string, BepInEx.PluginInfo> PluginInfos = new Dictionary<string, BepInEx.PluginInfo>();
+    }
+}
+namespace GrailFloatingText
+{
+    public sealed class TestPlugin { }
+    public static class NotificationApi
+    {
+        public static int Attempts, Cancellations;
+        public static bool Accept, Throw;
+        public static readonly HashSet<string> Events = new HashSet<string>();
+        public static void Reset() { Attempts = Cancellations = 0; Accept = true; Throw = false; Events.Clear(); }
+        public static bool TryShowOnceEvent(string source, string lesson, int revision, string text, string icon)
+        {
+            Attempts++;
+            if (Throw) throw new InvalidOperationException("provider unavailable");
+            if (Accept) Events.Add(source + "|" + lesson + "|" + revision);
+            return Accept;
+        }
+        public static bool CancelOnceEvents(string source)
+        {
+            Cancellations++;
+            if (Throw) throw new InvalidOperationException("provider unavailable");
+            return true;
+        }
+    }
+}
 
 namespace Awaken.TG.MVC
 {

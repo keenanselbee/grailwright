@@ -1,4 +1,4 @@
-Soul and Service - Summon Overhaul 3.8.6
+Soul and Service - Summon Overhaul 3.8.7
 ================================================
 
 Soul and Service makes hero summons responsive, close-following servants while

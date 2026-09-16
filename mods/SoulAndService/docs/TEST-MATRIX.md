@@ -1,6 +1,6 @@
 # Soul and Service Test Matrix
 
-Version under test: 3.8.6
+Version under test: 3.8.7
 
 > **Fast feature setup:** enable `Diagnostics -> Override Soul Vigor`, set
 > `Soul Vigor Override Value` to `5000`, and use that temporary value to unlock
@@ -16,6 +16,7 @@ Version under test: 3.8.6
 
 | ID | Check | Expected result | Status |
 | --- | --- | --- | --- |
+| SAS-SMOKE-BORROWED-NOTICE-01 | Remain in an Afterimage for at least a minute with GFT absent, present, and disabled; repeat with SAB installed and exit/re-enter. | No recurring five-second hitch attributable to notification lookup; one shared explanation when eligible; encounter rules and restoration remain correct. Compare frame times with the prior release. | Not run |
 | SAS-SMOKE-BORROWED-HERO-01 | Play all three Sarras Afterimages with SAS alone and with SAB, at low/high Vigor and with an existing host. Include death/retry and return to the same Hero object. | Preset summons use native cost, capacity, strength, behavior, and duration; no Vigor charge or Soulforged progress. Main-character settings and normal rules resume after native restoration. | Not run |
 | SAS-SMOKE-BORROWED-CLEANUP-01 | Enter while servants have dependent creatures, cost/talent tweaks or pending recovery. Exit with living encounter summons; inspect quest counters and save/reload afterward. | Existing dismissal bookkeeping completes; pending reconstructed creatures cannot leak into the encounter or normal world. Encounter summons never enter the persistent host; ordinary source/quest bookkeeping remains correct. | Not run |
 | SAS-SMOKE-80 | On disposable saves, Claim Tibby, reanimate its corpse, and use Raise All under normal eligibility guards. Save active, after dismissing, after death, and after scene travel; fully exit and reload each case. Compare a killed-but-unclaimed Tibby and another supported miniboss. | Tibby is available under normal costs and capacity. Active service, original corpse identity/loot, Health and rank survive the appropriate lifecycle without duplicate bodies or loot. A successful load must save and cold-reload again. Reported crashing saves are not assumed repaired. | Not run |

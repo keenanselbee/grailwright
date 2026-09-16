@@ -1,5 +1,5 @@
 Steel and Bone
-Version 4.5.1
+Version 4.5.2
 
 Platforms: Windows and Linux through Proton.
 

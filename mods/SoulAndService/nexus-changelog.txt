@@ -1,7 +1,3 @@
-TargetVersion=3.8.6
-BaselineVersion=3.8.4
-Automatically uses native summon costs, limits, strength, and behavior during borrowed-hero encounters such as Sarras Afterimages. Soul Rend substitutions and progression changes pause until the original character returns.
-Removes mod-owned adjustments before the native character snapshot and retains cleanup and quest bookkeeping during native summon dismissal. Encounter summons do not enter the persistent host or earn Soulforged progress.
-Adds an optional once-only GFT explanation shared with Steel and Bone.
-Prevented temporary servant equipment from entering native saves with missing owner references, including reconstructed servants and their dependent summons. Original corpse loot and items transferred to saved owners retain normal saving.
-Re-enabled Tibby for further testing. The reported crash and repair of already-failing saves remain unverified.
+TargetVersion=3.8.7
+BaselineVersion=3.8.6
+Removed repeated full-assembly searches for optional Grail Floating Text notifications during Sarras Afterimages and other borrowed-hero encounters, addressing a likely source of five-second hitches, especially without GFT installed.

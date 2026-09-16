@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
 using System.Reflection.Emit;
+using Awaken.TG.Assets;
 using Awaken.TG.Main.AI;
 using Awaken.TG.Main.AI.Combat.Attachments;
 using Awaken.TG.Main.AI.Combat.Utils;
@@ -16,11 +17,13 @@ using Awaken.TG.Main.Character;
 using Awaken.TG.Main.Fights;
 using Awaken.TG.Main.Fights.DamageInfo;
 using Awaken.TG.Main.Fights.Factions;
+using Awaken.TG.Main.Fights.Factions.Crimes;
 using Awaken.TG.Main.Fights.NPCs;
 using Awaken.TG.Main.Fights.Utils;
 using Awaken.TG.Main.General.StatTypes;
 using Awaken.TG.Main.Grounds;
 using Awaken.TG.Main.Heroes;
+using Awaken.TG.Main.Heroes.Development;
 using Awaken.TG.Main.Heroes.Development.Talents;
 using Awaken.TG.Main.Heroes.Combat;
 using Awaken.TG.Main.Heroes.Items;
@@ -34,6 +37,7 @@ using Awaken.TG.Main.Heroes.Statuses.Duration;
 using Awaken.TG.Main.Rendering;
 using Awaken.TG.Main.Heroes.Stats.Tweaks;
 using Awaken.TG.Main.Locations.Attachments.Elements;
+using Awaken.TG.Main.Locations;
 using Awaken.TG.Main.Settings.Gameplay;
 using Awaken.TG.Main.Skills;
 using Awaken.TG.Main.Skills.Passives;
@@ -41,6 +45,7 @@ using Awaken.TG.Main.Stories.Quests;
 using Awaken.TG.Main.Stories.Quests.Objectives;
 using Awaken.TG.Main.Templates;
 using Awaken.TG.Main.UI.HUD.Notifications;
+using Awaken.TG.Main.UI.HUD.AdvancedNotifications.LeftScreen.LocationDiscovery;
 using Awaken.TG.Main.Utility.RichEnums;
 using Awaken.TG.Main.VisualGraphUtils;
 using Awaken.TG.MVC.Utils;
@@ -137,7 +142,13 @@ namespace SteelAndBone
         private ConfigEntry<float> _foodHealthDurationMultiplier;
         private ConfigEntry<float> _foodStaminaPerSecond;
         private ConfigEntry<float> _tenacityFactor;
-        private ConfigEntry<float> _experienceMultiplier;
+        private ConfigEntry<float> _killExperienceMultiplier;
+        private ConfigEntry<float> _questExperienceMultiplier;
+        private ConfigEntry<float> _explorationExperienceMultiplier;
+        private ConfigEntry<float> _proficiencyLevelExperienceMultiplier;
+        private ConfigEntry<float> _proficiencyExperienceMultiplier;
+        private ConfigEntry<float> _violentCrimeFineMultiplier;
+        private ConfigEntry<float> _nonviolentCrimeFineMultiplier;
         private ConfigEntry<bool> _modifyPlayerDamageDealt;
         private ConfigEntry<float> _weakSpotDamageBonus;
         private ConfigEntry<bool> _modifyCriticalDamageBonus;
@@ -182,6 +193,9 @@ namespace SteelAndBone
         private ConfigEntry<bool> _modifyKillExperience;
         private ConfigEntry<bool> _modifyQuestExperience;
         private ConfigEntry<bool> _modifyProficiencyExperience;
+        private ConfigEntry<bool> _modifyExplorationExperience;
+        private ConfigEntry<bool> _modifyProficiencyLevelExperience;
+        private ConfigEntry<bool> _modifyCrimeBounties;
 
         private readonly HashSet<string> _loggedOverlapSignatures = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> _notifiedOverlapSignatures = new HashSet<string>(StringComparer.Ordinal);
@@ -437,11 +451,41 @@ namespace SteelAndBone
                 "TenacityFactor",
                 1.0f,
                 ConfigUi("Multiplier for the campaign-wide Tenacity curve. Changing this value manually selects Custom.", "Preset - Enemies and Progression", "Tenacity Factor", 13, 60, new AcceptableValueRange<float>(0.0f, 2.0f)));
-            _experienceMultiplier = Config.Bind(
+            _killExperienceMultiplier = Config.Bind(
                 "Preset Values",
-                "ExperienceMultiplier",
-                0.90f,
-                ConfigUi("Shared multiplier for enabled kill, quest, objective, and proficiency experience rules. Changing this value manually selects Custom.", "Preset - Enemies and Progression", "Experience Multiplier", 13, 70, new AcceptableValueRange<float>(0.25f, 1.0f)));
+                "KillExperienceMultiplier",
+                0.80f,
+                ConfigUi("Multiply character experience from enemy kills. Changing this value manually selects Custom.", "Preset - Progression and Crime", "Kill XP Multiplier", 14, 0, new AcceptableValueRange<float>(0.25f, 1.0f)));
+            _questExperienceMultiplier = Config.Bind(
+                "Preset Values",
+                "QuestExperienceMultiplier",
+                0.80f,
+                ConfigUi("Multiply character experience from quests and objectives. Changing this value manually selects Custom.", "Preset - Progression and Crime", "Quest and Objective XP Multiplier", 14, 10, new AcceptableValueRange<float>(0.25f, 1.0f)));
+            _explorationExperienceMultiplier = Config.Bind(
+                "Preset Values",
+                "ExplorationExperienceMultiplier",
+                0.80f,
+                ConfigUi("Multiply character experience from discovering locations. Changing this value manually selects Custom.", "Preset - Progression and Crime", "Exploration XP Multiplier", 14, 20, new AcceptableValueRange<float>(0.25f, 1.0f)));
+            _proficiencyLevelExperienceMultiplier = Config.Bind(
+                "Preset Values",
+                "ProficiencyLevelExperienceMultiplier",
+                0.80f,
+                ConfigUi("Multiply character experience awarded when a proficiency levels up; does not change practice speed. Changing this value manually selects Custom.", "Preset - Progression and Crime", "Proficiency Level Reward XP Multiplier", 14, 30, new AcceptableValueRange<float>(0.25f, 1.0f)));
+            _proficiencyExperienceMultiplier = Config.Bind(
+                "Preset Values",
+                "ProficiencyExperienceMultiplier",
+                1.0f,
+                ConfigUi("Multiply skill practice experience; does not change the character XP reward per proficiency level. Changing this value manually selects Custom.", "Preset - Progression and Crime", "Proficiency Practice XP Multiplier", 14, 40, new AcceptableValueRange<float>(0.25f, 1.0f)));
+            _violentCrimeFineMultiplier = Config.Bind(
+                "Preset Values",
+                "ViolentCrimeFineMultiplier",
+                2.0f,
+                ConfigUi("Multiply new assault and murder bounties; existing bounties stay unchanged and native escalation rules still apply. Higher bounties can reach native unforgivable-crime thresholds sooner. Changing this value manually selects Custom.", "Preset - Progression and Crime", "Violent Crime Fine Multiplier", 14, 50, new AcceptableValueRange<float>(1.0f, 5.0f)));
+            _nonviolentCrimeFineMultiplier = Config.Bind(
+                "Preset Values",
+                "NonviolentCrimeFineMultiplier",
+                1.5f,
+                ConfigUi("Multiply new theft, pickpocketing, trespassing, and lockpicking bounties; scripted/custom bounties remain native. Higher bounties can reach native unforgivable-crime thresholds sooner. Changing this value manually selects Custom.", "Preset - Progression and Crime", "Nonviolent Crime Fine Multiplier", 14, 60, new AcceptableValueRange<float>(1.0f, 5.0f)));
 
             _staminaDepletedVignetteMode = Config.Bind(
                 "Feedback",
@@ -700,17 +744,26 @@ namespace SteelAndBone
                 "Difficulty - Progression",
                 "ModifyKillExperience",
                 true,
-                ConfigUi("Multiply experience gained from enemy kills by the current Experience Multiplier when Difficulty Modifiers is enabled.", "Difficulty - Progression", "Kill XP", 80, 0));
+                ConfigUi("Multiply experience gained from enemy kills by its own XP multiplier when Difficulty Modifiers is enabled.", "Difficulty - Progression", "Kill XP", 80, 0));
             _modifyQuestExperience = Config.Bind(
                 "Difficulty - Progression",
                 "ModifyQuestExperience",
                 true,
-                ConfigUi("Multiply experience gained from quest and objective rewards by the current Experience Multiplier when Difficulty Modifiers is enabled.", "Difficulty - Progression", "Quest and Objective XP", 80, 10));
+                ConfigUi("Multiply experience gained from quest and objective rewards by its own XP multiplier when Difficulty Modifiers is enabled.", "Difficulty - Progression", "Quest and Objective XP", 80, 10));
             _modifyProficiencyExperience = Config.Bind(
                 "Difficulty - Progression",
                 "ModifyProficiencyExperience",
                 true,
-                ConfigUi("Multiply proficiency experience by the current Experience Multiplier when Difficulty Modifiers is enabled.", "Difficulty - Progression", "Proficiency XP", 80, 20));
+                ConfigUi("Multiply skill practice experience by its own multiplier when Difficulty Modifiers is enabled. Character XP per proficiency level has a separate control.", "Difficulty - Progression", "Proficiency Practice XP", 80, 40));
+            _modifyExplorationExperience = Config.Bind(
+                "Difficulty - Progression", "ModifyExplorationExperience", true,
+                ConfigUi("Scale character XP from location discoveries when Difficulty Modifiers is enabled.", "Difficulty - Progression", "Exploration XP", 80, 20));
+            _modifyProficiencyLevelExperience = Config.Bind(
+                "Difficulty - Progression", "ModifyProficiencyLevelExperience", true,
+                ConfigUi("Scale character XP awarded per proficiency level, independently of practice speed, when Difficulty Modifiers is enabled.", "Difficulty - Progression", "Proficiency Level Reward XP", 80, 30));
+            _modifyCrimeBounties = Config.Bind(
+                "Difficulty - Crime", "ModifyCrimeBounties", true,
+                ConfigUi("Scale new ordinary crime bounties by the violent and nonviolent fine multipliers when Difficulty Modifiers is enabled. Preserve native reporting, payment, confiscation, prison, and escalation rules; do not change stored or scripted/custom bounties.", "Difficulty - Crime", "Crime Fines", 85, 0));
         }
 
         private void InitializeDifficultyOverhaul()
@@ -826,7 +879,13 @@ namespace SteelAndBone
                 _enemyAttackSlotBonus,
                 _enemyMovementSpeedMultiplier,
                 _tenacityFactor,
-                _experienceMultiplier
+                _killExperienceMultiplier,
+                _questExperienceMultiplier,
+                _explorationExperienceMultiplier,
+                _proficiencyLevelExperienceMultiplier,
+                _proficiencyExperienceMultiplier,
+                _violentCrimeFineMultiplier,
+                _nonviolentCrimeFineMultiplier
             };
         }
 
@@ -885,7 +944,13 @@ namespace SteelAndBone
                 _enemyAttackSlotBonus.Value = tuning.EnemyAttackSlotBonus;
                 _enemyMovementSpeedMultiplier.Value = tuning.EnemyMovementSpeedMultiplier;
                 _tenacityFactor.Value = tuning.TenacityFactor;
-                _experienceMultiplier.Value = tuning.ExperienceMultiplier;
+                _killExperienceMultiplier.Value = tuning.KillExperienceMultiplier;
+                _questExperienceMultiplier.Value = tuning.QuestExperienceMultiplier;
+                _explorationExperienceMultiplier.Value = tuning.ExplorationExperienceMultiplier;
+                _proficiencyLevelExperienceMultiplier.Value = tuning.ProficiencyLevelExperienceMultiplier;
+                _proficiencyExperienceMultiplier.Value = tuning.ProficiencyExperienceMultiplier;
+                _violentCrimeFineMultiplier.Value = tuning.ViolentCrimeFineMultiplier;
+                _nonviolentCrimeFineMultiplier.Value = tuning.NonviolentCrimeFineMultiplier;
             }
             finally
             {
@@ -922,7 +987,13 @@ namespace SteelAndBone
                         EnemyAttackSlotBonus = 0,
                         EnemyMovementSpeedMultiplier = 1.0f,
                         TenacityFactor = 0.75f,
-                        ExperienceMultiplier = 0.95f
+                        KillExperienceMultiplier = 0.90f,
+                        QuestExperienceMultiplier = 0.90f,
+                        ExplorationExperienceMultiplier = 0.90f,
+                        ProficiencyLevelExperienceMultiplier = 0.90f,
+                        ProficiencyExperienceMultiplier = 1.0f,
+                        ViolentCrimeFineMultiplier = 1.5f,
+                        NonviolentCrimeFineMultiplier = 1.25f
                     };
                     return true;
                 case Preset.Crucible:
@@ -948,7 +1019,13 @@ namespace SteelAndBone
                         EnemyAttackSlotBonus = 2,
                         EnemyMovementSpeedMultiplier = 1.10f,
                         TenacityFactor = 1.25f,
-                        ExperienceMultiplier = 0.85f
+                        KillExperienceMultiplier = 0.70f,
+                        QuestExperienceMultiplier = 0.70f,
+                        ExplorationExperienceMultiplier = 0.70f,
+                        ProficiencyLevelExperienceMultiplier = 0.70f,
+                        ProficiencyExperienceMultiplier = 1.0f,
+                        ViolentCrimeFineMultiplier = 2.5f,
+                        NonviolentCrimeFineMultiplier = 1.75f
                     };
                     return true;
                 case Preset.Hardened:
@@ -974,7 +1051,13 @@ namespace SteelAndBone
                         EnemyAttackSlotBonus = 1,
                         EnemyMovementSpeedMultiplier = 1.05f,
                         TenacityFactor = 1.0f,
-                        ExperienceMultiplier = 0.90f
+                        KillExperienceMultiplier = 0.80f,
+                        QuestExperienceMultiplier = 0.80f,
+                        ExplorationExperienceMultiplier = 0.80f,
+                        ProficiencyLevelExperienceMultiplier = 0.80f,
+                        ProficiencyExperienceMultiplier = 1.0f,
+                        ViolentCrimeFineMultiplier = 2.0f,
+                        NonviolentCrimeFineMultiplier = 1.5f
                     };
                     return true;
                 case Preset.Custom:
@@ -1006,7 +1089,13 @@ namespace SteelAndBone
             internal int EnemyAttackSlotBonus;
             internal float EnemyMovementSpeedMultiplier;
             internal float TenacityFactor;
-            internal float ExperienceMultiplier;
+            internal float KillExperienceMultiplier;
+            internal float QuestExperienceMultiplier;
+            internal float ExplorationExperienceMultiplier;
+            internal float ProficiencyLevelExperienceMultiplier;
+            internal float ProficiencyExperienceMultiplier;
+            internal float ViolentCrimeFineMultiplier;
+            internal float NonviolentCrimeFineMultiplier;
         }
 
         private void RefreshFoaModManagerIfPending()
@@ -1132,6 +1221,33 @@ namespace SteelAndBone
                 nameof(ProficiencyExperiencePatch.Prefix),
                 "ProficiencyStats.TryAddXP",
                 "proficiency-experience modifier");
+            PatchOptionalPrefix(
+                AccessTools.Method(typeof(HeroDevelopment), "RewardExpAsPercentOfNextLevel"),
+                typeof(PercentExperiencePatch),
+                nameof(PercentExperiencePatch.Prefix),
+                "HeroDevelopment.RewardExpAsPercentOfNextLevel",
+                "exploration and proficiency-level experience modifiers");
+            PatchOptionalPrefix(
+                AccessTools.Constructor(typeof(NewLocationNotificationData), new Type[]
+                {
+                    typeof(Location), typeof(string), typeof(string), typeof(float), typeof(ShareableSpriteReference)
+                }),
+                typeof(DiscoveryExperienceNotificationPatch),
+                nameof(DiscoveryExperienceNotificationPatch.Prefix),
+                "NewLocationNotificationData constructor",
+                "discovery experience display");
+            // Capture the factor while source provenance is available. The native Crime
+            // struct then retains it through deferred reports without rescaling getters.
+            PatchOptionalPostfix(
+                AccessTools.Constructor(typeof(Crime), new Type[]
+                {
+                    typeof(CrimeArchetype).MakeByRefType(), typeof(ICrimeSource),
+                    typeof(float), typeof(CrimeSituation)
+                }),
+                typeof(CrimeBountyPatch),
+                nameof(CrimeBountyPatch.Postfix),
+                "Crime source constructor",
+                "violent and nonviolent crime fines");
             PatchOptionalPrefix(
                 AccessTools.Method(typeof(BowFSM), "FireProjectileInternal"),
                 typeof(PlayerArrowVelocityPatch),
@@ -4064,7 +4180,7 @@ namespace SteelAndBone
                 return;
             }
 
-            float multiplier = ConfiguredExperienceMultiplier();
+            float multiplier = ConfiguredExperienceMultiplier(_killExperienceMultiplier);
             if (ApproximatelyNeutral(multiplier))
             {
                 return;
@@ -4082,7 +4198,7 @@ namespace SteelAndBone
                 return;
             }
 
-            float multiplier = ConfiguredExperienceMultiplier();
+            float multiplier = ConfiguredExperienceMultiplier(_questExperienceMultiplier);
             if (ApproximatelyNeutral(multiplier))
             {
                 return;
@@ -4100,7 +4216,7 @@ namespace SteelAndBone
                 return;
             }
 
-            float multiplier = ConfiguredExperienceMultiplier();
+            float multiplier = ConfiguredExperienceMultiplier(_proficiencyExperienceMultiplier);
             if (ApproximatelyNeutral(multiplier))
             {
                 return;
@@ -4111,11 +4227,61 @@ namespace SteelAndBone
             LogDifficultyDiagnostic("ProficiencyExperience", before, value, multiplier);
         }
 
-        private float ConfiguredExperienceMultiplier()
+        private static float ConfiguredExperienceMultiplier(ConfigEntry<float> setting)
         {
-            return _experienceMultiplier == null
-                ? 0.90f
-                : Mathf.Clamp(_experienceMultiplier.Value, 0.25f, 1.0f);
+            return setting == null
+                ? 1.0f
+                : Mathf.Clamp(setting.Value, 0.25f, 1.0f);
+        }
+
+        private bool ExperienceModifierIsEffective(ConfigEntry<bool> toggle, ConfigEntry<float> multiplier)
+        {
+            return DifficultyModifierIsEnabled(toggle)
+                && !ApproximatelyNeutral(ConfiguredExperienceMultiplier(multiplier));
+        }
+
+        private void ApplyPercentExperience(ChangeReason reason, ref float percent)
+        {
+            if (percent <= 0.0f)
+            {
+                return;
+            }
+            if (reason == ChangeReason.Exploration && DifficultyModifierIsEnabled(_modifyExplorationExperience))
+            {
+                percent *= ConfiguredExperienceMultiplier(_explorationExperienceMultiplier);
+            }
+            else if (reason == ChangeReason.Proficiency && DifficultyModifierIsEnabled(_modifyProficiencyLevelExperience))
+            {
+                percent *= ConfiguredExperienceMultiplier(_proficiencyLevelExperienceMultiplier);
+            }
+        }
+
+        private void ApplyCrimeBounty(SimpleCrimeType crimeType, ref float value)
+        {
+            if (!DifficultyModifierIsEnabled(_modifyCrimeBounties) || value <= 0.0f)
+            {
+                return;
+            }
+            ConfigEntry<float> setting;
+            switch (crimeType)
+            {
+                case SimpleCrimeType.Combat:
+                case SimpleCrimeType.Murder:
+                    setting = _violentCrimeFineMultiplier;
+                    break;
+                case SimpleCrimeType.Theft:
+                case SimpleCrimeType.Pickpocket:
+                case SimpleCrimeType.Trespassing:
+                case SimpleCrimeType.Lockpicking:
+                    setting = _nonviolentCrimeFineMultiplier;
+                    break;
+                default:
+                    return;
+            }
+            if (setting != null)
+            {
+                value *= Mathf.Clamp(setting.Value, 1.0f, 5.0f);
+            }
         }
 
         private void ApplyPlayerPoiseDamage(DamageOutcome damageOutcome, ref PoisePatchState state)
@@ -5223,17 +5389,17 @@ namespace SteelAndBone
                 "ModifyEnemyAttackSlots");
             AddConflictIf(
                 conflicts,
-                PlayerPressureModifierIsEffective(_modifyKillExperience)
+                ExperienceModifierIsEffective(_modifyKillExperience, _killExperienceMultiplier)
                     && ExternalFloatIsNonNeutral(plugin, "ExpMultipliers", "KillExpMultiplier", 1.0f),
                 "ModifyKillExperience");
             AddConflictIf(
                 conflicts,
-                PlayerPressureModifierIsEffective(_modifyQuestExperience)
+                ExperienceModifierIsEffective(_modifyQuestExperience, _questExperienceMultiplier)
                     && ExternalFloatIsNonNeutral(plugin, "ExpMultipliers", "QuestExpMultiplier", 1.0f),
                 "ModifyQuestExperience");
             AddConflictIf(
                 conflicts,
-                PlayerPressureModifierIsEffective(_modifyProficiencyExperience)
+                ExperienceModifierIsEffective(_modifyProficiencyExperience, _proficiencyExperienceMultiplier)
                     && CustomDifficultyChangesProficiencyExperience(plugin),
                 "ModifyProficiencyExperience");
             ReportCompatibilityOverlap("Custom Difficulty", conflicts);
@@ -6557,6 +6723,43 @@ namespace SteelAndBone
                 if (plugin != null)
                 {
                     plugin.ApplyProficiencyExperience(ref amountOfXPToAdd);
+                }
+            }
+        }
+
+        private static class PercentExperiencePatch
+        {
+            public static void Prefix(HeroDevelopment __instance, ChangeReason reason, ref float expPercent)
+            {
+                SteelAndBonePlugin plugin = Instance;
+                Hero hero = Hero.Current;
+                if (plugin != null && hero != null && ReferenceEquals(__instance, hero.Development))
+                {
+                    plugin.ApplyPercentExperience(reason, ref expPercent);
+                }
+            }
+        }
+
+        private static class DiscoveryExperienceNotificationPatch
+        {
+            public static void Prefix(ref float expMultiplier)
+            {
+                SteelAndBonePlugin plugin = Instance;
+                if (plugin != null)
+                {
+                    plugin.ApplyPercentExperience(ChangeReason.Exploration, ref expMultiplier);
+                }
+            }
+        }
+
+        private static class CrimeBountyPatch
+        {
+            public static void Postfix(ICrimeSource source, Crime __instance, ref float ____bountyMultiplier)
+            {
+                SteelAndBonePlugin plugin = Instance;
+                if (plugin != null && !(source is FakeCrimeSource))
+                {
+                    plugin.ApplyCrimeBounty(__instance.Archetype.SimpleCrimeType, ref ____bountyMultiplier);
                 }
             }
         }

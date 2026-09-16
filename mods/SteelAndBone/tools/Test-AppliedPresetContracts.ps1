@@ -25,7 +25,8 @@ Assert-Contains $main 'RestorePreservedSetting\(profile, _preset' 'automatic typ
 foreach ($section in @(
     'Preset - Combat and Materials',
     'Preset - Player Pressure and Recovery',
-    'Preset - Enemies and Progression')) {
+    'Preset - Enemies and Progression',
+    'Preset - Progression and Crime')) {
     Assert-Contains $source ([regex]::Escape('"' + $section + '"')) "missing adjacent display section $section."
 }
 
@@ -51,7 +52,13 @@ $presetValues = [ordered]@{
         EnemyAttackSlotBonus = '0'
         EnemyMovementSpeedMultiplier = '1.0f'
         TenacityFactor = '0.75f'
-        ExperienceMultiplier = '0.95f'
+        KillExperienceMultiplier = '0.90f'
+        QuestExperienceMultiplier = '0.90f'
+        ExplorationExperienceMultiplier = '0.90f'
+        ProficiencyLevelExperienceMultiplier = '0.90f'
+        ProficiencyExperienceMultiplier = '1.0f'
+        ViolentCrimeFineMultiplier = '1.5f'
+        NonviolentCrimeFineMultiplier = '1.25f'
     }
     Hardened = [ordered]@{
         MaterialRuleIntensity = '1.0f'
@@ -74,7 +81,13 @@ $presetValues = [ordered]@{
         EnemyAttackSlotBonus = '1'
         EnemyMovementSpeedMultiplier = '1.05f'
         TenacityFactor = '1.0f'
-        ExperienceMultiplier = '0.90f'
+        KillExperienceMultiplier = '0.80f'
+        QuestExperienceMultiplier = '0.80f'
+        ExplorationExperienceMultiplier = '0.80f'
+        ProficiencyLevelExperienceMultiplier = '0.80f'
+        ProficiencyExperienceMultiplier = '1.0f'
+        ViolentCrimeFineMultiplier = '2.0f'
+        NonviolentCrimeFineMultiplier = '1.5f'
     }
     Crucible = [ordered]@{
         MaterialRuleIntensity = '1.35f'
@@ -97,7 +110,13 @@ $presetValues = [ordered]@{
         EnemyAttackSlotBonus = '2'
         EnemyMovementSpeedMultiplier = '1.10f'
         TenacityFactor = '1.25f'
-        ExperienceMultiplier = '0.85f'
+        KillExperienceMultiplier = '0.70f'
+        QuestExperienceMultiplier = '0.70f'
+        ExplorationExperienceMultiplier = '0.70f'
+        ProficiencyLevelExperienceMultiplier = '0.70f'
+        ProficiencyExperienceMultiplier = '1.0f'
+        ViolentCrimeFineMultiplier = '2.5f'
+        NonviolentCrimeFineMultiplier = '1.75f'
     }
 }
 
@@ -137,8 +156,8 @@ if (!$governedBlock.Success) {
 }
 $governedFields = [regex]::Matches($governedBlock.Groups['body'].Value, '_[A-Za-z0-9]+') |
     ForEach-Object Value
-if ($governedFields.Count -ne 23 -or ($governedFields | Select-Object -Unique).Count -ne 23) {
-    throw "Steel and Bone applied-preset contract failed: expected 23 unique governed settings; found $($governedFields.Count)."
+if ($governedFields.Count -ne 29 -or ($governedFields | Select-Object -Unique).Count -ne 29) {
+    throw "Steel and Bone applied-preset contract failed: expected 29 unique governed settings; found $($governedFields.Count)."
 }
 
 foreach ($field in $governedFields) {
@@ -155,8 +174,8 @@ foreach ($contract in @(
     'private void OnDifficultySettingChanged[\s\S]{0,900}_preset\.Value = Preset\.Custom;',
     'private void Update\(\)\s*\{\s*RefreshFoaModManagerIfPending\(\);',
     'AccessTools\.TypeByName\("FoAModManager\.FoAModManagerApi"\)[\s\S]{0,250}AccessTools\.Method\(apiType, "Refresh"\)[\s\S]{0,250}refreshMethod\.Invoke\(null, null\);',
-    'PrepareAppliedPresetRecovery\(\);\s*RestorePreservedConfigSettings\(\);\s*CompleteAppliedPresetRecovery\(\);[\s\S]{0,350}ApplySelectedPreset\(\);\s*Config\.Save\(\);',
-    'private void Awake\(\)[\s\S]{0,500}BindConfig\(\);[\s\S]{0,500}InitializeDifficultyOverhaul\(\);',
+    'PrepareAppliedPresetRecovery\(\);\s*RestorePreservedConfigSettings\(\);\s*CompleteAppliedPresetRecovery\(\);\s*Grailwright\.Shared\.ConfigPreviousSettingsRecovery\.Bind\([^;]+\);\s*ApplySelectedPreset\(\);\s*Config\.Save\(\);',
+    'private void Awake\(\)[\s\S]{0,500}BindConfig\(\);[\s\S]{0,1500}InitializeDifficultyOverhaul\(\);',
     'private void InitializeDifficultyOverhaul\(\)\s*\{\s*Config\.SettingChanged \+= OnDifficultySettingChanged;',
     'presetPrefix = "Preset ="[\s\S]{0,500}_pendingConfigRecoveryPreset = parsedPreset;',
     'oldAmplificationKey[\s\S]{0,500}_vanillaAmplificationStrength\.Value',
@@ -176,7 +195,13 @@ foreach ($runtimeContract in @(
     '_foodHealthDurationMultiplier\.Value',
     '_foodStaminaPerSecond\.Value',
     '_tenacityFactor\.Value',
-    '_experienceMultiplier\.Value')) {
+    'ConfiguredExperienceMultiplier\(_killExperienceMultiplier\)',
+    'ConfiguredExperienceMultiplier\(_questExperienceMultiplier\)',
+    'ConfiguredExperienceMultiplier\(_explorationExperienceMultiplier\)',
+    'ConfiguredExperienceMultiplier\(_proficiencyLevelExperienceMultiplier\)',
+    'ConfiguredExperienceMultiplier\(_proficiencyExperienceMultiplier\)',
+    'setting = _violentCrimeFineMultiplier',
+    'setting = _nonviolentCrimeFineMultiplier')) {
     Assert-Contains $source $runtimeContract "runtime does not read $runtimeContract."
 }
 
@@ -187,6 +212,6 @@ if ($source -match '_temperedVanillaAmplification|_hardenedVanillaAmplification|
     throw 'Steel and Bone applied-preset contract failed: inactive parallel amplification settings remain bound.'
 }
 
-Assert-Contains $testMatrix 'SAB-SMOKE-PRESET-01[\s\S]*all 23 governed values[\s\S]*selects Custom[\s\S]*Named and Custom states persist across reload' 'the focused in-game preset smoke row is missing or incomplete.'
+Assert-Contains $testMatrix 'SAB-SMOKE-PRESET-01[\s\S]*all 29 governed values[\s\S]*selects Custom[\s\S]*Named and Custom states persist across reload' 'the focused in-game preset smoke row is missing or incomplete.'
 
 Write-Output 'Steel and Bone applied-preset contracts passed.'

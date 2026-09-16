@@ -1,5 +1,5 @@
 Steel and Bone
-Version 4.5.3
+Version 4.5.4
 
 Platforms: Windows and Linux through Proton.
 
@@ -49,13 +49,13 @@ The design is inspired by Requiem's emphasis on coherent rules, preparation, and
 PRESETS
 -------
 
-Selecting Tempered, Hardened, or Crucible writes that preset's 23 balance values into the three adjacent Preset sections in FoA Mod Manager. Those values are ordinary live settings: changing any one of them switches the selector to Custom without undoing the edit. Selecting a named preset again reapplies its complete template and refreshes the manager display. System enable toggles, diagnostics, damage-number styling, player-arrow gravity, native multiplier limits, elite clamps, and target-family terms are not overwritten by preset changes. Prevent Food Use In Combat is the preset-governed Boolean rule value.
+Selecting Tempered, Hardened, or Crucible writes that preset's 29 balance values into the four adjacent Preset sections in FoA Mod Manager. Those values are ordinary live settings: changing any one of them switches the selector to Custom without undoing the edit. Selecting a named preset again reapplies its complete template and refreshes the manager display. System enable toggles, diagnostics, damage-number styling, player-arrow gravity, native multiplier limits, elite clamps, and target-family terms are not overwritten by preset changes. Prevent Food Use In Combat is the preset-governed Boolean rule value.
 
-Tempered increases incoming health damage by 5%, reduces outgoing health damage and experience gains by 5%, adds 10% base damage to confirmed weak-spot hits, keeps resource, armor-weight, recovery, poise, enemy combat movement, combat mana regeneration, positive critical-damage bonuses, positive parry-window bonuses, and dash cost neutral, gives a third same-class potion a 5-second poisoning window, uses x1.10 arrows, and raises enemy sight, hero footstep hearing range, and native aggro persistence to x1.20. Food remains usable during combat, heals at half rate for four times its native duration, and restores 1 stamina each second outside Stamina Depleted.
+Tempered increases incoming health damage by 5%, reduces outgoing health damage by 5% and character XP by 10%, adds 10% base damage to confirmed weak-spot hits, keeps resource, armor-weight, recovery, poise, enemy combat movement, combat mana regeneration, positive critical-damage bonuses, positive parry-window bonuses, and dash cost neutral, gives a third same-class potion a 5-second poisoning window, uses x1.10 arrows, and raises enemy sight, hero footstep hearing range, and native aggro persistence to x1.20. Food remains usable during combat, heals at half rate for four times its native duration, and restores 1 stamina each second outside Stamina Depleted.
 
-Hardened is the default. Incoming health damage rises by 10%, while outgoing health damage and experience gains fall by 10%. Confirmed weak spots add 20% base damage. Stamina use, mana use, and native armor-weight penalties rise by 5%; dash stamina cost uses an additional x1.15; positive combat mana regeneration, accumulated positive critical-damage bonuses above the native baseline, and accumulated positive parry-window bonuses use x0.75; a third same-class potion has a 10-second poisoning window; food cannot be consumed during combat by default, heals at 37.5% rate for four times its native duration, and restores 1 stamina each second outside Stamina Depleted; agile common enemies gain up to 5% combat movement; enemy attack slots gain 1; enemy sight, hero footstep hearing range, and native aggro persistence rise to x1.40; enemy recovery and player poise damage fall by 5%; light armor movement gains 2.5%; player armor uses diminishing returns; and arrows use x1.30.
+Hardened is the default. Incoming health damage rises by 10%, while outgoing health damage falls by 10% and character XP by 20%. Confirmed weak spots add 20% base damage. Stamina use, mana use, and native armor-weight penalties rise by 5%; dash stamina cost uses an additional x1.15; positive combat mana regeneration, accumulated positive critical-damage bonuses above the native baseline, and accumulated positive parry-window bonuses use x0.75; a third same-class potion has a 10-second poisoning window; food cannot be consumed during combat by default, heals at 37.5% rate for four times its native duration, and restores 1 stamina each second outside Stamina Depleted; agile common enemies gain up to 5% combat movement; enemy attack slots gain 1; enemy sight, hero footstep hearing range, and native aggro persistence rise to x1.40; enemy recovery and player poise damage fall by 5%; light armor movement gains 2.5%; player armor uses diminishing returns; and arrows use x1.30.
 
-Crucible increases incoming health damage by 15%, reduces outgoing health damage and experience gains by 15%, adds 30% base damage to confirmed weak-spot hits, uses 10% resource, armor-weight, recovery, poise, and enemy combat movement pressure, applies an additional x1.30 dash stamina cost, and reduces positive combat mana regeneration, accumulated positive critical-damage bonuses above the native baseline, and accumulated positive parry-window bonuses to x0.50. It gives a third same-class potion a 15-second poisoning window, prevents food consumption during combat by default, makes food heal at 25% rate for four times its native duration with 1 stamina restored each second outside Stamina Depleted, raises enemy sight, hero footstep hearing range, and native aggro persistence to x1.60, adds 2 enemy attack slots, grants 5% light armor movement, uses player armor diminishing returns, and uses x1.50 arrows.
+Crucible increases incoming health damage by 15%, reduces outgoing health damage by 15% and character XP by 30%, adds 30% base damage to confirmed weak-spot hits, uses 10% resource, armor-weight, recovery, poise, and enemy combat movement pressure, applies an additional x1.30 dash stamina cost, and reduces positive combat mana regeneration, accumulated positive critical-damage bonuses above the native baseline, and accumulated positive parry-window bonuses to x0.50. It gives a third same-class potion a 15-second poisoning window, prevents food consumption during combat by default, makes food heal at 25% rate for four times its native duration with 1 stamina restored each second outside Stamina Depleted, raises enemy sight, hero footstep hearing range, and native aggro persistence to x1.60, adds 2 enemy attack slots, grants 5% light armor movement, uses player armor diminishing returns, and uses x1.50 arrows.
 
 PlayerArrowGravityMultiplier also remains independent from presets and defaults to 0.75, reducing player-arrow gravity by 25% on every preset without tilting the native launch direction.
 
@@ -105,7 +105,13 @@ FoodStaminaPerSecond = 1.00
 ArrowVelocityMultiplier = 1.30
 EnemyAwarenessMultiplier = 1.40
 TenacityFactor = 1.00
-ExperienceMultiplier = 0.90
+KillExperienceMultiplier = 0.80
+QuestExperienceMultiplier = 0.80
+ExplorationExperienceMultiplier = 0.80
+ProficiencyLevelExperienceMultiplier = 0.80
+ProficiencyExperienceMultiplier = 1.00
+ViolentCrimeFineMultiplier = 2.0
+NonviolentCrimeFineMultiplier = 1.5
 ArrowMaterialRulesEnabled = true
 MaterialImpactRulesEnabled = true
 ArmoredSpellWeaknessEnabled = true
@@ -151,6 +157,11 @@ ModifyEnemyAggroPersistence = true
 ModifyKillExperience = true
 ModifyQuestExperience = true
 ModifyProficiencyExperience = true
+ModifyExplorationExperience = true
+ModifyProficiencyLevelExperience = true
+
+[Difficulty - Crime]
+ModifyCrimeBounties = true
 
 COMPATIBILITY
 -------------
@@ -232,3 +243,13 @@ Catalyst Mantle keeps its native buildup bonus and now displays the effective pe
 Borrowed-hero encounters
 ------------------------
 During temporary preset-hero sequences such as Sarras Afterimages, this mod automatically uses native encounter rules. Your configured settings resume when your original character returns. Ordinary Sarras exploration keeps the mod active. With Grail Floating Text 2.7.0 or newer, a short explanation appears once.
+
+
+Progression and Crime
+---------------------
+
+Character XP from kills, quests/objectives, exploration, and proficiency-level rewards now has four independent multipliers. Proficiency Practice XP separately controls skill advancement. Character XP defaults to x0.90/x0.80/x0.70 on Tempered/Hardened/Crucible. Proficiency practice remains at the native x1.00 on every preset, so skills develop at their normal pace while their character-XP rewards are reduced. All five rates remain independently adjustable. Discovery notifications use the adjusted reward; native XP rounding still applies.
+
+Crime Fines is enabled by default. New assault and murder bounties use x1.5/x2/x2.5; theft, pickpocketing, trespassing, and lockpicking use x1.25/x1.5/x1.75. Both multipliers are independently adjustable. Stored bounties and scripted/custom bounties are unchanged. A crime keeps the multiplier from when it occurred, including if witnesses report it later. Native reporting, confiscation, prison, and escalation remain in control, so larger bounties can reach unforgivable-crime thresholds sooner. Setting a multiplier to 1 restores that group's native amounts for future crimes. These rules follow Difficulty Modifiers and borrowed-hero suspension.
+
+Config schema 33 replaces the old shared ExperienceMultiplier. The old config is backed up; compatible customized settings are recovered, but the removed shared XP value is skipped. The new settings use their preset defaults.

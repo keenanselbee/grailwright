@@ -32,9 +32,9 @@ using UnityEngine.TextCore.Text;
 [assembly: AssemblyDescription("Lightweight but impactful difficulty mod for Tainted Grail: The Fall of Avalon")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Steel and Bone")]
-[assembly: AssemblyVersion("4.5.3.0")]
-[assembly: AssemblyFileVersion("4.5.3.0")]
-[assembly: AssemblyInformationalVersion("4.5.3")]
+[assembly: AssemblyVersion("4.5.4.0")]
+[assembly: AssemblyFileVersion("4.5.4.0")]
+[assembly: AssemblyInformationalVersion("4.5.4")]
 
 namespace SteelAndBone
 {
@@ -145,7 +145,7 @@ namespace SteelAndBone
     {
         public const string PluginGuid = "ks.tgfoa.steel-and-bone";
         public const string PluginName = "Steel and Bone";
-        public const string PluginVersion = "4.5.3";
+        public const string PluginVersion = "4.5.4";
 
         private const string VersatileWeaponsPluginGuid =
             "ks.tgfoa.versatile-weapons";
@@ -157,7 +157,7 @@ namespace SteelAndBone
             "ks.tgfoa.blood-magic-expansion";
         private const string BloodMagicApiTypeName =
             "BloodMagicExpansion.BloodMagicApi";
-        private const int ConfigSchemaVersion = 32;
+        private const int ConfigSchemaVersion = 33;
         private const DamageTag PhysicalDamageTags = DamageTag.GenericPhysical
             | DamageTag.Slashing | DamageTag.Piercing | DamageTag.Bludgeoning;
         private const int ConfigRecoveryBaselineSchema = 14;
@@ -607,7 +607,7 @@ namespace SteelAndBone
                     "Configuration layout version. It changes only when an update requires fresh defaults.",
                     null,
                     new System.ComponentModel.BrowsableAttribute(false)));
-            _preset = Config.Bind("General", "Preset", Preset.Hardened, ConfigUi("Apply every visible value in the three adjacent preset sections. Tempered stays closest to vanilla, Hardened is the intended default, Crucible applies the strongest pressure, and Custom preserves the current values.", "Difficulty Preset", "Difficulty Preset", 10, 0));
+            _preset = Config.Bind("General", "Preset", Preset.Hardened, ConfigUi("Apply every visible value in the four adjacent preset sections. Tempered stays closest to vanilla, Hardened is the intended default, Crucible applies the strongest pressure, and Custom preserves the current values.", "Difficulty Preset", "Difficulty Preset", 10, 0));
             _materialRuleIntensity = Config.Bind("Preset Values", "MaterialRuleIntensity", 1.0f, ConfigUi("Scales the distance of custom material weaknesses and resistances from neutral. Changing this value manually selects Custom.", "Preset - Combat and Materials", "Material Rule Intensity", 11, 10, new AcceptableValueRange<float>(0.0f, 2.0f)));
             _vanillaAmplificationStrength = Config.Bind("Vanilla Multipliers", "VanillaAmplificationStrength", 0.35f, ConfigUi("Current extra distance from neutral applied to native magical weakness and resistance multipliers when Amplify Native Multipliers is enabled. Changing this value manually selects Custom.", "Preset - Combat and Materials", "Native Multiplier Amplification", 11, 20, new AcceptableValueRange<float>(0.0f, 2.0f)));
             _respectVanillaMultipliers = Config.Bind("General", "RespectVanillaMultipliers", true, ConfigUi("Skip Steel and Bone subtype overlays when the target already has a non-neutral vanilla multiplier for the same damage subtype.", "Combat Rules", "Respect Native Multipliers", 20, 0));
@@ -896,7 +896,16 @@ namespace SteelAndBone
             RestorePreservedSetting(profile, _foodHealthDurationMultiplier, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _foodStaminaPerSecond, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _tenacityFactor, ref restoredCount, ref clampedCount);
-            RestorePreservedSetting(profile, _experienceMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _killExperienceMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _questExperienceMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _explorationExperienceMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _proficiencyLevelExperienceMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _proficiencyExperienceMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _violentCrimeFineMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _nonviolentCrimeFineMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _modifyExplorationExperience, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _modifyProficiencyLevelExperience, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _modifyCrimeBounties, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _modifyPlayerDamageDealt, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _weakSpotDamageBonus, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _modifyCriticalDamageBonus, ref restoredCount, ref clampedCount);
@@ -1024,7 +1033,13 @@ namespace SteelAndBone
                 && _enemyAttackSlotBonus.Value == tuning.EnemyAttackSlotBonus
                 && Approximately(_enemyMovementSpeedMultiplier.Value, tuning.EnemyMovementSpeedMultiplier)
                 && Approximately(_tenacityFactor.Value, tuning.TenacityFactor)
-                && Approximately(_experienceMultiplier.Value, tuning.ExperienceMultiplier);
+                && Approximately(_killExperienceMultiplier.Value, tuning.KillExperienceMultiplier)
+                && Approximately(_questExperienceMultiplier.Value, tuning.QuestExperienceMultiplier)
+                && Approximately(_explorationExperienceMultiplier.Value, tuning.ExplorationExperienceMultiplier)
+                && Approximately(_proficiencyLevelExperienceMultiplier.Value, tuning.ProficiencyLevelExperienceMultiplier)
+                && Approximately(_proficiencyExperienceMultiplier.Value, tuning.ProficiencyExperienceMultiplier)
+                && Approximately(_violentCrimeFineMultiplier.Value, tuning.ViolentCrimeFineMultiplier)
+                && Approximately(_nonviolentCrimeFineMultiplier.Value, tuning.NonviolentCrimeFineMultiplier);
         }
 
         private static bool Approximately(float left, float right)

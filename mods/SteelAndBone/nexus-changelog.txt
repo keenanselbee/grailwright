@@ -1,6 +1,6 @@
-TargetVersion=4.5.3
-BaselineVersion=4.5.2
-Reduced the Bleed-applying Hefty Spear's bonus against bleeding enemies to a fixed +50% and Witchglass's outgoing status strength to a fixed +25%.
-Reduced Tainted Greataxe of the Four Afflictions heavy detonations to 150% rolled weapon damage per consumed status, with each status contribution bounded by its full duration or buildup. Weapon upgrades still improve weapon damage.
-Reduced Stormbringer lightning to 400% rolled weapon damage and one 20% chance per heavy attack, with at most one burst even when the attack hits several enemies. Its 8 m area remains intact.
-Added Catalyst Mantle's effective buildup bonus to its tooltip and clarified the Greataxe detonation and Stormbringer attack limits. These equipment rules follow Difficulty Modifiers and suspend during borrowed-hero encounters.
+TargetVersion=4.5.4
+BaselineVersion=4.5.3
+Added independently adjustable character XP rates for kills, quests/objectives, exploration, and proficiency-level rewards, plus a separate proficiency practice rate. Character XP defaults to x0.90/x0.80/x0.70 on Tempered/Hardened/Crucible, while proficiency practice stays at the native x1.00 on every preset. Discovery notifications match the adjusted reward.
+Enabled stronger crime fines by default: assault/murder use x1.5/x2/x2.5 and theft, pickpocketing, trespassing, and lockpicking use x1.25/x1.5/x1.75. Existing stored and scripted/custom bounties stay unchanged; higher new bounties can reach native crime escalation thresholds sooner.
+Expanded applied presets to all 29 balance values and corrected XP overlap warnings to follow each active XP multiplier independently of damage pressure.
+Config schema 33 replaces the shared ExperienceMultiplier with five distinct settings. Older configs are backed up and regenerated; compatible customized settings are restored, but the removed shared XP value is not imported. New controls start enabled with preset defaults.

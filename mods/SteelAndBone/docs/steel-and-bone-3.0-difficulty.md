@@ -1,12 +1,12 @@
 # Steel and Bone 3.0 Difficulty Contract
 
-Current release: 4.3.1.
+Current release: 4.5.4.
 
 Steel and Bone 3.0 is a lightweight but impactful difficulty layer built on the game's native damage, stat, armor-weight, projectile, awareness, enemy-pressure, and reward routes.
 
 ## Preset Scope
 
-Tempered, Hardened, and Crucible are applied templates rather than permanent runtime branches. Selecting one writes the 23 governed values shown by the preset model into ordinary live config entries. Editing any governed entry selects `Custom` without reverting the change; selecting a named preset reapplies its complete template. System toggles and non-balance presentation or expert settings stay independent.
+Tempered, Hardened, and Crucible are applied templates rather than permanent runtime branches. Selecting one writes the 29 governed values shown by the preset model into ordinary live config entries. Editing any governed entry selects `Custom` without reverting the change; selecting a named preset reapplies its complete template. System toggles and non-balance presentation or expert settings stay independent.
 
 | Lever | Tempered | Hardened | Crucible | Toggle |
 |---|---:|---:|---:|---|
@@ -36,7 +36,10 @@ Tempered, Hardened, and Crucible are applied templates rather than permanent run
 | Standard food health rate | 0.50 | 0.375 | 0.25 | `ModifyFoodRecovery` |
 | Standard food health duration | 4.00 | 4.00 | 4.00 | `ModifyFoodRecovery` |
 | Discrete food stamina per second | 1 | 1 | 1 | `ModifyFoodRecovery` |
-| Kill, quest, and proficiency XP | 0.95 | 0.90 | 0.85 | Separate XP toggles |
+| Each of four character XP rates | 0.90 | 0.80 | 0.70 | Separate XP toggles |
+| Proficiency practice XP | 1.00 | 1.00 | 1.00 | `ModifyProficiencyExperience` |
+| Assault/murder fines | 1.50 | 2.00 | 2.50 | `ModifyCrimeBounties` |
+| Other ordinary crime fines | 1.25 | 1.50 | 1.75 | `ModifyCrimeBounties` |
 
 `DifficultyModifiersEnabled` disables the supporting difficulty layer without disabling material rules or feedback. Outgoing and incoming player damage each have one toggle, and their exact values come from the live applied settings. Material-rule intensity and native-multiplier amplification remain effective through their own combat-rule toggles.
 
@@ -192,4 +195,19 @@ Normal operation is silent. With Grail Floating Text installed, a confirmed over
 | Schema reset from a supported backup | Apply the old named preset as the recovery base, restore compatible customized values, select `Custom` when the result differs from that template, migrate the active legacy amplification value, skip removed settings, and clamp restored values to current ranges. |
 | Package | One top-level `SteelAndBone` folder with DLL and installed-user docs only. |
 
-Config schema is 32. Version 4.5.0 replaces the flat elite bonus reduction with fractional EliteWeaknessBonusRetention and narrows native amplification to magical reactions. Old flat values are skipped during typed recovery; learned lessons live separately from config. Version 4.1.0 renamed `ProgressiveTenacityEnabled` to `TenacityEnabled` and changed the system from a preset-independent late-game curve to campaign-wide preset and host scaling. Version 4.2.1 expands that same setting to harmful status buildup, so schema-28 configs are backed up and regenerated rather than silently inheriting the broader meaning. Version 4.2.4 removes `ModifyArmorPhysicalProtection` so every player armor tier retains native protection on every preset. Version 4.2.6 changes `Preset` from a hybrid runtime profile into an applied template and replaces the three per-preset native-amplification settings with one live value; schema-30 configs are backed up and regenerated while compatible durable settings remain recoverable. The fixed recovery baseline remains 14.
+Config schema is 33. The shared ExperienceMultiplier was removed in 4.5.4; five independent XP entries replace it, with no migration of the removed key. Version 4.5.0 replaces the flat elite bonus reduction with fractional EliteWeaknessBonusRetention and narrows native amplification to magical reactions. Old flat values are skipped during typed recovery; learned lessons live separately from config. Version 4.1.0 renamed `ProgressiveTenacityEnabled` to `TenacityEnabled` and changed the system from a preset-independent late-game curve to campaign-wide preset and host scaling. Version 4.2.1 expands that same setting to harmful status buildup, so schema-28 configs are backed up and regenerated rather than silently inheriting the broader meaning. Version 4.2.4 removes `ModifyArmorPhysicalProtection` so every player armor tier retains native protection on every preset. Version 4.2.6 changes `Preset` from a hybrid runtime profile into an applied template and replaces the three per-preset native-amplification settings with one live value; schema-30 configs are backed up and regenerated while compatible durable settings remain recoverable. The fixed recovery baseline remains 14.
+
+
+## Progression and crime (4.5.4)
+
+Character XP from kills, quests/objectives, exploration, and proficiency-level rewards now has four independent multipliers. Proficiency Practice XP separately controls skill advancement. Character XP defaults to x0.90/x0.80/x0.70 on Tempered/Hardened/Crucible. Proficiency practice remains at the native x1.00 on every preset, so skills develop at their normal pace while their character-XP rewards are reduced. All five rates remain independently adjustable. Discovery notifications use the adjusted reward; native XP rounding still applies.
+
+Crime Fines is enabled by default. New assault and murder bounties use x1.5/x2/x2.5; theft, pickpocketing, trespassing, and lockpicking use x1.25/x1.5/x1.75. Both multipliers are independently adjustable. Stored bounties and scripted/custom bounties are unchanged. Native reporting, confiscation, prison, and escalation remain in control, so larger bounties can reach unforgivable-crime thresholds sooner. Setting a multiplier to 1 restores that group's native amounts for future crimes. These rules follow Difficulty Modifiers and borrowed-hero suspension.
+
+Kills retain the native reward getter; quest and objective getters share only their own rate. ProficiencyStats.TryAddXP scales practice. HeroDevelopment.RewardExpAsPercentOfNextLevel scales only Exploration and Proficiency reasons, before native rounding; crafting and forceful awards are excluded. The location notification constructor applies the same exploration percentage adjustment for display. The source-based Crime constructor captures the selected multiplier after native archetype overrides, preserving existing quantity/source multipliers. The resulting Crime struct carries its factor through delayed reporting and later setting changes; native bounty getters, stored totals, payment and escalation are not patched. Only the six ordinary crime categories qualify. FakeCrimeSource (used by scripted ordinary crimes as well as scripted custom bounties), Custom and None remain native. No crime thresholds or severity rules are rewritten; higher bounties deliberately reach native thresholds sooner.
+
+Local 1.25 faction assets confirm that Cuanacht's low murder bounty is 7,500 against an unforgivable threshold of 10,000. Even Tempered raises that new bounty to 11,250, making the native escalation consequential. Horns already reaches its 5,000 threshold on the lowest native murder bounty; main Dal Riata already treats Combat as unforgivable. Keep those faction distinctions and verify payment, jail eligibility and persistent escalation in game.
+
+Automated checks cover the routing, categories, presets, recovery wiring and master/toggle/suspension gates. Campaign progression, native UI patch behavior and faction escalation still require the in-game smoke rows; enabled defaults are not a claim of completed playtesting.
+
+Run `tools/Test-ProgressionCrimeExecutable.ps1` from the mod folder for executable reward and crime regressions, including scripted sources and captured multipliers on deferred reports. Pair it with `tools/Test-AppliedPresetContracts.ps1` and `tools/Test-DifficultyOverhaulContracts.ps1`; shared recovery checks live under the repository's `tools/` folder.

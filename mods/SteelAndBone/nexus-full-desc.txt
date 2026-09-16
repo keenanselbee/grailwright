@@ -48,20 +48,20 @@ This philosophy is inspired by [url=https://www.nexusmods.com/skyrimspecialediti
 Steel and Bone reads each enemy's body, armor, creature family, and specific identity. Specific enemies take precedence over broad families. Elites retain half of custom weakness bonuses by default, preserving useful matchups even when the advantage is small. Native physical reactions keep their original strength on every preset.
 
 [code]
-| Family             | Weaknesses                      | Resistances                                |
-|--------------------|---------------------------------|--------------------------------------------|
-| Skeletons / bone   | Blunt                           | Arrows; blood/bleed; Pierce; milder Slash; Cold |
-| Constructs / stone | Exact elemental counters; blunt | Blood/bleed/poison; Necrotic; arrows; Cold |
-| Armored humanoids  | Pierce at Medium; Blunt at Heavy; direct spells | Heavy arrows; medium/heavy Slash |
-| Ordinary flesh     | Slash; modest Pierce; blood/poison | No broad resistance                     |
-| Flesh undead       | Fire; Slash and Blunt            | Pierce; Necrotic; blood/bleed/poison; arrows |
-| Wyrd creatures     | Exact reactions vary            | Few broad resistances                      |
-| Drowned corpses    | Electric; Slash and Blunt       | Pierce; Necrotic; blood/bleed; arrows        |
-| Infected flesh     | Fire; Slash; modest Pierce      | Poison                                     |
-| Sea creatures      | Electric; Slash; modest Pierce | Cold                                       |
-| Spirits            | Wyrdness; Necrotic              | Biological attacks; ordinary physical      |
-| Flora              | Axes; Fire/slash; Necrotic      | Arrows; poison/bleed/pierce                |
-| Swarms             | Area and non-arrow attacks      | Individual arrows                          |[/code]
+| Family             | Weaknesses                                      | Resistances                                              |
+|--------------------|-------------------------------------------------|----------------------------------------------------------|
+| Skeletons / bone   | Blunt                                           | Arrows; blood/bleed; Pierce; milder Slash; Cold          |
+| Constructs / stone | Exact elemental counters; blunt                 | Blood/bleed/poison; Necrotic; arrows; Cold; Slash/Pierce |
+| Armored humanoids  | Pierce at Medium; Blunt at Heavy; direct spells | Heavy arrows; medium/heavy Slash                         |
+| Ordinary flesh     | Slash; modest Pierce; blood/poison              | No broad resistance                                      |
+| Flesh undead       | Fire; Slash and Blunt                           | Pierce; Necrotic; blood/bleed/poison; arrows             |
+| Wyrd creatures     | Exact reactions vary                            | Few broad resistances                                    |
+| Drowned corpses    | Electric; Slash and Blunt                       | Pierce; Necrotic; blood/bleed; arrows                    |
+| Infected flesh     | Fire; Slash; modest Pierce                      | Poison                                                   |
+| Sea creatures      | Electric; Slash; modest Pierce                  | Cold                                                     |
+| Spirits            | Wyrdness; Necrotic                              | Biological attacks; ordinary physical                    |
+| Flora              | Axes; Fire/slash; Necrotic                      | Arrows; poison/bleed/pierce                              |
+| Swarms             | Area attacks                                    | Individual arrows                                        |[/code]
 
 Exact strength depends on the preset and each enemy's native data. Existing reactions are preserved or strengthened rather than duplicated, and true immunities remain intact.
 
@@ -103,13 +103,11 @@ Focused techniques provide fallback options without replacing material counters:
 
 [heading][color=#C94A4A][size=5]Readable Combat Feedback[/size][/color][/heading]
 
-
 [b]Floating damage numbers[/b]
 
 Built-in damage numbers make matchups easy to read: resisted hits appear smaller and greyer, weaknesses larger and warmer, immunities use distinct styling, and critical or weak-spot hits gain a red tint. Damage-over-time ticks appear higher and smaller to reduce clutter. Optional notice-only modes can replace numbers with RESISTED and IMMUNE text on every qualifying direct hit or only once per enemy.
 
 [b]Effectiveness Feedback Sensitivity[/b] controls visual emphasis without changing damage. Confirmed weak spots add 10-30% base damage depending on the preset. The native x1.45 critical hit remains intact, while only added critical-damage bonuses above that baseline are scaled by preset. Size, color, font, timing, drift, damage-over-time display, and active-number limits are configurable.
-
 
 [b]Learn matchups as you play[/b]
 
@@ -277,7 +275,7 @@ Potion Poisoning uses the game's native status icon and duration. Class buildup 
 
 [heading][color=#C94A4A][size=5]Presets[/size][/color][/heading]
 
-Tempered, Hardened, and Crucible are applied templates for material matchups, combat pressure, recovery, and progression. Selecting one writes its 23 visible balance values into the three adjacent Preset sections. Editing any governed value afterward selects Custom without undoing the edit; choosing a named preset again reapplies its complete template. The table below shows their main differences.
+Tempered, Hardened, and Crucible are applied templates for material matchups, combat pressure, recovery, and progression. Selecting one writes its 29 visible balance values into the four adjacent Preset sections. Editing any governed value afterward selects Custom without undoing the edit; choosing a named preset again reapplies its complete template. The table below shows their main differences.
 
 [code]
 | Modifier                        | Tempered | Hardened    | Crucible    |
@@ -285,7 +283,10 @@ Tempered, Hardened, and Crucible are applied templates for material matchups, co
 | Material-rule intensity         | 55%      | 100%        | 135%        |
 | Outgoing player damage          | x0.95    | x0.90       | x0.85       |
 | Incoming player damage          | x1.05    | x1.10       | x1.15       |
-| Kill, quest, and proficiency XP | x0.95    | x0.90       | x0.85       |
+| Each character XP rate          | x0.90    | x0.80       | x0.70       |
+| Proficiency practice XP         | x1.00    | x1.00       | x1.00       |
+| Assault and murder fines        | x1.50    | x2.00       | x2.50       |
+| Other ordinary crime fines      | x1.25    | x1.50       | x1.75       |
 | Added weak-spot base damage     | +10%     | +20%        | +30%        |
 | Positive added crit damage      | x1.00    | x0.75       | x0.50       |
 | Player and hostile arrow speed  | x1.10    | x1.30       | x1.50       |
@@ -312,7 +313,9 @@ Tempered, Hardened, and Crucible are applied templates for material matchups, co
 
 [b]Tempered[/b] stays close to vanilla pressure while retaining lighter material rules and improved projectile speed. [b]Hardened[/b] is the intended default. [b]Crucible[/b] makes enemy knowledge, preparation, and armor roles matter most.
 
-Progression follows the same curve: kill, quest, objective, and proficiency experience are reduced by preset, creating a slower and more deliberate journey. Coin rewards remain unchanged.
+Character XP from kills, quests/objectives, exploration, and proficiency-level rewards now has four independent multipliers. Proficiency Practice XP separately controls skill advancement. Character XP defaults to x0.90/x0.80/x0.70 on Tempered/Hardened/Crucible. Proficiency practice remains at the native x1.00 on every preset, so skills develop at their normal pace while their character-XP rewards are reduced. All five rates remain independently adjustable. Discovery notifications use the adjusted reward; native XP rounding still applies.
+
+Crime Fines is enabled by default. New assault and murder bounties use x1.5/x2/x2.5; theft, pickpocketing, trespassing, and lockpicking use x1.25/x1.5/x1.75. Both multipliers are independently adjustable. Stored bounties and scripted/custom bounties are unchanged. A crime keeps the multiplier from when it occurred, including if witnesses report it later. Native reporting, confiscation, prison, and escalation remain in control, so larger bounties can reach unforgivable-crime thresholds sooner. Setting a multiplier to 1 restores that group's native amounts for future crimes. These rules follow Difficulty Modifiers and borrowed-hero suspension. Coin rewards remain unchanged.
 
 Each preset supplies coherent live values rather than locking the player into them. Incoming and outgoing damage, weak-spot power, archer accuracy, arrow flight, resource pressure, armor-weight penalties, Light mobility, enemy aggression, recovery, and progression remain independently adjustable. System enable toggles, diagnostics, damage-number styling, player-arrow gravity, native multiplier limits, elite clamps, and target-family terms are not overwritten when a preset is selected. Prevent Food Use In Combat is the preset-governed Boolean rule value. The complete supporting difficulty layer can also be disabled without turning off material combat or damage feedback.
 
@@ -344,7 +347,7 @@ Start the game once to generate:
 
 [code]BepInEx/config/ks.tgfoa.steel-and-bone.cfg[/code]
 
-FoA Mod Manager places the Difficulty Preset selector immediately before three visible value groups: Combat and Materials, Player Pressure and Recovery, and Enemies and Progression. Selecting Tempered, Hardened, or Crucible updates those live values and refreshes the manager display; editing one selects Custom. Hardened is the fresh-config default. Independent system enable toggles and expert sections remain separate, so choosing a preset does not overwrite system enablement, diagnostics, presentation preferences, player-arrow gravity, limits, clamps, or target-family terms. Prevent Food Use In Combat remains part of the preset template.
+FoA Mod Manager places the Difficulty Preset selector immediately before four visible value groups: Combat and Materials, Player Pressure and Recovery, Enemies and Progression, and Progression and Crime. Selecting Tempered, Hardened, or Crucible updates those live values and refreshes the manager display; editing one selects Custom. Hardened is the fresh-config default. Independent system enable toggles and expert sections remain separate, so choosing a preset does not overwrite system enablement, diagnostics, presentation preferences, player-arrow gravity, limits, clamps, or target-family terms. Prevent Food Use In Combat remains part of the preset template.
 
 [line]
 

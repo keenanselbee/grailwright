@@ -58,6 +58,6 @@ Assert-Contract ($project.Contains('<Compile Include="PlayerArmor.cs" />')) 'The
 Assert-Contract ($difficulty.Contains('PatchPlayerArmor();')) 'PatchDifficultyOverhaul does not invoke PatchPlayerArmor.'
 Assert-Contract ($difficulty.Contains('ShutdownPlayerArmor();') -and $difficulty.Contains('RefreshPlayerArmorDisplay();')) 'Player armor shutdown or periodic display refresh is not wired.'
 Assert-Contract ([regex]::IsMatch($difficulty, $binding)) 'ModifyPlayerArmorCurve does not retain its exact default-true UI binding.'
-Assert-Contract ($main.Contains('ConfigSchemaVersion = 32') -and $main.Contains('ConfigPreviousSettingsRecovery.Bind(') -and $main.Contains('RestorePreservedSetting(profile, _modifyPlayerArmorCurve, ref restoredCount, ref clampedCount);')) 'Armor setting changed schema or bypasses normal typed settings recovery.'
+Assert-Contract ($main.Contains('ConfigSchemaVersion = 33') -and $main.Contains('ConfigPreviousSettingsRecovery.Bind(') -and $main.Contains('RestorePreservedSetting(profile, _modifyPlayerArmorCurve, ref restoredCount, ref clampedCount);')) 'Armor setting changed schema or bypasses normal typed settings recovery.'
 Assert-Contract ($matrix.Contains('SAB-SMOKE-ARMOR-01') -and $matrix.Contains('SAB-SMOKE-ARMOR-UI-01') -and $matrix.Contains('SAB-SMOKE-ARMOR-BALANCE-01')) 'Required player-armor smoke rows are missing.'
 Write-Output 'Steel and Bone PlayerArmor executable and integration regressions passed.'

@@ -1,4 +1,0 @@
-TargetVersion=1.4.6
-BaselineVersion=1.4.5
-
-Workflow validation build only. Please ignore this version; it exercises the shared Nexus Automation dry-run and Vortex Development Bridge staging workflow without adding gameplay changes beyond version 1.4.5.

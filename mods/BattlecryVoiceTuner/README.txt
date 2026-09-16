@@ -1,4 +1,4 @@
-Battlecry Voice Tuner 1.4.6
+Battlecry Voice Tuner 1.4.5
 ===========================
 
 Platforms: Windows and Linux through Proton.

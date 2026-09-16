@@ -1,8 +1,3 @@
-Version 1.4.6
-Workflow validation build only. Please ignore this version; it exercises the
-shared Nexus Automation dry-run and Vortex Development Bridge staging workflow
-without adding gameplay changes beyond version 1.4.5.
-
 Version 1.4.5
 Avoided taking an exclusive SFX-bus lock when FMOD's channel group is already
 available, while retaining the safe shared-lock fallback added in 1.4.4.

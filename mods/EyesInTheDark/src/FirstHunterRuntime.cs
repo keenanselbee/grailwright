@@ -32,17 +32,20 @@ namespace EyesInTheDark
         public readonly string Reason;
         public readonly string LocationId;
         public readonly string ProfileId;
+        public readonly bool RejectsProfile;
 
         public HunterRuntimeEvent(
             HunterRuntimeEventKind kind,
             string reason,
             string locationId,
-            string profileId)
+            string profileId,
+            bool rejectsProfile = false)
         {
             Kind = kind;
             Reason = reason ?? string.Empty;
             LocationId = locationId ?? string.Empty;
             ProfileId = profileId ?? string.Empty;
+            RejectsProfile = rejectsProfile;
         }
     }
 
@@ -90,6 +93,7 @@ namespace EyesInTheDark
         }
 
         public string LastFailedProfileId { get; private set; }
+        public bool LastFailureRejectsProfile { get; private set; }
 
         public void CopyLiveMembers(List<NpcElement> destination)
         {
@@ -132,6 +136,7 @@ namespace EyesInTheDark
             out string reason)
         {
             LastFailedProfileId = string.Empty;
+            LastFailureRejectsProfile = false;
             if (_initializing || _active)
             {
                 reason = "an official hunt already exists";
@@ -170,7 +175,9 @@ namespace EyesInTheDark
                 {
                     HunterProfile profile = plan.Members[index];
                     LastFailedProfileId = profile.Id;
+                    LastFailureRejectsProfile = true;
                     LocationTemplate template = ResolveTemplate(profile);
+                    LastFailureRejectsProfile = false;
                     Vector3 verified;
                     float verifiedDistance;
                     if (!TryVerifyPosition(
@@ -207,7 +214,7 @@ namespace EyesInTheDark
                         return false;
                     }
 
-                    location.MarkedNotSaved = true;
+                    TransientEncounterRuntime.Mark(location);
                     _members.Add(new SpawnedMember(
                         profile,
                         location,
@@ -234,6 +241,7 @@ namespace EyesInTheDark
                     HunterRuntimeEvent failure = _pendingEvent;
                     _pendingEvent = new HunterRuntimeEvent();
                     LastFailedProfileId = failure.ProfileId;
+                    LastFailureRejectsProfile = failure.RejectsProfile;
                     reason = failure.Reason;
                     return false;
                 }
@@ -404,6 +412,7 @@ namespace EyesInTheDark
                         && isAssistedEngagement(
                             member.Npc,
                             currentNpcTarget))
+                    || SummonOwnership.IsHeroOwned(currentNpcTarget, hero)
                     || HasExactHeroTarget(member, hero))
                 {
                     continue;
@@ -503,7 +512,8 @@ namespace EyesInTheDark
                 FailPlacement(
                     member.Profile.Id
                         + " initialized Location contained no NpcElement",
-                    member.Profile.Id);
+                    member.Profile.Id,
+                    true);
                 return;
             }
 
@@ -708,17 +718,20 @@ namespace EyesInTheDark
 
         private void FailPlacement(
             string reason,
-            string profileId)
+            string profileId,
+            bool rejectsProfile = false)
         {
             string locationId = DescribeLocationIds();
             LastFailedProfileId = profileId ?? string.Empty;
+            LastFailureRejectsProfile = rejectsProfile;
             CleanupLiveLocations();
             ClearReferences();
             _pendingEvent = new HunterRuntimeEvent(
                 HunterRuntimeEventKind.PlacementFailed,
                 reason,
                 locationId,
-                profileId);
+                profileId,
+                rejectsProfile);
         }
 
         private void QueueEvent(
@@ -749,10 +762,9 @@ namespace EyesInTheDark
                 try
                 {
                     Location location = _members[index].Location;
-                    if (location != null
-                        && !location.HasBeenDiscarded)
+                    if (location != null)
                     {
-                        location.Discard();
+                        TransientEncounterRuntime.Discard(location);
                     }
                 }
                 catch (Exception exception)

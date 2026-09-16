@@ -38,8 +38,8 @@ namespace EyesInTheDark
                 "Unknown region produces an empty pool");
 
             HunterProfile[] reviewedProfiles = Profiles();
-            Ensure(reviewedProfiles.Length == 50,
-                "One universal plus 49 regional profiles are reviewed");
+            Ensure(reviewedProfiles.Length == 49,
+                "One universal plus 48 regional profiles are reviewed");
             var profileIds = new System.Collections.Generic.HashSet<string>();
             var regionalTemplates =
                 new System.Collections.Generic.HashSet<string>();
@@ -126,8 +126,9 @@ namespace EyesInTheDark
                 20, 22f, HunterSafetyFlags.None, 1);
             AssertProfile("sharg-cuanacht", HuntRegion.Cuanacht, 30, 30f,
                 HunterSafetyFlags.None, 1);
-            AssertProfile("barnaclator-cuanacht", HuntRegion.Cuanacht,
-                30, 28f, HunterSafetyFlags.None, 1);
+            Ensure(!System.Array.Exists(reviewedProfiles,
+                profile => profile.Id == "barnaclator-cuanacht"),
+                "Rooted Barnaclator is excluded from pursuing hunters");
             AssertProfile("nuckelavee-cuanacht", HuntRegion.Cuanacht,
                 30, 30f, HunterSafetyFlags.None, 1);
             AssertProfile("ogre-cuanacht", HuntRegion.Cuanacht, 26, 28f,
@@ -329,8 +330,8 @@ namespace EyesInTheDark
                 previous = plan.Primary.Id;
                 history.RecordConfirmed(plan);
             }
-            Ensure(immediateRepeats < 75,
-                "Immediate profile and family repeats are strongly reduced");
+            Ensure(immediateRepeats == 0,
+                "Immediate primary repeats are excluded when alternatives exist");
 
             HunterCatalogDirector rejection =
                 new HunterCatalogDirector(47);
@@ -359,7 +360,7 @@ namespace EyesInTheDark
                 1f));
             Ensure(mid.Plan.Count <= 2,
                 "Mid-level pack safety cap");
-            bool foundCluster = false;
+            bool foundThreeMemberPlan = false;
             for (int attempt = 0; attempt < 80; attempt++)
             {
                 HuntEncounterPlan plan = packs.Select(Context(
@@ -371,30 +372,31 @@ namespace EyesInTheDark
                     1f)).Plan;
                 if (plan.Count == 3)
                 {
-                    foundCluster = true;
+                    foundThreeMemberPlan = true;
                     for (int member = 0;
                         member < plan.Members.Count;
                         member++)
                     {
-                        Ensure(plan.Members[member].Family
-                                == HunterFamily.Wyrdspirit,
-                            "Wyrdspirit cluster contains only Wyrdspirits");
+                        Ensure(plan.Members[member].IsUniversal
+                                || plan.Members[member].Region
+                                    == HuntRegion.Forlorn,
+                            "Three-member plan remains regional or reviewed universal");
                     }
                     break;
                 }
             }
-            Ensure(foundCluster,
-                "Late-level Wyrdspirit cluster can reach three members");
+            Ensure(foundThreeMemberPlan,
+                "Late-level intentional mixed groups can reach three members");
 
-            HunterSelectionResult exactBudget = packs.Select(Context(
+            HunterSelectionResult residualBudget = packs.Select(Context(
                 HuntRegion.Forlorn,
                 30,
                 100f,
                 8f,
                 3,
                 1f));
-            Ensure(exactBudget.Success && exactBudget.Plan.Count == 1,
-                "Budget caps a plan before sidecars");
+            Ensure(!residualBudget.Success,
+                "Residual budget does not select universal fallback over unaffordable regional hunts");
             Ensure(!packs.Select(Context(
                 HuntRegion.Forlorn,
                 30,
@@ -414,8 +416,8 @@ namespace EyesInTheDark
             multipliedContext.DangerCostMultiplier = 1.5f;
             HuntEncounterPlan multiplied = packs.Select(
                 multipliedContext).Plan;
-            Near(multiplied.DangerCost, 12f,
-                "Danger cost multiplier");
+            Near(multiplied.DangerCost, 30f,
+                "Regional-first danger cost multiplier");
 
             HunterCatalogDirector invariants =
                 new HunterCatalogDirector(61);

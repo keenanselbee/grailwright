@@ -1,17 +1,36 @@
 Eyes in the Dark - Wyrdnight Overhaul
 =====================================
 
-Version: 1.4.4
+Version: 1.4.7
 Platforms: Windows and Linux through Proton.
 
 Eyes in the Dark is a timescale-aware overhaul of outdoor Wyrdnights in
 Tainted Grail: The Fall of Avalon. Inspired by Wyrd Hunt, it combines
 probabilistic threat, eerie ambient stalkers, level- and region-appropriate
 hunters, mixed encounters, atmospheric feedback, and extended-night pacing.
+As Wyrd Threat rises, the meter burns brighter while the world darkens and
+reddens. The night stretches longer, and increasingly dangerous hunts become
+more likely.
 
 Current Features
 ----------------
 
+- Eyes replaces new automatic Wyrdspawn waves with its own encounters during
+  supported outdoor Wyrdnights. Ordinary world enemies,
+  existing actors, quests and soul-progression stalkers retain native behavior.
+  Disabling Eyes lets the game create new Wyrdspawn waves again.
+- Regional creatures lead hunts and watchers when safely eligible. Hunts
+  avoid immediate primary repeats when alternatives exist, prefer regional
+  companions and become quiet when the remaining budget cannot afford a
+  regional hunt. Wyrdspirits remain occasional hunters and the safe fallback
+  below regional level floors; new characters still receive solo encounters.
+- Passive watchers allow hunt pressure to build and retreat when a hunt is
+  ready. The hunt waits for off-camera clearance; keeping a watcher visible
+  or obstructing its retreat can defer the handoff. Hostile actors never vanish
+  to make room for another encounter.
+- Combat interruptions preserve an earned hunt opportunity, with eight active
+  seconds of breathing room and a fresh warning after combat. Terrain,
+  camera and temporary combat failures do not blacklist valid enemy templates.
 - Continuous Wyrd Threat from 0 to 100 with four presentation stages:
   Unnoticed, Watched, Hunted, and Marked.
 - First-class dynamic world-clock control presented in real minutes. Defaults
@@ -54,22 +73,23 @@ Current Features
   protection bubble, Wyrd boundary, and threat meter. Purple Wyrdness is the
   default; Orange Wyrdness preserves the game's regional base hues.
 - One palette-aware Wyrdnight Brightness setting follows the natural visual
-  fade and remains independent of threat. Its default value of 1 maps Purple
-  Wyrdness to a 1.75 exposure multiplier plus +0.35 EV, while Orange Wyrdness
-  leaves exposure at the native 1 multiplier and 0 EV. Automatic and
+  fade and remains independent of threat. Its default is 0.75. At a setting
+  of 1, Purple Wyrdness uses a 1.75 exposure multiplier plus +0.35 EV, while
+  Orange Wyrdness leaves exposure at the native 1 multiplier and 0 EV.
+  Other values scale those palette targets proportionally. Automatic and
   physical-camera exposure add EV, while fixed exposure subtracts it. Eyes
   applies after Light Control and does not modify HDRP post-exposure, gamma,
   colors, indirect diffuse lighting, or global volumes.
-- Purple Wyrdness world and boundary colors use a 0.75 saturation multiplier
-  by default, reducing their configured saturation by one quarter without
+- Purple Wyrdness world and boundary colors use a 0.7 saturation multiplier
+  by default, reducing their configured saturation by 30 percent without
   changing Rec.709 linear-light luminance, exposure, the threat-red target,
   Orange Wyrdness, or the independently configured HUD meter.
 - Moon, moonlight, bubble, and boundary colors smoothly move toward a shared
   configurable world target as threat rises. Their low- and high-threat
   brightness scales and maximum color shift are independent of the meter. The
-  night-sky color deliberately
-  retains its selected base hue. One shared 0.8-to-1.2 threat scale controls
-  visual strength across the integrated presentation.
+  night-sky color retains its selected base hue. World visual strength falls
+  from 3 at zero threat to 1 at maximum threat by default, darkening the world
+  as danger rises while the meter independently grows brighter.
 - World lighting and palette changes caused by threat use a configurable
   two-active-second half-life by default. Gameplay threat, the meter, hunts,
   notifications, and dynamic Wyrdnight length still react immediately.
@@ -101,7 +121,7 @@ Current Features
 - A 33-profile stalker catalog: 26 ordinary candidates below 50 threat and
   seven high-pressure Sharg, Lost Knight, Finbled Heavy, and Drowned Knight
   candidates from 50 to below 75 threat when Allow Elite Enemies is enabled.
-  Player level, exact map, template safety, and three-failure session rejection
+  Player level, exact map, template safety, and three-template-failure rejection
   remain hard gates; only Wyrdspirit is universal.
 - Every stalker receives a hidden aggression value. Ordinary values range from
   45 to 55 threat and high-pressure values from 70 to 80. Reaching that value
@@ -123,15 +143,15 @@ Current Features
   eligibility, and remaining danger budget. A randomized target creates
   uncertainty without frequent independent random rolls or fixed spawn
   thresholds.
-- A 50-profile level- and region-aware director: one universal Wyrdspirit
-  fallback plus 49 map-specific shipped enemies cross-checked against native
+- A 49-profile level- and region-aware director: one universal Wyrdspirit
+  fallback plus 48 map-specific shipped enemies cross-checked against native
   location specs, open-world scene references, and NPC-template data. Horns,
   Cuanacht, Forlorn, and Sarras each receive a varied native roster; unknown
   scenes and empty regional pools fail closed.
 - Threat-weighted normal-enemy selection without spawn thresholds, plus an
   explicit greater-than-75 eligibility gate for enabled elites, immediate
   profile and family repeat penalties, and session rejection after three
-  failures from the same template.
+  template-resolution or missing-NPC failures from the same template.
 - Solo and mixed encounters with weaker-sidecar preference, level and budget
   caps, and curated two- or three-member Wyrdspirit clusters. Placement is
   atomic: if any planned member fails validation, every volatile member is
@@ -169,10 +189,21 @@ Current Features
   By default, up to four nearby ordinary non-unique guards within 24 meters of
   the Hero may join against exact active official-hunt members that are also
   within 24 meters of that guard, including sidecars. Unique, quest, story,
-  bodyguard, and other special actors are excluded; no factions are permanently
-  changed and ambient stalkers are never targeted. A hunter already fighting
-  an assisting guard is not forced back onto the Hero by Eyes' limited
+  bodyguard, and other structurally protected actors are excluded. Temporary
+  unsaved hostility targets only exact hunters, and ambient stalkers are never
+  targeted. A hunter already fighting an assisting guard or player-owned summon
+  is not forced back onto the Hero by Eyes' limited
   reacquisition safeguard.
+- Hunters, stalkers, native summoned descendants and equipment they still own
+  stay out of saves. Loot transferred to the player saves normally. This does
+  not repair existing saves with missing actor references.
+- Soul and Service 3.8.8 or later leaves passive stalkers alone during autonomous
+  targeting. Explicit Attack can provoke one; player-owned summon damage shares
+  Eyes' existing combat-threat cap. Persistent servant creation still rejects
+  temporary Eyes actors.
+- During borrowed-character sequences such as Sarras Afterimages, Eyes releases
+  its encounters, clock, rest restrictions and presentation, then resumes normal
+  play with activity grace. Main-character configuration is retained.
 - Killing the official hunter grants the greatest threat relief. Sustained
   outdoor escape or entering an interior grants less relief and a longer
   Recently Pursued recovery. Failed placement spends no danger budget.
@@ -230,9 +261,9 @@ Defaults:
 - Maximum load reconstruction by dawn: 8
 - Load and interior-exit grace: 15 active real-time seconds
 - Show exact threat value: false
-- Purple / Orange threat meter base colors: #8032FF / #FFB87A; selected by
+- Purple / Orange threat meter base colors: #1F003F / #3F1F00; selected by
   the active Wyrdness palette
-- Purple / Orange threat meter red target colors: #FF3028 / #FF3028
+- Purple / Orange threat meter red target colors: #3C0000 / #3C0000
 - Purple / Orange threat meter brightness: 1.0 / 1.0 on a 0-to-3 range; each
   point applies 3 times the configured RGB before the meter threat scale
 - Purple / Orange maximum meter color shift: 0.8 / 0.8
@@ -240,17 +271,17 @@ Defaults:
 - Meter offset adjustments: 0, 0 (standalone vanilla-HUD baseline: +9, -9)
 - Adjust summon UI for the standalone meter: enabled; automatic one-row lift
   with a -10 additional vertical offset in 1440p-reference pixels
-- Base nightly encounter budget: 30
+- Base nightly encounter budget: 52
 - Long-night bonus scale: 0.35
-- Maximum long-night bonus: 0.75, for a maximum total budget of 52.5
-- Base/threat/night-progress hunt pressure per minute: 0.01, 0.42, 0.08
+- Maximum long-night bonus: 0.75, for a maximum total budget of 91
+- Base/threat/night-progress hunt pressure per minute: 0.07, 0.60, 0.14
 - Randomized accumulated-pressure threshold: 0.85 to 1.15
 - Warning duration: 6 active real-time seconds
 - Curated danger costs: 8 to 44 according to native level, durability,
   combat role, elite classification, and pack safety
 - Encounter cost multiplier: 1.0
 - Maximum encounter size: 2, further capped by player level and profile safety
-- Additional hunter chance: 0.55 maximum, rising smoothly with threat
+- Additional hunter chance: 0.75 maximum, rising smoothly with threat
 - Allow elite enemies: false; when enabled, reviewed high-pressure stalkers
   use the 50-to-below-75 band, while reviewed official elites still require
   threat greater than 75 percent and can never be sidecars
@@ -260,7 +291,8 @@ Defaults:
 - Outdoor escape: 80 meters sustained for 10 active real-time seconds
 - Official hunter kill/escape threat relief: 35, 15
 - Kill/escape recovery: 90, 180 active real-time seconds
-- Failed-placement retry recovery: 30 active real-time seconds
+- Failed-placement retry recovery: 30, then 60, then 90 active real-time
+  seconds; the first two failures retain the ready opportunity
 - Ambient stalkers: enabled
 - Ambient cooldown: randomized 55 to 165 active seconds at zero threat; the
   upper bound shrinks smoothly to 70 seconds as threat approaches 50
@@ -286,18 +318,18 @@ Defaults:
   finishes at dawn. Gameplay, world-clock phase, meter visibility, and
   protection state remain immediate.
 - Wyrdness palette: Purple Wyrdness; Orange Wyrdness is available
-- Wyrdnight brightness: 1; configurable from 0 to 2. At 1, Purple uses 1.75x
+- Wyrdnight brightness: 0.75; configurable from 0 to 2. At 1, Purple uses 1.75x
   exposure plus +0.35 EV and Orange retains native 1x exposure with 0 EV
-- Purple Wyrdness saturation: 0.75; configurable from grayscale at 0 to the
+- Purple Wyrdness saturation: 0.7; configurable from grayscale at 0 to the
   complete configured world and boundary saturation at 1 while preserving
   Rec.709 linear-light luminance
-- World brightness at zero / maximum threat: 0.8 / 1.2
+- World brightness at zero / maximum threat: 3 / 1; dims as threat rises
 - Threat lighting smoothing half-life: 2 active real-time seconds
-- World threat target color / maximum world color shift: #FF3028 / 0.8
-- Moon surface color / tint / HDR intensity: #3200FF / 0.75 / 2
-- Moon corona: enabled; color / intensity: #8000FF / 2
-- Directional and volumetric moonlight color / tint: #7E47FF / 0.9
-- Full Wyrdnight sky tint: enabled; #401C63 / 1.0. This layer uses the sky
+- World threat target color / maximum world color shift: #FF0000 / 0.8
+- Moon surface color / tint / HDR intensity: #3200FF / 0.75 / 1.5
+- Moon corona: enabled; color / intensity: #8000FF / 1.5
+- Directional and volumetric moonlight color / tint: #3F007F / 1
+- Full Wyrdnight sky tint: enabled; #7133AF / 1.0. This layer uses the sky
   material's _SkyTint property, keeps its configured tint strength while its
   brightness follows the world threat-brightness scale, and never shifts
   toward red. It does not directly alter fog, clouds, terrain lighting, or
@@ -318,6 +350,14 @@ Defaults:
 
 The final Import Previous Settings tab reports compatible config backups and
 provides a conservative one-shot import action.
+
+Version 1.4.7 regenerates configuration because encounter budgets, hunt
+pressure and additional-hunter defaults changed. Untouched defaults adopt the
+new tuning; compatible customized gameplay values remain recoverable as Custom.
+
+Version 1.4.5 regenerates configuration for 14 changed visual defaults,
+including world lighting that dims as threat rises. Untouched old defaults
+adopt the new values while compatible customized settings remain preserved.
 
 Version 1.3.1 regenerates configuration because OwnRestMenu and
 RestClockLabelFormat were removed when clock and time presentation moved to

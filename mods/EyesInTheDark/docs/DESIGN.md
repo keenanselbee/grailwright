@@ -2,8 +2,13 @@
 
 ## Status
 
-This is the living design document for `EyesInTheDark`. Version `1.4.4` is the
+This is the living design document for `EyesInTheDark`. Version `1.4.7` is the
 current implementation and acceptance target.
+
+The current save, summon, guard and borrowed-character boundaries are specified
+in [COMPATIBILITY.md](COMPATIBILITY.md). Current native acceptance is tracked in
+[TEST-MATRIX.md](TEST-MATRIX.md); the completed implementation audit is retained
+in [COMPATIBILITY-HARDENING-GOAL.md](COMPATIBILITY-HARDENING-GOAL.md).
 
 ## Product identity
 
@@ -75,7 +80,9 @@ The night continues
 
 The director must preserve quiet stretches. High Wyrd Threat makes an event
 more likely and makes stronger or larger encounters more likely, but it does
-not guarantee a spawn at an exact meter value.
+not guarantee a spawn at an exact meter value. As threat rises, the meter
+burns brighter while the world darkens and reddens. This visual direction
+accompanies longer nights and increasing encounter danger.
 
 During those quiet stretches, the separate ambient-stalker lane may place one
 volatile map-native creature outside the camera. It watches, follows, or
@@ -168,7 +175,7 @@ and retains the normal safe-restoration and external-owner protections.
 - Every preset has a base nightly danger budget.
 - Longer nights receive a capped, sublinear danger-budget bonus rather than a
   linear multiplier.
-- The initial Watchful Night tuning uses a base budget of `30`, a long-night
+- The current Watchful Night tuning uses a base budget of `52`, a long-night
   bonus scale of `0.35`, and a maximum bonus fraction of `0.75`.
 - Let `m` be the configured maximum-threat night duration relative to the
   game's native configured night duration. Calculate
@@ -176,8 +183,8 @@ and retains the normal safe-restoration and external-owner protections.
   `nightBudget = baseBudget * (1 + bonus)`.
 - Derive `m` from `MaximumThreatNightMinutes` and the native day duration. Do
   not use Unity `Time.timeScale` or another mod's settings.
-- Preset-specific budget bases and caps replace these initial Watchful values
-  when the gameplay presets are implemented in 0.6.0.
+- Uneasy and Cursed use their respective budget bases and caps from the
+  gameplay preset table.
 - Minimum active-real-time recovery prevents compressed vanilla nights from
   producing back-to-back hunts.
 
@@ -187,7 +194,7 @@ linear 94 percent increase. The budget is merely capacity: a quiet six-minute
 night does not force the director to spend it.
 
 A night that lasts ten times longer receives the capped `0.75` bonus with the
-initial tuning: `30 * 1.75 = 52.5`, not ten times the base budget.
+current tuning: `52 * 1.75 = 91`, not ten times the base budget.
 
 ## Wyrd Threat
 
@@ -255,18 +262,44 @@ becomes more consequential.
 The exact probability remains hidden from the player. Diagnostics may log the
 accumulator, target, eligibility rejections, selection weights, and random seed.
 
-### Initial 0.5.0 hazard tuning
+### Current pressure and interruption policy
 
-The first-hunt milestone uses one accumulated hazard value and one randomized
+The Watchful director uses one accumulated hazard value and one randomized
 target. While the hero is in eligible exposed outdoor play, add per minute:
 
-`0.01 + 0.42 * (threat / 100)^1.5 + 0.08 * nightProgress`
+`0.07 + 0.60 * (threat / 100)^1.5 + 0.14 * nightProgress`
 
 The target is selected uniformly from `0.85` to `1.15`. Hazard and warning time
 pause while gameplay is paused. Protection, interiors, unrelated combat,
 transitions, travel, invalid hero state, and insufficient danger budget do not
-advance hazard. Losing eligibility during the warning cancels placement and
-retains at most half of the prior target as pressure; it spends no budget.
+advance hazard. A passive watcher permits pressure to accumulate up to one
+target but still blocks warning/placement. A ready hunt reserves the lane
+against new watchers and asks the current passive watcher to retreat.
+
+Combat cancels a warning but preserves earned pressure. Eight active seconds
+after combat and a fresh full warning precede a new placement attempt. Returning
+to protection or losing environmental eligibility retains at most half of the
+prior target. Neither cancellation spends budget. Recoverable placement
+failures preserve the ready target for two retries, with configured recovery
+times multiplied by one and two (minimum base five seconds). A third failure
+waits three times the base, discards pressure and starts a new cycle. Confirmed
+placement, resolution and a new night reset the retry streak.
+
+### Native automatic encounters
+
+The installed game routes automatic night Wyrdspawn batches through
+`BaseLocationSpawner.CanSpawnWyrdSpawns`. Eyes post-filters only a true result
+while its enabled director owns initialized, supported outdoor play with a
+living ordinary Hero and known game night. Ownership is sampled at the native
+event so the previous poll or Hero night-listener order cannot decide it.
+Unknown/loading/travel/borrowed/disabled states retain the native answer.
+Budget exhaustion and recovery do not return ownership to a competing spawner.
+
+No general spawn method or night-change callback is skipped. Existing actors,
+native bookkeeping, ordinary/quest spawns and the distinct soul-progression
+`HeroWyrdStalker` remain native. Disabling Eyes affects future admission; it
+does not replay a skipped night event or delete already spawned enemies.
+If the hook is unavailable, Eyes logs that native admission remains enabled.
 
 ## Danger budgets
 
@@ -301,6 +334,9 @@ outdoors, exposed, in the same initialized scene, and outside loading or travel
 states. During an official outdoor hunt, Eyes may temporarily recruit nearby
 eligible ordinary guards to assist the Hero against exact official hunters. It does
 not own navigation, perception, faction, broad guard behavior, or general AI.
+Exact temporary antagonism is unsaved and removed on failed engagement or reset;
+story/presence/dialogue/shop/death-protected actors are excluded. Reacquisition
+preserves legitimate targets that are assisting guards or player-owned summons.
 
 ## Ambient stalkers
 
@@ -315,8 +351,9 @@ threat relief.
 New ambient placement requires a valid outdoor Wyrdnight, exposure, no Wyrd
 protection, no unrelated Hero combat, a supported exterior map, an available
 encounter lane, and an advancing active clock. Player level, exact region,
-explicit template review, repetition penalties, and three-failure session
-rejection remain hard gates. A confirmed placement clears that profile's prior
+explicit template review, repetition penalties, and three-template-failure session
+rejection remain hard gates. Terrain, camera, temporary combat and actor-lifecycle
+failures do not count against a template. A confirmed placement clears its prior
 failure count. Unknown regions and empty pools fail closed.
 
 Two disjoint bands are used:
@@ -406,6 +443,14 @@ lane because of distance. Death, native discard, dawn, feature shutdown,
 gameplay load, an interior, or a scene transition may still perform required
 volatile cleanup.
 
+A ready official hunt requests native Flee from the passive watcher. Handoff
+permits departure at the smaller of the configured distance and 25 metres,
+after the configured continuous off-camera interval. It does not require a
+previous sighting or lifetime expiry. Movement, escalation and handoff cleanup
+do not advance while paused. A visible, trapped or actively pursued watcher
+may defer handoff; safety takes precedence over an unconditional timeout.
+Pending rest hunts use the same safe handoff instead of deleting a watcher.
+
 ## Enemy eligibility
 
 Selection has two phases.
@@ -430,6 +475,22 @@ eligible pool. Player level also caps pack size so a new character cannot be
 overwhelmed by many individually weak enemies.
 
 ### Weighted selection
+
+Affordable regional candidates normally lead official hunts. After a regional
+primary, a ten-percent selection opportunity may choose the universal profile;
+it cannot repeat immediately while regional choices exist. With multiple
+regional choices, the last primary is excluded for that selection. Regional
+sidecars are preferred whenever an allowed one is affordable. Ambient selection
+uses regional profiles exclusively when available and avoids immediate repeats
+when it has alternatives.
+
+If safe regional profiles exist but none is affordable, selection ends with no
+encounter; the director uses the minimum eligible regional cost for its pressure
+gate. Below regional level floors or when no safe regional template remains,
+the universal fallback is still allowed. Level safety is never bypassed to
+manufacture variety. The first extra-member chance is the configured maximum
+times `0.35 + 0.65 * threat / 100`; third-member chance receives a further 0.55
+multiplier. All existing copy, elite and pack-safety limits still apply.
 
 Weight eligible candidates by:
 
@@ -495,7 +556,7 @@ actor's hunt lifecycle.
 
 ### Curated regional roster
 
-The catalog contains `50` reviewed profiles: one universal fallback and `49`
+The catalog contains `49` reviewed profiles: one universal fallback and `48`
 map-specific entries. It was cross-checked offline against the shipped
 Addressables catalog, location-spec bundle, open-world scene references, and
 the Steel and Bone NPC-template extraction. The extraction is research input;
@@ -530,7 +591,6 @@ automatically.
 | Slugholder Mage | `Spec_EnemyMonster_T3_SlugholderMage` | 20 | 22 | primary |
 | Ogre | `Spec_EnemyMonster_T4_Ogre_Cuanacht` | 26 | 28 | solo primary |
 | Sharg | `Spec_EnemyMonster_T4_ShargCuanacht` | 30 | 30 | primary |
-| Barnaclator | `Spec_EnemyMonster_T4_Barnaclator` | 30 | 28 | primary |
 | Nuckelavee | `Spec_EnemyMonster_T4_Nuckelavee` | 30 | 30 | primary |
 
 | Forlorn | Native identity | Level | Cost | Role |
@@ -584,7 +644,8 @@ flags, elite policy, and budget are hard filters. Player levels below `8` are
 capped at one member, levels `8` through
 `14` at two, and levels `15` or higher at three, after which the configured
 preset cap, profile cap, and budget can reduce the result further. Three failed
-placements from the same template reject it for the rest of the session.
+template-resolution or missing-NPC failures reject it for the rest of the
+session. Environmental and temporary runtime failures do not blacklist it.
 
 ### Regional ambient roster
 
@@ -624,12 +685,12 @@ The preset values are:
 | Combat threat/window | 1.5 | 2 | 3 |
 | Wyrd kill threat | 3 | 5 | 7 |
 | Corpse-ritual threat at average quality | 6 | 8 | 11 |
-| Base danger budget | 22 | 30 | 42 |
+| Base danger budget | 36 | 52 | 72 |
 | Long-night scale/cap | 0.25 / 0.5 | 0.35 / 0.75 | 0.45 / 1.0 |
-| Base/threat/progress hazard | 0.005 / 0.28 / 0.05 | 0.01 / 0.42 / 0.08 | 0.02 / 0.58 / 0.12 |
+| Base/threat/progress hazard | 0.025 / 0.35 / 0.08 | 0.07 / 0.60 / 0.14 | 0.10 / 0.80 / 0.18 |
 | Hazard target | 1.05-1.35 | 0.85-1.15 | 0.70-0.95 |
 | Warning seconds | 8 | 6 | 4 |
-| Maximum pack / sidecar chance | 1 / 0 | 2 / 0.55 | 3 / 0.8 |
+| Maximum pack / sidecar chance | 1 / 0 | 2 / 0.75 | 3 / 0.8 |
 | Elite enemies above 75 threat | off | off | on |
 | Ambient cooldown min / max / near-50 max | 75 / 210 / 105 | 55 / 165 / 70 | 40 / 125 / 55 |
 | Stalker provocation threat | 4 | 6 | 8 |
@@ -683,7 +744,7 @@ Its default layered presentation draws three visual-only rings:
 - near radius/intensity/thickness `10 / 0.05 / 0.25`;
 - middle radius/intensity/thickness `20 / 0.05 / 0.25`;
 - outer radius/intensity/thickness `30 / 0.05 / 0.25`;
-- the shared Wyrd visual threat scale beginning at `0.8`, plus independent
+- the shared Wyrd visual threat scale falling from `3` to `1`, plus independent
   smooth bounded pulses with a `0.8` default amount.
 
 Settings include:
@@ -717,18 +778,18 @@ Two independent palette choices are available:
   original game-owned value instead of hard-coding one orange.
 
 Purple world and boundary base colors pass through one saturation multiplier
-before threat shifts them toward red. The default `0.75` removes one quarter
+before threat shifts them toward red. The default `0.7` removes 30 percent
 of their configured saturation while preserving Rec.709 linear-light
 luminance, exposure, the threat-red target, and every existing brightness and
 tint-strength multiplier.
 Orange Wyrdness and the independently configured HUD meter are unaffected.
 
 The promoted Purple defaults are moon surface `#3200FF`, tint `0.75`, intensity
-`2`; corona `#8000FF`, intensity `2`; moonlight `#7E47FF`, tint `0.9`; full-sky
-tint `#401C63`, strength `1`; and protection bubble `#B050FF`, body/border
+`1.5`; corona `#8000FF`, intensity `1.5`; moonlight `#3F007F`, tint `1`; full-sky
+tint `#7133AF`, strength `1`; and protection bubble `#B050FF`, body/border
 intensity `1 / 1`.
 
-One palette-aware `WyrdnightBrightness` control defaults to `1`, supports `0`
+One palette-aware `WyrdnightBrightness` control defaults to `0.75`, supports `0`
 through `2`, remains independent of threat, and interpolates through the same
 visual blend used by natural dusk, dawn, load, and disable transitions. At
 `1`, Purple Wyrdness maps to a `1.75` exposure multiplier plus `+0.35 EV`;
@@ -740,10 +801,11 @@ Light Control continues to own its settings and runs before Eyes. Eyes does not
 modify HDRP post-exposure, gamma, colors, indirect diffuse lighting, direct
 moonlight, reflections, or global volumes.
 
-The world threat-brightness range interpolates linearly from configurable `0.8`
-at zero threat to `1.2` at 100 threat. A separate world color-shift control
-blends the moon surface, corona, moonlight, protection bubble, and boundary
-toward configurable world target `#FF3028`, reaching a default maximum blend
+The world threat-brightness range interpolates linearly from configurable `3`
+at zero threat down to `1` at 100 threat, darkening the world as danger rises.
+A separate world color-shift control blends the moon surface, corona,
+moonlight, protection bubble, and boundary
+toward configurable world target `#FF0000`, reaching a default maximum blend
 of `0.8`. Configured palette tint strengths remain independent of the
 brightness range, so zero threat retains the intended base hue. The full-sky
 color is explicitly excluded from color shifting; its selected-color
@@ -753,12 +815,14 @@ material's `_SkyTint` property and does not directly own fog, clouds, terrain
 lighting, or reflections.
 
 The threat meter has separately configurable Purple and Orange base and target
-colors, constant brightness, and maximum color-shift strengths. It
+colors, constant brightness, and maximum color-shift strengths. Base colors
+default to `#1F003F` for Purple and `#3F1F00` for Orange; both target `#3C0000`. It
 automatically selects the active palette's settings and uses the game-owned
 neutral white mana-bar artwork as its tintable source. Every constant-brightness
 point applies `3` times RGB before independent configurable `0.8`-to-`1.2`
-meter brightness scaling. The meter and world use the same threat curve but
-have separate brightness ranges, target colors, and maximum color shifts.
+meter brightness scaling, brightening the warning as the world dims. The
+meter and world use the same threat curve but have separate brightness
+ranges, target colors, and maximum color shifts.
 
 The authoritative threat value remains immediate for gameplay, the meter,
 hunts, notifications, and dynamic Wyrdnight duration. World lighting and the

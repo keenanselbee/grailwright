@@ -22,7 +22,7 @@ page when one is known; addon rows also include the parent Nexus mod they patch.
 | [Deeds of Avalon - Character Statistics](mods/DeedsOfAvalon) | 1.9.5 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/277) |
 | [Dishonored Dynamic Crosshair](mods/DishonoredDynamicCrosshair) | 3.7.4 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223) |
 | [Enemy Respawn Control](mods/EnemyRespawnControl) | 2.2.2 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/240) |
-| [Eyes in the Dark - Wyrdnight Overhaul](mods/EyesInTheDark) | 1.4.4 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/254) |
+| [Eyes in the Dark - Wyrdnight Overhaul](mods/EyesInTheDark) | 1.4.7 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/254) |
 | [First Person Arms Adjuster](mods/FirstPersonArmsAdjuster) | 1.0.4 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/263) |
 | [Grail Floating Text](mods/GrailFloatingText) | 2.7.0 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247) |
 | [Killing Blow Mastery](mods/KillingBlowMastery) | 2.0.7 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/234) |

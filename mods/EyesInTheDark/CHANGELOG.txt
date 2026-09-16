@@ -1,3 +1,24 @@
+Version 1.4.7
+Eyes now controls new automatic Wyrdspawn night batches in supported, initialized outdoor play, leaving ordinary world spawns, existing actors and soul-progression stalkers native.
+Regional creatures lead hunts and ambient encounters when eligible. Hunts avoid immediate primary repeats when alternatives exist, favor regional companions, and stop when the remaining budget cannot afford a regional encounter instead of repeatedly spending it on Wyrdspirits.
+Passive watchers no longer stop hunt pressure from building. A ready hunt asks the watcher to retreat and waits for safe off-camera departure before warning and placement; visible or hostile actors are never removed for this handoff.
+Temporary combat preserves earned hunt pressure and is followed by eight active seconds of breathing room and a fresh warning. Recoverable placement failures receive two pressure-preserving retries with increasing delays; terrain and temporary combat failures no longer blacklist valid creatures.
+Retuned Uneasy, Watchful and Cursed pressure and encounter budgets together, with more affordable regional groups and more frequent companions in Watchful. Safe low-level solo encounters and elite opt-in remain enforced.
+Advanced ConfigSchemaVersion from 25 to 26 because hunt pressure, encounter-budget and additional-hunter defaults materially changed. Untouched defaults adopt the new tuning; compatible customized values remain eligible for recovery as Custom.
+
+Version 1.4.6
+Transient hunters, stalkers, their native summoned descendants, and equipment they still own are excluded from saves. Loot transferred to the player retains normal saving.
+Player-owned summons can provoke passive stalkers and contribute to the shared combat-threat limit. Hunters retain legitimate fights against summons.
+Soul and Service 3.8.8 servants leave passive stalkers alone unless explicitly commanded to attack.
+Nearby guard assistance targets exact hunters, uses temporary unsaved relationships, and excludes story, presence, dialogue, shop and death-protected actors.
+Removed rooted Barnaclator from the pursuing-hunter roster.
+Eyes suspends threat, encounters, rest restrictions, world-clock changes and presentation during borrowed-character sequences, then resumes with activity grace.
+
+Version 1.4.5
+Retuned 14 visual defaults with darker Purple and Orange meter colors, deep-red meter targets, lower Wyrdnight exposure and Purple saturation, softer moon surface and corona intensity, full deep-purple moonlight tint, and a brighter purple sky color.
+World Wyrdnight brightness now falls from 3 at zero threat to 1 at maximum threat while the threat meter brightens independently. Updated descriptions to emphasize a darker, redder world as nights lengthen and increasingly dangerous hunts become more likely.
+Advanced ConfigSchemaVersion from 24 to 25 because these visual defaults materially changed. Untouched old defaults adopt the new values; compatible customized settings remain preserved.
+
 Version 1.4.4
 Changed Purple Wyrdness Saturation to preserve Rec.709 linear-light luminance instead of HSV value while desaturating configured world and boundary colors.
 ConfigSchemaVersion remains 24 because only color math changed.

@@ -622,6 +622,16 @@ namespace EyesInTheDark
                 pool.Add(new WeightedProfile(profile, weight));
             }
 
+            if (pool.Exists(candidate => !candidate.Profile.IsUniversal))
+            {
+                pool.RemoveAll(candidate => candidate.Profile.IsUniversal);
+                if (pool.Count > 1 && _recentProfiles.Count > 0)
+                {
+                    pool.RemoveAll(candidate =>
+                        candidate.Profile.Id == _recentProfiles[0]);
+                }
+            }
+
             string filters = "region="
                 + regionRejected
                 + ",level="

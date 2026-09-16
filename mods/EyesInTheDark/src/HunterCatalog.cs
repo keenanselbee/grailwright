@@ -620,20 +620,6 @@ namespace EyesInTheDark
                 1,
                 HunterSafetyFlags.None),
             new HunterProfile(
-                "barnaclator-cuanacht",
-                "2f4941a56985c754489a90fe424a1429",
-                "Spec_EnemyMonster_T4_Barnaclator",
-                "Barnaclator",
-                HunterFamily.Barnaclator,
-                HuntRegion.Cuanacht,
-                4,
-                30,
-                28f,
-                0.65f,
-                0f,
-                1,
-                HunterSafetyFlags.None),
-            new HunterProfile(
                 "nuckelavee-cuanacht",
                 "4c9fcf93446d40c4daa0d41c6ec43759",
                 "Spec_EnemyMonster_T4_Nuckelavee",
@@ -1033,12 +1019,40 @@ namespace EyesInTheDark
             return false;
         }
 
+        public float MinimumEligibleDangerCost(HunterSelectionContext context)
+        {
+            context.RemainingBudget = float.MaxValue;
+            float multiplier = Clamp(context.DangerCostMultiplier, 0.5f, 2f);
+            float regional = float.MaxValue;
+            float universal = float.MaxValue;
+            for (int index = 0; index < Profiles.Length; index++)
+            {
+                HunterProfile profile = Profiles[index];
+                if (!string.IsNullOrEmpty(HardFilterReason(
+                    profile, context, multiplier, false)))
+                {
+                    continue;
+                }
+                float cost = profile.DangerCost * multiplier;
+                if (profile.IsUniversal)
+                {
+                    universal = Math.Min(universal, cost);
+                }
+                else
+                {
+                    regional = Math.Min(regional, cost);
+                }
+            }
+            return regional < float.MaxValue ? regional : universal;
+        }
+
         public HunterSelectionResult Select(
             HunterSelectionContext context)
         {
             List<WeightedProfile> primaryPool =
                 new List<WeightedProfile>();
             List<string> filters = new List<string>();
+            bool regionalCandidateExists = false;
             float costMultiplier = Clamp(
                 context.DangerCostMultiplier,
                 0.5f,
@@ -1052,6 +1066,11 @@ namespace EyesInTheDark
                     context,
                     costMultiplier,
                     false);
+                if (!profile.IsUniversal
+                    && (string.IsNullOrEmpty(reason) || reason == "budget"))
+                {
+                    regionalCandidateExists = true;
+                }
                 if (!string.IsNullOrEmpty(reason))
                 {
                     filters.Add(profile.Id + "(" + reason + ")");
@@ -1061,6 +1080,33 @@ namespace EyesInTheDark
                 primaryPool.Add(new WeightedProfile(
                     profile,
                     PrimaryWeight(profile, context)));
+            }
+
+            int regionalCount = primaryPool.FindAll(
+                candidate => !candidate.Profile.IsUniversal).Count;
+            if (regionalCandidateExists && regionalCount == 0)
+            {
+                return new HunterSelectionResult(null, JoinLimited(filters, 120),
+                    string.Empty, "remaining budget cannot afford a regional hunt");
+            }
+            if (regionalCount > 0)
+            {
+                // Regional creatures normally lead. A rare universal encounter
+                // remains possible, but never twice in a row with alternatives.
+                bool chooseUniversal = _recentProfiles.Count > 0
+                    && _recentProfiles[0] != "wyrdspirit-contact"
+                    && _random.NextDouble() < 0.1d;
+                bool universalAvailable = primaryPool.Exists(
+                    candidate => candidate.Profile.IsUniversal);
+                primaryPool.RemoveAll(candidate =>
+                    chooseUniversal && universalAvailable
+                        ? !candidate.Profile.IsUniversal
+                        : candidate.Profile.IsUniversal);
+                if (primaryPool.Count > 1 && _recentProfiles.Count > 0)
+                {
+                    primaryPool.RemoveAll(candidate =>
+                        candidate.Profile.Id == _recentProfiles[0]);
+                }
             }
 
             string filterSummary = JoinLimited(filters, 120);
@@ -1199,6 +1245,11 @@ namespace EyesInTheDark
                 }
                 pool.Add(new WeightedProfile(profile, weight));
             }
+            if (!wyrdspiritCluster
+                && pool.Exists(candidate => !candidate.Profile.IsUniversal))
+            {
+                pool.RemoveAll(candidate => candidate.Profile.IsUniversal);
+            }
             return pool;
         }
 
@@ -1292,7 +1343,7 @@ namespace EyesInTheDark
             int currentCount)
         {
             float chance = Clamp(configuredChance, 0f, 1f)
-                * (0.15f + 0.85f
+                * (0.35f + 0.65f
                     * Clamp(threat / 100f, 0f, 1f));
             if (currentCount >= 2)
             {

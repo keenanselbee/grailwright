@@ -12,6 +12,32 @@ in-game acceptance begins only after the `1.3.0` implementation is complete.
 Patch releases may fix a milestone, but authored patch versions must remain
 below 10; roll to the next minor version instead of using an `X.Y.10` version.
 
+## Current compatibility hardening
+
+Current rules live in [COMPATIBILITY.md](COMPATIBILITY.md), release acceptance
+in [TEST-MATRIX.md](TEST-MATRIX.md), and the completed hardening audit in
+[COMPATIBILITY-HARDENING-GOAL.md](COMPATIBILITY-HARDENING-GOAL.md).
+
+## Current encounter improvements
+
+Version `1.4.7` implements the scheduling, bounded retry, automatic Wyrdspawn
+admission, regional selection and preset changes tracked in
+[ENCOUNTER-IMPROVEMENT-GOAL.md](ENCOUNTER-IMPROVEMENT-GOAL.md). Schema 26 adopts
+the changed untouched gameplay defaults while preserving compatible customized
+values. Actual native acceptance remains in E30-E36, F21 and S24; executable
+models and builds do not substitute for those in-game observations.
+
+## Current visual direction
+
+Version `1.4.5` adopts the selected 14 visual defaults: the world brightness
+scale falls from `3` to `1` as threat rises, while the independent meter scale
+still rises from `0.8` to `1.2`. The meter burns brighter as the world darkens
+and reddens, accompanying longer nights and increasingly dangerous hunts.
+Schema 25 refreshes untouched defaults while preserving compatible custom
+settings. In-game acceptance is tracked by B58-B59 and S15 in
+[TEST-MATRIX.md](TEST-MATRIX.md). Earlier milestones below retain their
+historical values.
+
 ## Working principles
 
 - Keep one plugin assembly and direct classes. Introduce an interface or public

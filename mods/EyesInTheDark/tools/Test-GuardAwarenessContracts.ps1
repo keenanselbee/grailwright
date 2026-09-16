@@ -27,8 +27,8 @@ Assert-GuardContract ($manifest.sourceFiles -contains `
     "src/GuardAwarenessCoordinator.cs") `
     "mod.json omits the guard-awareness source."
 Assert-GuardContract ($plugin.Contains(
-    'private const int ConfigSchemaVersion = 24;')) `
-    "additive guard settings unexpectedly changed the config schema."
+    'private const int ConfigSchemaVersion = 26;')) `
+    "the visual default refresh did not advance the config schema while guard settings remain compatible."
 
 foreach ($required in @(
     '"EnableGuardAssistance"',
@@ -53,9 +53,8 @@ foreach ($required in @(
 }
 
 foreach ($required in @(
-    'World.All<Location>().ToArraySlow()',
-    'knownHunters.Contains(candidate.Npc)',
-    'candidate.DistanceToHero <= radiusMeters',
+    'grid.GetNpcsInSphere(hero.Coords, radiusMeters)',
+    '!knownHunters.Contains(npc)',
     'if (!IsWithinGuardAssistRadius(',
     'Vector3.Distance(',
     'guard.Location.Coords,',
@@ -65,9 +64,14 @@ foreach ($required in @(
     'NpcAI.Working',
     'NpcAI.EnterCombatWith(target, false)',
     'if (!guardInCombat)',
-    'AntagonismMarker.TryApplySingleton<',
-    'FactionAntagonism,',
-    'UntilIdle>',
+    'new CharacterAntagonism(',
+    'marker.MarkedNotSaved = true;',
+    'new UntilIdle(guard)',
+    'ReleaseMarker(marker)',
+    'npc.StoryOnDeath != null',
+    'npc.NpcPresence != null',
+    'HasProtectedAttachment(location.Spec)',
+    'HasProtectedAttachment(location.Template)',
     'AITargetingUtils.ForceAddCombatTarget(',
     'NpcAI.EnterCombatWith(target, true)',
     'HasExactHunterTarget(',
@@ -95,7 +99,7 @@ $normalCombat = $guards.IndexOf(
     'NpcAI.EnterCombatWith(target, false)',
     [StringComparison]::Ordinal)
 $fallback = $guards.IndexOf(
-    'appliedTemporaryAntagonism = TryApplyTemporaryAntagonism(',
+    'marker = ApplyTemporaryAntagonism(',
     [StringComparison]::Ordinal)
 $forcedCombat = $guards.IndexOf(
     'NpcAI.EnterCombatWith(target, true)',
@@ -115,5 +119,8 @@ Assert-GuardContract ($pairRadiusGate -ge 0 -and `
     "guard-to-hunter radius gate is missing or occurs after engagement."
 Assert-GuardContract (!$guards.Contains('AmbientStalker')) `
     "guard coordinator references the ambient-stalker lane."
+Assert-GuardContract (!$guards.Contains('new FactionAntagonism') -and `
+    !$guards.Contains('World.All<Location>')) `
+    "guard assistance must use exact actor markers and the nearby NPC grid."
 
 Write-Host "Eyes in the Dark guard-awareness contracts passed."

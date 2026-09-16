@@ -1,253 +1,128 @@
 [center][url=https://www.nexusmods.com/profile/keenanselbee/mods?gameId=5886&sortBy=downloads][img width=400,height=400]https://staticdelivery.nexusmods.com/mods/1704/images/27633/27633-1785657285-397105425.png[/img][/url][/center]
 [center][color=#C94A4A][size=6]Eyes in the Dark - Wyrdnight Overhaul[/size][/color]
-[i]A dynamic Wyrdnight that notices what you do and lasts longer when it notices you.[/i][/center]
+[i]The more attention you draw, the longer - and more dangerous - the night becomes.[/i][/center]
 
 [line]
 
-[b]Eyes in the Dark - Wyrdnight Overhaul[/b] turns outdoor Wyrdnights into a reactive nightly struggle rather than a queue of enemies. Hide and the darkness passes in roughly six real minutes. Draw attention and the same night can stretch toward 12 minutes while the world reddens, distant creatures begin watching, and increasingly dangerous regional hunts become more likely.
+[b]Eyes in the Dark - Wyrdnight Overhaul[/b] turns outdoor Wyrdnights into a struggle for survival shaped by your actions. Running, fighting, casting spells, and looting raise [b]Wyrd Threat[/b], drawing watchful creatures and making dangerous hunts more likely.
 
-The project is inspired by [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/201]Wyrd Hunt[/url], but replaces fixed encounter pressure with its own continuous Wyrd Threat, dynamic world clock, ambient-stalker lane, and curated hunt director.
+As threat rises, your meter burns brighter while the world darkens and reddens. The night stretches longer. Seek a fueled protective boundary, fight your pursuers, or escape into the darkness to relieve the pressure.
 
 [line]
 
 [heading][color=#C94A4A][size=5]Features[/size][/color][/heading]
+
 [list]
-[*][b]Dynamic world timescale and threat-reactive Wyrdnights:[/b] the default night interpolates from six real minutes at zero threat to 12 minutes at maximum threat. Daylight remains approximately 60 minutes.[/*]
-[*][b]Your behavior matters:[/b] exposure, fast movement, combat, projectiles, spells, Wyrd kills, looting, optional corpse rituals from [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/224]Blood Magic Expansion[/url] and [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/290]Soul and Service[/url], and battlecries can raise Wyrd Threat.[/*]
-[*][b]Suspense before combat:[/b] map-native ambient stalkers can appear outside the camera, watch from a distance, follow, flee from pursuit, or turn hostile.[/*]
-[*][b]Curated regional hunts:[/b] level, exact map, threat, safety, composition, and encounter budget determine what can hunt you.[/*]
-[*][b]Reactive presentation:[/b] the moon, moonlight, protection bubbles, boundary, threat meter, and optional text respond as the night becomes more dangerous.[/*]
-[*][b]Protection still matters:[/b] fueled boundaries drain threat, stop hunt pressure, and permit safe Wyrdnight rest by default.[/*]
+[*][b]A night that reacts to you:[/b] your actions draw attention and make the night linger, with default night lengths ranging from roughly 6 to 12 real minutes.[/*]
+[*][b]Something watching from the dark:[/b] creatures may watch, follow, or retreat before becoming hostile.[/*]
+[*][b]Unpredictable hunts:[/b] face creatures suited to your region and level, with stronger enemies and larger groups becoming more likely as threat rises.[/*]
+[*][b]Darkness that signals danger:[/b] your threat meter grows brighter while moonlight and Wyrd effects dim and shift toward red.[/*]
+[*][b]Choose your night's look:[/b] enjoy Purple Wyrdness by default, or choose Orange Wyrdness for the game's original regional colors.[/*]
+[*][b]Places to catch your breath:[/b] seek protection, defeat your pursuers, or escape to reduce the pressure.[/*]
+[*][b]Your preferred level of tension:[/b] choose Uneasy Night, Watchful Night, or Cursed Night, then adjust the experience to suit you.[/*]
 [/list]
 
 [line]
 
-[heading][color=#C94A4A][size=5]A Reactive Wyrdnight[/size][/color][/heading]
+[heading][color=#C94A4A][size=5]A night that reacts to you[/size][/color][/heading]
 
-Eyes owns only the [b]GameRealTime world-weather rate[/b]. It never changes Unity gameplay Time.timeScale, so combat, animations, effects, and pause behavior remain untouched.
+Being exposed outdoors during a Wyrdnight gradually builds threat. Sustained running or fast swimming, combat, released projectiles, spells, looting, and Wyrd kills can draw more attention. An arrow or spell can attract notice even when it misses; an empty melee swing adds nothing.
+
+The meter tracks threat from 0 to 100 through [b]Unnoticed, Watched, Hunted, and Marked[/b]. Increasing threat lengthens the night and makes encounters more dangerous. These stages describe the pressure you are under; crossing a stage does not guarantee an enemy spawn.
+
+[b]Eyes in the Dark takes control of the world timescale by default,[/b] replacing the game's normal day and night timing. Daylight lasts about 60 minutes. A night held at zero threat lasts about [b]6 real minutes[/b], compared with [b]9 at 50 threat[/b] and [b]12 at maximum threat[/b]. The clock responds to your current threat throughout the night, so your actions can change how quickly dawn approaches.
+
+Day and night lengths are independently adjustable; combat and animation speed stay unchanged. You can turn off [b]Use Dynamic Day and Night Durations[/b] in the World Clock settings to let the game control time again.
+
+Protection and interiors reduce threat, while defeating or escaping a hunt grants relief. Dawn resets it for the next night.
+
+[line]
+
+[heading][color=#C94A4A][size=5]Something watching from the dark[/size][/color][/heading]
+
+Between hunts, you may notice a creature watching from beyond your immediate view. It can shadow your movements, keep its distance, or retreat when approached. These watchers give quiet stretches their own unease.
+
+A watcher can become hostile as threat rises. Attacking it provokes a fight, and persistently chasing it into close quarters can make it turn and defend itself. A creature that retreats has not necessarily left you alone.
+
+Watchers use creatures appropriate to the region and your level. Their activity is separate from formal hunts, and fighting one does not grant the same threat relief as defeating a hunt's lead enemy. Ambient stalkers can be disabled independently.
+
+Watchers no longer hold back the buildup toward a hunt. When a hunt is ready, a passive watcher retreats to make room, and the hunt waits until it can leave safely outside your view. A creature already fighting you stays in the encounter.
+
+[line]
+
+[heading][color=#C94A4A][size=5]Unpredictable hunts[/size][/color][/heading]
+
+When the Wyrd sends something after you, it draws from a selection of the game's creatures across the Horns, Cuanacht, Forlorn, and Sarras. Your region, level, and current threat shape what can appear. Higher threat makes stronger eligible enemies and larger groups more likely, while encounter limits preserve breaks between hunts.
+
+[b]Regional creatures take the lead.[/b] Eyes favors varied local enemies and companions, avoids repeating the same lead hunter when alternatives are available, and leaves room for occasional Wyrdspirit encounters. New characters retain safe solo encounters until more creatures become appropriate for their level. Below a region's safe level range, Wyrdspirits can still be the only eligible hunters.
+
+During supported outdoor Wyrdnights, Eyes replaces the game's automatic Wyrdspawn waves with its own encounters. Ordinary world enemies, creatures already present, quests, and the game's soul-progression stalker retain their normal behavior. Disabling Eyes lets the game create new Wyrdspawn waves again.
+
+An unrelated fight gives you breathing room before a hunt resumes with a fresh warning. Failed placement gets limited delayed retries, and difficult terrain does not permanently remove otherwise valid creatures from the night's roster. When the remaining encounter budget cannot afford a regional hunt, the night grows quieter instead of filling with cheap fallback enemies.
+
+A hunt may bring one enemy or a group. Defeating its lead hunter ends the formal hunt and grants the greatest threat relief, although accompanying enemies may remain dangerous. Escaping also grants relief and a recovery period. Nearby ordinary guards can help fight exact hunters when they are close enough; story and other protected actors are excluded. Hunters and their equipment remain temporary, while loot you take saves normally.
+
+[b]Elite enemies are off by default.[/b] Cursed Night enables them, and you can change that option yourself. Their appearance still depends on threat and player level. Bosses, quest characters, friendly creatures, and summons are excluded from the hunt roster.
+
+[line]
+
+[heading][color=#C94A4A][size=5]Darkness that signals danger[/size][/color][/heading]
+
+As threat climbs, the world becomes darker and its Wyrd colors move toward red. Moonlight, the moon, protective bubbles, and boundary effects respond together. The sky dims while retaining its selected hue. Your threat meter grows brighter, making the warning stand out against the deepening night.
+
+Lighting changes ease in smoothly. The meter responds immediately and remains visible outdoors during a Wyrdnight, including inside protected areas. It hides during daylight and while indoors. You can enable an exact threat number and adjust its placement.
+
+World brightness and meter brightness have separate controls. You can tune visibility without changing threat, enemy behavior, or night length. Optional [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247]Grail Floating Text[/url] notifications add atmospheric warnings and hunt updates; their detail level is also adjustable.
+
+[line]
+
+[heading][color=#C94A4A][size=5]Choose your night's look[/size][/color][/heading]
+
+[b]Purple Wyrdness is the default.[/b] It gives the moon, moonlight, sky, and protective effects a coordinated purple palette. Choose [b]Orange Wyrdness[/b] to use the game's original regional base colors instead.
+
+Both palettes retain the same threat system: world effects darken and shift toward red as danger rises, while the sky keeps its base hue. Choosing Orange changes the palette while keeping Eyes' dynamic night presentation.
+
+Start with Wyrdnight Brightness for the overall exposure setting. Purple also has a saturation control. Advanced options let you adjust the moon, sky, moonlight, protective bubbles, and the boundary's gently pulsing rings. The HUD meter has its own Purple and Orange colors and brightness settings.
+
+[line]
+
+[heading][color=#C94A4A][size=5]Places to catch your breath[/size][/color][/heading]
+
+A fueled protective boundary reduces threat, pauses the buildup toward new hunts, and permits safe Wyrdnight rest. Interiors also reduce threat, but more slowly. Protection gives you breathing room; enemies already present may still need attention.
+
+Outside protection, rest depends on your chosen gameplay preset. Watchful Night allows it with an additional interruption risk that rises with threat. Uneasy Night adds no extra Eyes rest risk. Cursed Night prevents starting exposed rest during an active Wyrdnight and makes sleeping through nightfall more hazardous.
+
+Taking repeated short rests does not reset the danger. If exposed sleep is interrupted during a Wyrdnight, further exposed rest is blocked until dawn. The REST button shows when Eyes' rules prevent resting. Defeating or escaping your pursuers offers another way to lower the pressure and earn recovery time.
+
+[line]
+
+[heading][color=#C94A4A][size=5]Your preferred level of tension[/size][/color][/heading]
+
+Start with [b]Watchful Night[/b], the default, or choose a gentler or harsher experience in FoA Mod Manager.
 
 [code]
-| Threat | Night length |
-|--------|--------------|
-| 0      | 6 minutes    |
-| 25     | 7.5 minutes  |
-| 50     | 9 minutes    |
-| 75     | 10.5 minutes |
-| 100    | 12 minutes   |
+| Preset         | Experience                                |
+|----------------|-------------------------------------------|
+| Uneasy Night   | Lower pressure; no extra Eyes rest risk   |
+| Watchful Night | Balanced pressure; risky exposed rest     |
+| Cursed Night   | Larger groups, elites, harsher rest rules |
 [/code]
 
-The live duration changes with current threat. Staying quiet lets the night move near the game's approximately 6.2-minute baseline; attracting maximum attention can double it. The 60-minute day and both night endpoints are independently configurable and remain separate from the three gameplay presets.
+Each preset applies its gameplay settings together. Editing a governed setting switches the selector to [b]Custom[/b]; choosing Custom alone keeps your existing values. Selecting another named preset replaces those gameplay values with that preset's choices.
 
-[b]Technical clock defaults:[/b] DayMinutes 60, BaseNightMinutes 6, and MaximumThreatNightMinutes 12. Eyes converts those real-minute targets to the complete-cycle value expected by GameRealTime and rewrites the weather rate only when the active phase, clock instance, configuration, or meaningful night target changes. Diagnostics also provides an optional fixed 0.01-to-5.0 vanilla-clock multiplier for accelerated transition testing without changing gameplay time.
-
-[b]How threat rises:[/b] exposed night progress provides the baseline. Sustained fast movement, meaningful combat, released projectiles, successful spell casts, confirmed melee impacts against the environment, eligible Wyrd kills, acquisitions, optional completed corpse rituals, and battlecries add more. Arrows, throwables, and completed spells add modest capped threat even when they miss. Failed or canceled casts add nothing; empty melee swings add nothing and each melee attack can contribute at most once.
-
-[b]What higher threat changes:[/b] hunts accumulate pressure faster, stronger eligible hunters receive more weight, larger compositions become more likely, the world presentation moves toward red, and the Wyrdnight itself lasts longer. Threat never bypasses player-level, region, template-safety, or encounter-budget limits.
-
-[list]
-[*]Wyrd Threat runs from 0 to 100 through Unnoticed, Watched, Hunted, and Marked presentation stages.[/*]
-[*]The director accumulates hunt pressure over exposed active play, commits a warning, places one atomic native encounter, then enters recovery.[/*]
-[*]Protection suspends hunt pressure and decays threat. Interiors hide the meter and decay threat more slowly.[/*]
-[*]Killing the exact official primary hunter grants the greatest threat relief.[/*]
-[*]Sustained outdoor escape or entering an interior grants less relief and a longer Recently Pursued recovery.[/*]
-[*]Invalid or failed placement spends no encounter budget.[/*]
-[/list]
-
-Long-night budget capacity uses the configured maximum Wyrdnight duration and grows through a capped square-root bonus, so a longer night does not create linearly more encounters. The default 12-minute maximum gives Watchful roughly a 14 percent bonus, while a quiet six-minute night does not force that budget to be spent.
-
-[line]
-
-[heading][color=#C94A4A][size=5]Curated Hunters[/size][/color][/heading]
-The 50-profile catalog uses one reviewed universal Wyrdspirit fallback and 49 map-specific shipped enemies. It was cross-checked against native location specs, open-world scene references, and NPC-template data; Eyes never performs automatic runtime discovery and fails closed on unknown scenes.
-
-[code]
-| Region    | Profiles | Roster character                           |
-|-----------|----------|--------------------------------------------|
-| Universal | 1        | Wyrdspirit fallback                        |
-| Horns     | 11       | Monsters, undead, Sharg, Ogre              |
-| Cuanacht  | 14       | Monsters, undead, Lost Knight, Ogre, Sharg |
-| Forlorn   | 12       | Bonemasks, undead, Sharg, skeleton elites  |
-| Sarras    | 12       | Drowners, Finbled, Tidewraith, knights     |
-[/code]
-
-Every regional profile has an exact player-level gate, reviewed danger cost, family classification, role, and one-copy limit. Wyrdspirit remains the universal level-1 fallback and the only profile with cluster behavior.
-
-[b]Elite policy:[/b] Allow Elite Enemies is off by default. When enabled, reviewed high-pressure ambient profiles can appear from 50 to below 75 threat, while reviewed elite official hunters still require threat strictly greater than 75 percent and are never sidecars. Uneasy Night and Watchful Night set the option off; Cursed Night sets it on. Bosses, minibosses, friendlies, summons, challenge, trial, story, custom, arena, and hero-summon variants remain excluded in every configuration.
-
-Mixed encounters prefer weaker sidecars, penalize same-tier and same-family repetition, respect player-level and danger-budget caps, and support curated Wyrdspirit clusters. Killing the exact primary resolves the official hunt; surviving sidecars become ordinary enemies and release the director lock.
-
-Nearby ordinary guards can optionally join an active official hunt against every exact Eyes-spawned member, including sidecars. Assistance uses native combat behavior, is capped and deduplicated per hunt, and excludes unique, quest, story, bodyguard, and other special actors. It does not permanently change factions, recruit a whole settlement, or target ambient stalkers. By default, both the guard's distance from the Hero and its distance from the hunter must be within 24 metres, with at most four distinct assisting guards.
-
-[line]
-
-[heading][color=#C94A4A][size=5]Ambient Stalkers[/size][/color][/heading]
-Between official hunts, one volatile native creature may appear outside the camera and stalk rather than immediately attack. It uses native Observe, FollowMovement, and Flee behavior: it watches, shadows from a roughly 20-metre buffer, and runs when the Hero deliberately closes on it. A completed flee waits five active seconds before it can rearm. If the pursuing Hero closes within 8 metres while it is fleeing, it turns hostile and defends itself. An Eyes-owned per-Npc combat block prevents premature aggression without changing factions, global perception, guards, or general AI.
-
-Each stalker rolls a hidden hostility value. Ordinary stalkers roll 45-55; high-pressure stalkers roll 70-80. Crossing that exact value makes it hostile. Attacking the exact passive stalker escalates it through a pre-damage hook and adds configurable provocation threat once. Close-pursuit escalation adds no attack-only provocation threat. Ambient encounters never spend official hunt budget and never grant official-hunter relief.
-
-[code]
-| Region    | Ordinary | High pressure                     |
-|-----------|----------|-----------------------------------|
-| Universal | 1        | None                              |
-| Horns     | 5        | Sharg                             |
-| Cuanacht  | 6        | Lost Knight, Sharg                |
-| Forlorn   | 6        | Sharg                             |
-| Sarras    | 8        | Finbled Heavy, 2 Drowned Knights |
-[/code]
-
-Player level, exact map, template safety, and three-failure session rejection remain hard gates. Spawns require native walkable verification, a connected path graph, no Wyrd repeller, and off-camera point plus renderer checks. Passive disappearance requires both configured distance and continuous camera absence. Hostile stalkers never disappear or free the encounter lane merely because they are far away. All stalker Locations are unsaved and clean at dawn, loading, interiors, death, or scene transitions.
-
-[line]
-
-[heading][color=#C94A4A][size=5]Gameplay Presets[/size][/color][/heading]
-Select Uneasy Night, Watchful Night, or Cursed Night in FoA Mod Manager to apply its complete gameplay tuning. The governed values sit directly below the selector in three adjacent preset sections. Editing any of them switches the selector to Custom; choosing Custom directly changes nothing. The manager refreshes after applying a named preset so its displayed values remain current.
-
-[code]
-| Preset         | Effect                                      |
-|----------------|---------------------------------------------|
-| Uneasy Night   | Lower threat; rest allowed; no added risk    |
-| Watchful Night | Balanced; rest allowed; 45-75% added risk    |
-| Cursed Night   | Larger packs; active rest blocked; 80-100%   |
-[/code]
-
-Presets never overwrite HUD, [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247]Grail Floating Text[/url], boundary, diagnostics, or accessibility preferences.
-
-[line]
-
-[heading][color=#C94A4A][size=5]Wyrd Threat Meter[/size][/color][/heading]
-Eyes in the Dark owns the meter. It is visible outdoors throughout a valid Wyrdnight, including inside protected areas, and hides during daylight, interiors, loading, and missing-Hero states.
-
-Standalone placement is above the health bar. When [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/248]Glorious UI[/url] is installed and enabled, Glorious UI requests below-resource-bars placement while Eyes retains creation, updates, visibility, and cleanup. No duplicate meter is created.
-
-The artwork is mirrored horizontally and vertically while its animated textures retain the movement direction of the vanilla Hero bars. The meter uses the game's neutral white bar artwork and material color, giving both palettes a clear base without an inherited blue tint. Purple and Orange Wyrdness each have independently configurable base colors, target colors, constant brightness, and maximum color-shift strengths. Dedicated low- and high-threat meter brightness scales control how strongly it brightens as danger rises without changing world visuals. Every constant-brightness point applies 3x RGB before that meter-specific scale: both default to 1 for 3x RGB, while 3 reaches 9x RGB. Exact value display and layout offsets remain configurable. Standalone vanilla-HUD placement uses an internal +9, -9 baseline while both visible offset adjustments default to 0; Glorious UI placement does not use that standalone baseline. While the standalone meter is visible, Eyes raises the vanilla summon portraits by one live resource-bar row so the two HUD elements do not overlap. The summon row returns to its unmodified position when the meter hides or Glorious UI owns the active layout; this adjustment can be disabled or fine-tuned vertically, with a -10 default scaled from the authored 2560x1440 presentation through the active HUD canvas.
-
-[line]
-
-[heading][color=#C94A4A][size=5]Wyrdnight Visuals And Atmosphere[/size][/color][/heading]
-Eyes fully integrates its former Purple Moon Test. The configurable presentation covers the visible moon disc, HDR corona, directional and volumetric moonlight, full visible-sky tint, fueled protection-bubble body and border, Wyrd boundary, and threat meter. Purple Wyrdness is the default palette. Orange Wyrdness instead derives each base hue from the current region's game-owned values.
-
-The world threat-brightness range scales the moon, moonlight, protection bubble, boundary, and Wyrdnight sky from 0.8 at zero threat to 1.2 at 100 threat by default. Purple Wyrdness Saturation defaults to 0.75, removing one quarter of every configured Purple world and boundary base color's saturation while preserving Rec.709 linear-light luminance and leaving exposure and the configured brightness multipliers unchanged. It ranges from grayscale at 0 to the complete configured saturation at 1 and does not affect Orange Wyrdness or the independently configured HUD meter. A separate world color-shift control moves the moon, moonlight, protection bubble, and boundary toward the configurable #FF3028 target with a default maximum blend of 0.8; the sky retains its selected hue. The saturation adjustment happens before this shift, so the high-threat red target remains vivid. These world controls and the Enable Wyrdnight Visuals toggle do not affect the HUD meter, which has its own brightness range, palette targets, and color-shift strengths. Threat-driven world lighting and palette changes use a configurable two-active-second half-life, preventing battlecries and other sudden gains from snapping the scene to a new color. Gameplay threat, the meter, hunts, notifications, and dynamic Wyrdnight duration remain immediate. One palette-aware Wyrdnight Brightness setting follows the natural visual fade and remains independent of threat. At its default value of 1, Purple Wyrdness applies a 1.75 exposure multiplier plus +0.35 EV, while Orange Wyrdness leaves native exposure unchanged at 1x and 0 EV. Other setting values scale those palette-specific targets proportionally. Automatic and physical-camera exposure add EV, while fixed exposure subtracts it. Eyes runs after Light Control and does not modify HDRP post-exposure, gamma, colors, indirect diffuse lighting, direct moonlight, reflections, or global volumes.
-
-At natural dusk, the integrated environment and fueled protection-bubble palette uses a 60-active-second transition centered on nightfall by default: it begins 30 seconds before the boundary and finishes 30 seconds after. The dawn fade begins when 60 real seconds remain at the current world-clock rate and finishes at dawn, avoiding a late post-dawn Wyrd palette. This is presentation only: Wyrdnight gameplay, world-clock phase changes, threat-meter visibility, and protection state remain immediate. Pausing freezes the fade. Rest and short loading transitions hold the last confirmed presentation, while confirmed daylight, interiors, title screen, disablement, teardown, or an isolated visual failure restores safely. Loaded threat color is introduced over 10 active seconds after the first stable rendered frame instead of snapping immediately toward red.
-
-The visual target is recalculated five times per second for responsive fades and threat changes. Cached lighting is reapplied only where the native day/night update overwrites it, environment refreshes are coalesced, and inactive boundaries perform no custom layered fullscreen draws.
-
-Eyes atmosphere and GFT's built-in Wyrd-safety text follow the same palette. While Atmospheric or Detailed notifications are active, Eyes replaces GFT's built-in Wyrdnight falls/fades text so each transition appears only once; GFT resumes its default transition message when Eyes no longer owns it. Purple Wyrdness uses GFT's configurable Purple color group; Orange Wyrdness switches Wyrd messages to its configurable Orange group without changing priority, duration, or icon behavior.
-
-The Wyrd boundary uses three independently configurable visual rings: a faint near edge, a middle edge, and an outer edge at the native radius. Each ring smoothly ebbs and swells. The world threat-brightness scale affects every ring, while threat never changes boundary thickness. A native-style single-ring mode remains available. Protection, native mask intensity, gameplay detection, thickness, and ring radii are never altered dynamically by threat.
-
-Optional Grail Floating Text integration provides randomized atmospheric text with immediate-repeat prevention:
-
-[code]
-| Preset      | Includes                                      |
-|-------------|-----------------------------------------------|
-| Minimal     | Hunts and outcomes                            |
-| Atmospheric | Minimal + night, upward stages, battlecries   |
-| Detailed    | Atmospheric + protection, surges, stalkers    |
-[/code]
-
-Minimal keeps stalkers fully visual. Atmospheric adds only the restrained disappearance line after a witnessed stalker is gone. Detailed adds stalker context but never reveals its hidden aggression value or appends exact threat to stalker flavor.
-
-With [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/252]Battlecry Voice Tuner[/url] installed, an accepted cry while exposed outdoors during a Wyrdnight adds configurable threat. Rapid repetition yields full, half, quarter, and then diminishing gains down to a 10 percent floor; 30 active seconds without another accepted cry restores the full amount. After two or three cries, Atmospheric and Detailed may show one of seven restrained Wyrdnight responses. Those messages use their own 15-active-second default cooldown, independent of the battlecry action cooldown.
-
-With Blood Magic Expansion installed, each successfully completed corpse drain reports its 0-to-1 corpse quality to Eyes. Soul and Service 3.2.7+ reports the same quality after each successful ordinary corpse harvest, excluding failed or repeated harvests, greater-soul portions, living-servant unbinding, and Blood Magic-executed servant remains. During an exposed outdoor Wyrdnight, the default tuning adds 8 threat at average quality and scales linearly from 4 at zero quality to 12 at maximum quality. Daytime, indoor, protected, paused, loading-grace, interrupted, and failed rituals add no threat.
-
-When Diagnostics is enabled, separate concise low-priority System notifications report useful behind-the-scenes state, threat, hunt pressure, official and ambient filters, final weights, hidden aggression, movement, composition, cost, budget, placement, and outcomes. They use immediate delivery and one collapse lane; Grail Floating Text absence or failure cannot affect gameplay.
-
-[line]
-
-[heading][color=#C94A4A][size=5]Protection And Rest[/size][/color][/heading]
-
-Protected outdoor Wyrdnight areas slowly drain Wyrd Threat at the configured active-real-time rate, and a fueled protective boundary always permits safe rest. Watchful Night allows unprotected rest with a configurable added interruption chance that rises from 45 percent at zero threat to 75 percent at maximum threat. Uneasy adds no Eyes risk. Cursed uses 80 to 100 percent risk and prevents starting new exposed rest once Wyrdnight is already active, but rest begun before nightfall can still cross into it.
-
-Eyes uses the game's native sleep-interruption result first. If native logic does not wake the Hero, Eyes evaluates one hidden chance roll and one cumulative exposure threshold for the whole Wyrdnight. Repeated short rests therefore cannot farm fresh rolls. An interruption during unprotected Wyrdnight exposure locks further exposed rest until dawn. An Eyes-driven interruption uses the native wake presentation and commits one official hunt under the usual region, level, elite, budget, placement, and zero-cost failure rules. Native interruptions never receive a duplicate Eyes hunt.
-
-Show Wyrdnight Rest Availability is enabled by default. It greys out the fireplace REST button when Eyes' Wyrdnight rules temporarily prevent rest. Disabling that presentation setting leaves the button native while the final accepted-rest guard and interruption rules remain active. Glorious UI can independently provide a noon-at-top rest clock and matching time formatting.
+Night lengths, appearance, HUD, and notification preferences remain independently adjustable. Most players can choose a preset and palette, then fine-tune brightness. Advanced settings are available for individual threat sources, encounters, recovery, and visual layers.
 
 [line]
 
 [heading][color=#C94A4A][size=5]Configuration[/size][/color][/heading]
-Start the game once to generate:
+
+Launch the game once to create the configuration. In FoA Mod Manager, open [b]Eyes in the Dark[/b]. Gameplay choices come first, followed by HUD, boundary, appearance, and notification preferences. Detailed tuning remains in the Advanced sections.
+
+The starting setup is [b]Watchful Night[/b], [b]Purple Wyrdness[/b], a 60-minute day, and dynamic 6-to-12-minute nights. Without the manager, edit the generated file while the game is closed:
 
 [code]
 BepInEx/config/ks.tgfoa.eyes-in-the-dark.cfg
 [/code]
-
-FoA Mod Manager shows the config title as [b]Eyes in the Dark[/b]. Common choices are grouped first under General, World Clock, HUD, Boundary Appearance, Wyrdnight Appearance, and Notifications. Detailed threat, hunt, stalker, boundary, visual-layer, and diagnostic controls follow in clearly labeled Advanced sections. Display labels include seconds, minutes, and metres where relevant, while the stable config keys remain available for manual editing.
-
-[b]Core defaults[/b]
-
-[code]
-| Setting                    | Default             |
-|----------------------------|---------------------|
-| Clock                      | Dynamic             |
-| Day / quiet / max night    | 60 / 6 / 12 minutes |
-| Gameplay tuning            | Watchful Night      |
-| Passive threat / night     | 20                  |
-| Corpse ritual at avg quality | 8 (4-12 by quality) |
-| Protected / interior decay | 4 / 1 per minute    |
-| Encounter budget           | 30 + capped bonus   |
-| Maximum official group     | 2                   |
-| Extra hunter chance        | Up to 0.55          |
-| Elites / stalkers          | Off / On            |
-| Wyrdnight rest availability | On                 |
-| Unprotected rest           | Allowed             |
-| Added rest risk            | 45% to 75%          |
-[/code]
-
-[b]Presentation defaults[/b]
-
-[code]
-| Setting                  | Default             |
-|--------------------------|---------------------|
-| Palette                  | Purple              |
-| Wyrdnight brightness     | 1                   |
-| Purple saturation        | 0.75                |
-| Threat lighting smoothing | 2-second half-life  |
-| World brightness         | 0.8 to 1.2          |
-| World target / shift     | #FF3028 / 0.8       |
-| Meter brightness scale   | 0.8 to 1.2          |
-| Meter color shift        | 0.8 per palette     |
-| Dusk / dawn transition   | 60 seconds          |
-| Protective boundary      | Purple, three rings |
-| Boundary brightness      | 1.0                 |
-| Exact threat value       | Hidden              |
-| Notifications            | Atmospheric         |
-| Battlecry response       | 15 seconds          |
-| Diagnostics              | Off                 |
-| Timescale override       | Off, multiplier 1.0 |
-[/code]
-
-Advanced sections retain individual threat sources, hunt-pressure curves, encounter composition and recovery, stalker placement, ring geometry, moon, sky, moonlight, bubble, color, HUD offset, notification, and diagnostic controls. The page focuses on the defaults most players need; every authored setting remains configurable in game.
-
-[line]
-
-[heading][color=#C94A4A][size=5]Install[/size][/color][/heading]
-Install with Vortex as a [b]BepInEx plugin[/b], or place the plugin folder here:
-
-[code]
-BepInEx/plugins/EyesInTheDark/EyesInTheDark.dll
-[/code]
-
-[line]
-
-[heading][color=#C94A4A][size=5]Updating[/size][/color][/heading]
-Incompatible config updates create a backup and generate current defaults. Some supported settings are automatically carried over.
-
-FoA Mod Manager's final [b]Import Previous Settings[/b] tab shows the current and available backup schemas. Toggle the import action to restore compatible customized settings. Restart the game after importing.
-
-Automatically preserved: Enabled; the durable gameplay preset and its governed values; ShowWyrdnightRestAvailability; dynamic world-clock duration settings; threat-meter display and offsets; Wyrd visual palette and layer settings; boundary appearance; Grail Floating Text notification preferences and cooldowns; and Diagnostics. Diagnostic threat and timescale override controls are permanently excluded from recovery/import. When upgrading from schema 22, customized gameplay values are retained conservatively as Custom so the new Watchful Night default cannot overwrite them.
-
-When a visual-default reset is required, compatible durable customizations are restored conservatively. The tested pulse amount and Diagnostics-off state deliberately adopt their new defaults instead of restoring those two older customized values.
-
-[line]
-
-[heading][color=#C94A4A][size=5]Requirements[/size][/color][/heading]
-[list]
-[*]Tainted Grail: The Fall of Avalon on the Mono branch.[/*]
-[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description]BepInEx 5[/url] for the Mono build.[/*]
-[*]Supports Windows and Linux.[/*]
-[/list]
 
 [line]
 
@@ -256,40 +131,70 @@ When a visual-default reset is required, compatible durable customizations are r
 [b]Grailwright mods[/b]
 
 [list]
-[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/252]Battlecry Voice Tuner[/url] can add diminishing exposed-Wyrdnight threat and unlock restrained battlecry-response atmosphere. It remains fully optional.[/*]
-[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/224]Blood Magic Expansion[/url] can add 4-to-12 quality-scaled threat after successfully completed exposed-Wyrdnight corpse rituals. It remains fully optional.[/*]
-[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/290]Soul and Service[/url] 3.2.7+ can add the same quality-scaled threat after successful ordinary corpse harvests made during an exposed Wyrdnight. It remains fully optional.[/*]
-[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/248]Glorious UI[/url] provides optional below-resource-bars placement for the Eyes-owned Wyrd Threat meter plus an independently toggleable rest clock and time display. It is not required for threat calculation, rest safety, or encounter behavior.[/*]
-[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247]Grail Floating Text[/url] can show compatibility conflicts, critical load errors, and useful debug info in-game when diagnostics are enabled. It also provides optional atmospheric messages without affecting threat calculation or encounter behavior.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/252]Battlecry Voice Tuner[/url] makes accepted outdoor Wyrdnight battlecries add threat and trigger optional atmospheric responses. Repeated cries have diminishing threat gains.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/224]Blood Magic Expansion[/url] makes successful exposed Wyrdnight corpse drains add threat according to corpse quality.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/248]Glorious UI[/url] can place the Eyes-owned meter below the resource bars and provide its own rest clock and time display.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247]Grail Floating Text[/url] can show compatibility conflicts, critical load errors, and useful debug info in-game when diagnostics are enabled. It also adds optional hunt and atmospheric messages: choose Minimal, Atmospheric, or Detailed notifications.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/290]Soul and Service[/url] adds quality-based threat after successful ordinary corpse harvests during exposed Wyrdnights. Servants leave passive watchers alone until you explicitly order an attack. Player-owned summons can provoke watchers, and their combat contributes to Eyes' shared threat limit.[/*]
 [/list]
+
+Eyes pauses its systems during borrowed-character sequences such as Sarras Afterimages, then resumes when you return to your character.
 
 [b]Other mods[/b]
 
 [list]
-[*][b][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/76]Custom Timescale[/url] is incompatible with Eyes in the Dark.[/b] Both plugins control the GameRealTime weather rate. GFT shows one compatibility notice when both are loaded but does not disable or reconfigure either plugin.[/*]
-[*][b][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/201]Wyrd Hunt[/url] is incompatible with Eyes in the Dark.[/b] Do not run both night directors together.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/76]Custom Timescale[/url] is incompatible with Eyes in the Dark because both control the world clock.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/201]Wyrd Hunt[/url] is incompatible with Eyes in the Dark because both replace Wyrdnight encounter behavior.[/*]
 [/list]
-
-Purple Moon Test is fully integrated and retired. Do not install its standalone DLL alongside Eyes.
-
-Other mods that replace outdoor Wyrdnight encounter direction or spawn the same kinds of hunters may conflict.
 
 [line]
 
-[heading][color=#C94A4A][size=5]Scope And Limits[/size][/color][/heading]
+[heading][color=#C94A4A][size=5]Install and Update[/size][/color][/heading]
+
+Install the required BepInEx 5 setup first. With Vortex, install Eyes in the Dark as a [b]BepInEx plugin[/b], then enable and deploy it. For manual installation, extract the mod folder so the DLL is here:
+
+[code]
+BepInEx/plugins/EyesInTheDark/EyesInTheDark.dll
+[/code]
+
+Install the new version using the same method and keep only one active Eyes in the Dark DLL.
+
+Incompatible config updates create a backup and generate current defaults. Some supported settings are automatically carried over.
+
+FoA Mod Manager's final [b]Import Previous Settings[/b] tab shows the current and available backup schemas. Toggle the import action to restore compatible customized settings. Restart the game after importing.
+
+Untouched old defaults adopt the new values while compatible customizations are preserved. Settings whose units or meaning changed may need the new defaults. Diagnostic threat and timescale overrides are excluded from recovery.
+
+[line]
+
+[heading][color=#C94A4A][size=5]Requirements[/size][/color][/heading]
+
 [list]
-[*]The regional roster is deliberately curated and excludes special variants.[/*]
-[*]Wyrd Threat and active encounters add no custom save persistence. Spawned hunter and stalker locations are volatile and excluded from saves.[/*]
-[*]No indoor hunts, custom enemies, rewards, bosses, unique actors, summons, or third-party encounter-profile framework are included.[/*]
+[*]Tainted Grail: The Fall of Avalon on the Mono branch.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description]BepInEx 5[/url] for the Mono build.[/*]
+[*]Supports Windows and Linux.[/*]
 [/list]
+
+Companion mods are optional. Eyes provides its own threat system, world-clock control, encounters, meter, and world visuals.
+
+The passive-watcher integration requires Soul and Service 3.8.8 or later.
 
 [line]
 
 [heading][color=#C94A4A][size=5]Troubleshooting[/size][/color][/heading]
-If the meter is missing, confirm that the player is outdoors during a valid Wyrdnight and not in a loading or transition state. Indoors it is hidden by design while threat decays slowly.
 
-If no hunt occurs, check protection, unrelated combat, swimming, travel, player level, exact map, remaining danger budget, and [b]BepInEx/LogOutput.log[/b]. Invalid selection or placement safely costs zero.
+[b]The meter is missing.[/b] Check during an outdoor Wyrdnight after loading finishes. It is intentionally hidden during daylight and inside interiors.
 
-If no stalker appears, check threat band, Allow Elite Enemies, official encounter ownership, player level, exact map, protection, combat, and Diagnostics. Invalid off-camera or path-connected placement safely retries without spending hunt budget.
+[b]No hunters or watchers appear.[/b] Encounters are not guaranteed at a particular threat value. Protection, recovery, another encounter, swimming, and the available enemies for your level and region can delay them. Check that ambient stalkers are enabled if you are looking for watchers.
 
-Enable [b]Diagnostics[/b] for concise Grail Floating Text System summaries and full log details.
+[b]The night is too dark or too long.[/b] Adjust Wyrdnight Brightness and the separate world brightness settings, or change the quiet and maximum-threat night lengths. These preferences are independent of the gameplay preset. For a fixed night length, set both night durations to the same value.
+
+[b]Rest is unavailable.[/b] Check your preset, whether you are protected, and whether exposed sleep was already interrupted this night. Seek a fueled protective boundary or wait until dawn.
+
+[b]Something still seems wrong.[/b] Check for duplicate or conflicting plugins, then enable Diagnostics and inspect [b]BepInEx/LogOutput.log[/b]. Include your Eyes version, relevant settings, and what you were doing when reporting a problem.
+
+[line]
+
+[heading][color=#C94A4A][size=5]Notes[/size][/color][/heading]
+
+Inspired by [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/201]Wyrd Hunt[/url]. Eyes in the Dark builds its own threat-driven night experience using the game's creatures, with quiet stretches, watchers, varied hunts, and opportunities to recover.

@@ -261,11 +261,11 @@ namespace EyesInTheDark
             "Awaken.TG.Graphics.DayNightSystem.WyrdnightSphereRepeller";
         private const string BonfireRepellerMaterialToken =
             "Repeller_Bonfire";
-        private const string DefaultWorldThreatTargetColor = "#FF3028";
+        private const string DefaultWorldThreatTargetColor = "#FF0000";
         private const string DefaultMoonSurfaceColor = "#3200FF";
         private const string DefaultMoonCoronaColor = "#8000FF";
-        private const string DefaultMoonlightColor = "#7E47FF";
-        private const string DefaultNightSkyAmbientColor = "#401C63";
+        private const string DefaultMoonlightColor = "#3F007F";
+        private const string DefaultNightSkyAmbientColor = "#7133AF";
         private const string DefaultProtectionBubbleColor = "#B050FF";
         private const float EnvironmentRefreshIntervalSeconds = 0.25f;
 

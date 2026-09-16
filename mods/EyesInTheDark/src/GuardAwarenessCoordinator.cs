@@ -1,15 +1,21 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Awaken.TG.MVC;
+using Awaken.TG.Main.AI.Grid;
 using Awaken.TG.Main.Character;
 using Awaken.TG.Main.Fights;
 using Awaken.TG.Main.Fights.Factions;
 using Awaken.TG.Main.Fights.Factions.Markers;
 using Awaken.TG.Main.Fights.NPCs;
+using Awaken.TG.Main.Fights.NPCs.Presences;
 using Awaken.TG.Main.Heroes;
 using Awaken.TG.Main.Heroes.Statuses.Duration;
 using Awaken.TG.Main.Locations;
+using Awaken.TG.Main.Locations.Actions;
+using Awaken.TG.Main.Locations.Actions.Attachments;
+using Awaken.TG.Main.Locations.Attachments.Attachment;
+using Awaken.TG.Main.Locations.Attachments.Elements;
+using Awaken.TG.Main.Locations.Shops;
 using Awaken.TG.Main.Locations.Setup;
 using BepInEx.Logging;
 using UnityEngine;
@@ -44,6 +50,7 @@ namespace EyesInTheDark
             new HashSet<GuardHunterPair>();
         private readonly HashSet<NpcElement> _assistingGuards =
             new HashSet<NpcElement>();
+        private readonly List<CharacterAntagonism> _ownedMarkers = new List<CharacterAntagonism>();
 
         private float _scanElapsedSeconds = float.PositiveInfinity;
         private bool _reportedNoEligibleGuard;
@@ -159,13 +166,16 @@ namespace EyesInTheDark
         }
 
         /// <summary>
-        /// Clears only EITD's in-memory encounter bookkeeping. It deliberately
-        /// does not own native combat, faction, or marker cleanup.
+        /// Releases exact EITD markers and bookkeeping. Native combat and
+        /// unrelated antagonism remain owned by the game and other mods.
         /// </summary>
         internal void Reset(string reason)
         {
             bool hadState = _assistedPairs.Count > 0
                 || _assistingGuards.Count > 0;
+            foreach (CharacterAntagonism marker in _ownedMarkers)
+                ReleaseMarker(marker);
+            _ownedMarkers.Clear();
             _assistedPairs.Clear();
             _assistingGuards.Clear();
             _scanElapsedSeconds = float.PositiveInfinity;
@@ -196,31 +206,24 @@ namespace EyesInTheDark
                 new HashSet<NpcElement>(exactHunters);
             List<NpcCandidate> hunters = new List<NpcCandidate>();
             List<NpcCandidate> guards = new List<NpcCandidate>();
-            Location[] locations = World.All<Location>().ToArraySlow();
-
-            for (int index = 0; index < locations.Length; index++)
+            for (int index = 0; index < exactHunters.Count; index++)
             {
                 NpcCandidate candidate;
-                if (!TryBuildCandidate(
-                    locations[index],
-                    hero.Coords,
-                    out candidate))
-                {
-                    continue;
-                }
-
-                if (knownHunters.Contains(candidate.Npc))
-                {
-                    if (IsLiveOfficialHunter(candidate.Npc))
-                    {
-                        hunters.Add(candidate);
-                    }
-                }
-                else if (candidate.DistanceToHero <= radiusMeters
-                    && IsEligibleGuard(candidate))
-                {
+                NpcElement hunter = exactHunters[index];
+                if (IsLiveOfficialHunter(hunter)
+                    && TryBuildCandidate(hunter.ParentModel, hero.Coords, out candidate))
+                    hunters.Add(candidate);
+            }
+            NpcGrid grid = World.Services == null ? null : World.Services.TryGet<NpcGrid>();
+            if (grid == null)
+                return;
+            foreach (NpcElement npc in grid.GetNpcsInSphere(hero.Coords, radiusMeters))
+            {
+                NpcCandidate candidate;
+                if (npc != null && !knownHunters.Contains(npc)
+                    && TryBuildCandidate(npc.ParentModel, hero.Coords, out candidate)
+                    && candidate.DistanceToHero <= radiusMeters && IsEligibleGuard(candidate))
                     guards.Add(candidate);
-                }
             }
 
             if (hunters.Count == 0)
@@ -307,6 +310,8 @@ namespace EyesInTheDark
                 return false;
             }
 
+            CharacterAntagonism marker = null;
+            bool committed = false;
             try
             {
                 ICharacter target = hunter.Npc;
@@ -319,9 +324,8 @@ namespace EyesInTheDark
                 bool forcedTarget = false;
                 if (!guardInCombat)
                 {
-                    appliedTemporaryAntagonism = TryApplyTemporaryAntagonism(
-                        guard.Npc,
-                        hunter.Npc);
+                    marker = ApplyTemporaryAntagonism(guard.Npc, hunter.Npc);
+                    appliedTemporaryAntagonism = marker != null;
                     forcedTarget = AITargetingUtils.ForceAddCombatTarget(
                         guard.Npc,
                         target,
@@ -348,6 +352,9 @@ namespace EyesInTheDark
 
                 _assistedPairs.Add(pair);
                 _assistingGuards.Add(guard.Npc);
+                if (marker != null)
+                    _ownedMarkers.Add(marker);
+                committed = true;
                 LogInfo(
                     "Guard awareness engaged an official hunter: guard="
                     + guard.Describe()
@@ -359,7 +366,7 @@ namespace EyesInTheDark
                     + hunter.DistanceToHero.ToString("0.0")
                     + "m, initialEnterCombat="
                     + initialEnterCombat.ToString()
-                    + ", temporaryFactionAntagonism="
+                    + ", temporaryCharacterAntagonism="
                     + appliedTemporaryAntagonism.ToString()
                     + ", forcedTarget="
                     + forcedTarget.ToString()
@@ -377,6 +384,11 @@ namespace EyesInTheDark
                         + exception.GetBaseException().Message);
                 }
                 return false;
+            }
+            finally
+            {
+                if (!committed)
+                    ReleaseMarker(marker);
             }
         }
 
@@ -429,6 +441,9 @@ namespace EyesInTheDark
                 || !npc.IsAlive
                 || npc.IsDying
                 || npc.IsSummonOrAlly
+                || npc.IsUnique
+                || npc.StoryOnDeath != null
+                || npc.NpcPresence != null
                 || npc.NpcAI == null
                 || !npc.NpcAI.Working
                 || npc.NpcAI.InCombat
@@ -461,7 +476,26 @@ namespace EyesInTheDark
 
             NpcAttachment attachment = candidate.Location.Template
                 .GetComponent<NpcAttachment>();
-            return attachment != null && !attachment.IsUnique;
+            Location location = candidate.Location;
+            return attachment != null && !attachment.IsUnique
+                && (attachment.StoryOnDeath == null || !attachment.StoryOnDeath.IsSet)
+                && location.Spec != null
+                && !location.HasElement<GameplayUniqueLocation>()
+                && !location.HasElement<NpcPresence>()
+                && !location.HasElement<Shop>()
+                && !location.HasElement<DialogueAction>()
+                && !HasProtectedAttachment(location.Spec)
+                && !HasProtectedAttachment(location.Template);
+        }
+
+        private static bool HasProtectedAttachment(Component spec)
+        {
+            return spec != null && (spec.GetComponent<NpcPresenceAttachment>() != null
+                || spec.GetComponent<ShopAttachment>() != null
+                || spec.GetComponent<DialogueAttachment>() != null
+                || spec.GetComponent<TemporaryDeathAttachment>() != null
+                || spec.GetComponent<KillPreventionAttachment>() != null
+                || spec.GetComponent<NpcKillOnSpawnAttachment>() != null);
         }
 
         private static bool IsWithinGuardAssistRadius(
@@ -476,30 +510,40 @@ namespace EyesInTheDark
                     hunter.Location.Coords) <= radiusMeters;
         }
 
-        private static bool TryApplyTemporaryAntagonism(
+        private CharacterAntagonism ApplyTemporaryAntagonism(
             NpcElement guard,
             NpcElement hunter)
         {
+            if (guard.Faction == hunter.Faction)
+                return null;
+            CharacterAntagonism marker = new CharacterAntagonism(
+                AntagonismLayer.Default, AntagonismType.To, hunter, Antagonism.Hostile);
+            // CharacterAntagonism is saved by default, unlike FactionAntagonism.
+            // Never serialize a guard reference to an unsaved encounter actor.
+            marker.MarkedNotSaved = true;
             try
             {
-                if (guard.Faction == hunter.Faction)
-                {
-                    return false;
-                }
-                return AntagonismMarker.TryApplySingleton<
-                    FactionAntagonism,
-                    UntilIdle>(
-                        new FactionAntagonism(
-                            AntagonismLayer.Default,
-                            AntagonismType.To,
-                            hunter.Faction,
-                            Antagonism.Hostile),
-                        new UntilIdle(guard),
-                        guard);
+                guard.AddElement(marker);
+                marker.AddElement(new AntagonismDuration(new UntilIdle(guard)));
+                return marker;
             }
             catch
             {
-                return false;
+                ReleaseMarker(marker);
+                throw;
+            }
+        }
+
+        private void ReleaseMarker(CharacterAntagonism marker)
+        {
+            try
+            {
+                if (marker != null && !marker.HasBeenDiscarded)
+                    marker.Discard();
+            }
+            catch (Exception exception)
+            {
+                LogWarning("Could not release an Eyes-owned guard marker: " + exception.GetBaseException().Message);
             }
         }
 

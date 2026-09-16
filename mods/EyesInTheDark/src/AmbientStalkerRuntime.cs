@@ -47,6 +47,7 @@ namespace EyesInTheDark
         public readonly bool WasSeen;
         public readonly bool ProvokedByHero;
         public readonly AmbientStalkerEscalationCause EscalationCause;
+        public readonly bool RejectsProfile;
 
         public AmbientStalkerRuntimeEvent(
             AmbientStalkerRuntimeEventKind kind,
@@ -58,7 +59,8 @@ namespace EyesInTheDark
             bool wasSeen,
             bool provokedByHero = false,
             AmbientStalkerEscalationCause escalationCause =
-                AmbientStalkerEscalationCause.None)
+                AmbientStalkerEscalationCause.None,
+            bool rejectsProfile = false)
         {
             Kind = kind;
             ProfileId = profile == null
@@ -74,6 +76,7 @@ namespace EyesInTheDark
             WasSeen = wasSeen;
             ProvokedByHero = provokedByHero;
             EscalationCause = escalationCause;
+            RejectsProfile = rejectsProfile;
         }
     }
 
@@ -120,6 +123,7 @@ namespace EyesInTheDark
         private bool _hostile;
         private bool _wasSeen;
         private bool _provocationThreatApplied;
+        private bool _huntHandoffRequested;
         private int _combatReassertions;
         private int _fleeCount;
         private AmbientMovementMode _movementMode;
@@ -149,6 +153,14 @@ namespace EyesInTheDark
             get { return _initializing || _active; }
         }
 
+        public void RequestHuntHandoff()
+        {
+            if (IsPassive)
+            {
+                _huntHandoffRequested = true;
+            }
+        }
+
         public bool CanReceiveEvents
         {
             get { return _initializing || _active; }
@@ -175,6 +187,7 @@ namespace EyesInTheDark
         }
 
         public string LastFailedProfileId { get; private set; }
+        public bool LastFailureRejectsProfile { get; private set; }
 
         public AmbientStalkerRuntime(
             ManualLogSource log,
@@ -192,6 +205,7 @@ namespace EyesInTheDark
             out string reason)
         {
             LastFailedProfileId = string.Empty;
+            LastFailureRejectsProfile = false;
             if (_initializing || _active)
             {
                 reason = "an ambient stalker already exists";
@@ -230,8 +244,10 @@ namespace EyesInTheDark
             LastFailedProfileId = profile.Id;
             try
             {
+                LastFailureRejectsProfile = true;
                 LocationTemplate template = ResolveTemplate(
                     profile);
+                LastFailureRejectsProfile = false;
                 Vector3 verified;
                 float verifiedDistance;
                 if (!TryVerifyOffscreenPosition(
@@ -266,7 +282,7 @@ namespace EyesInTheDark
                     return false;
                 }
 
-                _location.MarkedNotSaved = true;
+                TransientEncounterRuntime.Mark(_location);
                 _aggressionThreshold = selection.AggressionThreshold;
                 _initializing = true;
                 _initializationSeconds = 0f;
@@ -284,6 +300,7 @@ namespace EyesInTheDark
                 {
                     AmbientStalkerRuntimeEvent failure = _events.Dequeue();
                     LastFailedProfileId = failure.ProfileId;
+                    LastFailureRejectsProfile = failure.RejectsProfile;
                     reason = failure.Reason;
                     return false;
                 }
@@ -359,6 +376,10 @@ namespace EyesInTheDark
             }
 
             float distance = DistanceToHero(hero);
+            if (delta <= 0f)
+            {
+                return;
+            }
             if (_hostile)
             {
                 AdvanceHostile(
@@ -433,6 +454,10 @@ namespace EyesInTheDark
                 minimumDisappearDistanceMeters,
                 15f,
                 80f);
+            if (_huntHandoffRequested)
+            {
+                minimumDistance = Math.Min(minimumDistance, 25f);
+            }
             float offCameraRequired = Math.Max(
                 0.5f,
                 offCameraDisappearSeconds);
@@ -448,11 +473,13 @@ namespace EyesInTheDark
                 distance,
                 minimumDistance,
                 _wasSeen,
-                lifetimeExpired))
+                lifetimeExpired || _huntHandoffRequested))
             {
                 QueueEvent(
                     AmbientStalkerRuntimeEventKind.PassiveDespawned,
-                    witnessedDeparture
+                    _huntHandoffRequested
+                        ? "passive stalker yielded off-camera to a ready hunt"
+                        : witnessedDeparture
                         ? "passive stalker left continuously outside the camera"
                         : "unseen passive stalker lifetime elapsed off-camera",
                     distance);
@@ -503,6 +530,11 @@ namespace EyesInTheDark
             return _active
                 && npc != null
                 && ReferenceEquals(npc, _npc);
+        }
+
+        internal bool IsPassiveStalker(NpcElement npc)
+        {
+            return !_hostile && IsExactStalker(npc);
         }
 
         public void ConfirmKilled(NpcElement npc)
@@ -576,7 +608,8 @@ namespace EyesInTheDark
             if (npc == null)
             {
                 FailPlacement(
-                    "initialized stalker Location contained no NpcElement");
+                    "initialized stalker Location contained no NpcElement",
+                    true);
                 return;
             }
             try
@@ -691,9 +724,8 @@ namespace EyesInTheDark
             if (!_active
                 || _hostile
                 || damage == null
-                || !ReferenceEquals(
-                    damage.DamageDealerPure,
-                    Hero.Current))
+                || (!ReferenceEquals(damage.DamageDealerPure, Hero.Current)
+                    && !SummonOwnership.IsHeroOwned(damage.DamageDealerPure as NpcElement, Hero.Current)))
             {
                 return;
             }
@@ -770,8 +802,13 @@ namespace EyesInTheDark
                     pursued,
                     fleeComplete,
                     observeElapsed);
+            if (_huntHandoffRequested)
+            {
+                desired = AmbientMovementMode.Flee;
+            }
             if (_movementMode == AmbientMovementMode.Follow
-                && distance <= PassiveObserveDistanceMeters)
+                && distance <= PassiveObserveDistanceMeters
+                && !_huntHandoffRequested)
             {
                 desired = AmbientMovementMode.Observe;
             }
@@ -809,7 +846,9 @@ namespace EyesInTheDark
                 _fleeCount++;
                 QueueEvent(
                     AmbientStalkerRuntimeEventKind.Fled,
-                    "the Hero deliberately closed on the passive stalker; flee "
+                    (_huntHandoffRequested
+                        ? "the passive stalker is retreating for an official hunt; flee "
+                        : "the Hero deliberately closed on the passive stalker; flee ")
                     + _fleeCount,
                     distance);
             }
@@ -855,6 +894,7 @@ namespace EyesInTheDark
             float distance)
         {
             if (!HasExactHeroTarget(hero)
+                && !SummonOwnership.IsHeroOwned(_npc.GetCurrentTarget() as NpcElement, hero)
                 && _combatReassertions
                     < MaximumCombatReassertions)
             {
@@ -1198,12 +1238,13 @@ namespace EyesInTheDark
             return true;
         }
 
-        private void FailPlacement(string reason)
+        private void FailPlacement(string reason, bool rejectsProfile = false)
         {
             AmbientStalkerProfile failedProfile = _profile;
             string locationId = SafeLocationId(_location);
             float failedThreshold = _aggressionThreshold;
             LastFailedProfileId = ActiveProfileId;
+            LastFailureRejectsProfile = rejectsProfile;
             CleanupLiveLocation();
             ClearReferences();
             _events.Enqueue(new AmbientStalkerRuntimeEvent(
@@ -1213,7 +1254,8 @@ namespace EyesInTheDark
                 reason,
                 failedThreshold,
                 0f,
-                false));
+                false,
+                rejectsProfile: rejectsProfile));
         }
 
         private void QueueEvent(
@@ -1252,10 +1294,9 @@ namespace EyesInTheDark
             ReleasePassiveGuards();
             try
             {
-                if (_location != null
-                    && !_location.HasBeenDiscarded)
+                if (_location != null)
                 {
-                    _location.Discard();
+                    TransientEncounterRuntime.Discard(_location);
                 }
             }
             catch (Exception exception)
@@ -1332,6 +1373,7 @@ namespace EyesInTheDark
             _visibilitySeconds = 0f;
             _offscreenSeconds = 0f;
             _lifetimeSeconds = 0f;
+            _huntHandoffRequested = false;
             _maximumLifetimeSeconds = 0f;
             _movementSeconds = 0f;
             _observeSeconds = 0f;

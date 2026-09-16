@@ -1,7 +1,14 @@
-TargetVersion=1.4.4
-BaselineVersion=1.4.0
-The Extra Summon UI Vertical Offset now defaults to -10 at the authored 2560x1440 presentation and scales by screen height through the active HUD canvas, preserving nearly the same proportional spacing across resolutions and UI scales.
-
-The vanilla summon portraits now rise by one automatically measured resource-bar row while Eyes' standalone Wyrd Threat meter is visible, preventing overlap across HUD scales and layout changes. Their original position is restored whenever the meter hides or Glorious UI owns the active HUD layout. The adjustment is enabled by default, with an opt-out and an additional vertical fine-tuning control.
-
-Purple Wyrdness now defaults to three quarters of each configured world and boundary base color's saturation, reducing the overwhelming chroma while preserving Rec.709 linear-light luminance instead of HSV value. Exposure, configured brightness multipliers, the high-threat red target, Orange Wyrdness, and the independently configured HUD meter remain unchanged; the saturation control ranges from grayscale to the complete configured palette.
+TargetVersion=1.4.7
+BaselineVersion=1.4.5
+Eyes takes over new automatic Wyrdspawn waves during supported outdoor Wyrdnights. Ordinary world spawns, existing enemies, quests and the soul-progression stalker keep their native behavior.
+Regional creatures lead hunts and watcher encounters when appropriate for your level. Hunts favor varied lead enemies and regional companions; leftover budgets no longer produce repeated cheap Wyrdspirit encounters.
+Passive watchers allow hunt pressure to build, then retreat when a hunt is ready. The hunt waits for safe off-camera departure; visible or hostile creatures are never deleted to make room, including after interrupted rest.
+Unrelated combat preserves earned hunt pressure and gives eight active seconds of breathing room before a fresh warning. Failed placements receive two delayed retries; unsuitable terrain no longer blacklists valid creatures.
+Retuned all three presets' encounter budgets and pressure, making regional groups more affordable and companions more frequent in Watchful. Safe low-level solo encounters and elite opt-in remain.
+Config schema advances from 25 to 26 for the new encounter defaults. Untouched defaults adopt the new tuning; compatible customized values remain eligible for recovery as Custom.
+Transient hunters, stalkers, their native summoned descendants, and equipment they still own are excluded from saves. Loot transferred to the player retains normal saving.
+Player-owned summons can provoke passive stalkers and contribute to the shared combat-threat limit. Hunters retain legitimate fights against summons.
+Soul and Service 3.8.8 servants leave passive stalkers alone unless explicitly commanded to attack.
+Nearby guard assistance targets exact hunters, uses temporary unsaved relationships, and excludes story, presence, dialogue, shop and death-protected actors.
+Removed rooted Barnaclator from the pursuing-hunter roster.
+Eyes suspends threat, encounters, rest restrictions, world-clock changes and presentation during borrowed-character sequences, then resumes with activity grace.

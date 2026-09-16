@@ -39,9 +39,9 @@ using UnityEngine;
 [assembly: AssemblyDescription("A timescale-aware Wyrdnight threat and encounter overhaul")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Eyes in the Dark - Wyrdnight Overhaul")]
-[assembly: AssemblyVersion("1.4.4.0")]
-[assembly: AssemblyFileVersion("1.4.4.0")]
-[assembly: AssemblyInformationalVersion("1.4.4")]
+[assembly: AssemblyVersion("1.4.7.0")]
+[assembly: AssemblyFileVersion("1.4.7.0")]
+[assembly: AssemblyInformationalVersion("1.4.7")]
 
 namespace EyesInTheDark
 {
@@ -111,11 +111,11 @@ namespace EyesInTheDark
     [BepInDependency(
         "ks.tgfoa.grail-floating-text",
         BepInDependency.DependencyFlags.SoftDependency)]
-    public sealed class EyesInTheDarkPlugin : BaseUnityPlugin, IListenerOwner
+    public sealed partial class EyesInTheDarkPlugin : BaseUnityPlugin, IListenerOwner
     {
         public const string PluginGuid = "ks.tgfoa.eyes-in-the-dark";
         public const string PluginName = "Eyes in the Dark";
-        public const string PluginVersion = "1.4.4";
+        public const string PluginVersion = "1.4.7";
         private static readonly FieldInfo FireplaceRestControlField =
             AccessTools.Field(typeof(VFireplaceUI), "goToSleep");
         private static readonly PropertyInfo FireplaceRestButtonProperty =
@@ -127,7 +127,7 @@ namespace EyesInTheDark
         private const string GloriousUiPluginGuid =
             "ks.tgfoa.glorious-ui";
 
-        private const int ConfigSchemaVersion = 24;
+        private const int ConfigSchemaVersion = 26;
         private const int ConfigRecoveryBaselineSchema = 1;
         private static readonly Grailwright.Shared.ConfigRecoveryKeepCurrentDefaultRule[]
             ConfigRecoveryKeepCurrentDefaultRules =
@@ -217,18 +217,18 @@ namespace EyesInTheDark
         private const float DefaultInteriorDecayPerMinute = 1.0f;
         private const float DefaultLoadReconstructionAtDawn = 8.0f;
         private const float DefaultGraceSeconds = 15.0f;
-        private const float DefaultBaseDangerBudget = 30.0f;
+        private const float DefaultBaseDangerBudget = 52.0f;
         private const float DefaultLongNightBonusScale = 0.35f;
         private const float DefaultMaximumLongNightBonus = 0.75f;
-        private const float DefaultBaseHazardPerMinute = 0.01f;
-        private const float DefaultThreatHazardPerMinute = 0.42f;
-        private const float DefaultNightProgressHazardPerMinute = 0.08f;
+        private const float DefaultBaseHazardPerMinute = 0.07f;
+        private const float DefaultThreatHazardPerMinute = 0.60f;
+        private const float DefaultNightProgressHazardPerMinute = 0.14f;
         private const float DefaultMinimumHazardTarget = 0.85f;
         private const float DefaultMaximumHazardTarget = 1.15f;
         private const float DefaultWarningSeconds = 6.0f;
         private const float DefaultDangerCostMultiplier = 1.0f;
         private const int DefaultMaximumPackSize = 2;
-        private const float DefaultSidecarChance = 0.55f;
+        private const float DefaultSidecarChance = 0.75f;
         private const float DefaultHunterSpawnDistance = 35.0f;
         private const float DefaultGuardAssistRadius = 24.0f;
         private const int DefaultMaximumAssistingGuards = 4;
@@ -268,26 +268,26 @@ namespace EyesInTheDark
         private const float DefaultGftCooldownSeconds = 8.0f;
         private const float DefaultBattlecryResponseCooldownSeconds = 15.0f;
         private const float DefaultDiagnosticGftCooldownSeconds = 1.0f;
-        private const float DefaultMinimumWorldThreatBrightnessScale = 0.8f;
-        private const float DefaultMaximumWorldThreatBrightnessScale = 1.2f;
-        private const float DefaultWyrdnightBrightness = 1.0f;
-        private const float DefaultPurpleWyrdnessSaturation = 0.75f;
+        private const float DefaultMinimumWorldThreatBrightnessScale = 3.0f;
+        private const float DefaultMaximumWorldThreatBrightnessScale = 1.0f;
+        private const float DefaultWyrdnightBrightness = 0.75f;
+        private const float DefaultPurpleWyrdnessSaturation = 0.7f;
         private const float DefaultThreatVisualSmoothingSeconds = 2.0f;
         private const float DefaultThreatMeterBrightness = 1.0f;
         private const float DefaultMinimumThreatMeterBrightnessScale = 0.8f;
         private const float DefaultMaximumThreatMeterBrightnessScale = 1.2f;
         private const float DefaultSummonUiExtraOffsetY = -10f;
         private const float DefaultThreatMeterColorShift = 0.8f;
-        private const string DefaultWorldThreatTargetColor = "#FF3028";
+        private const string DefaultWorldThreatTargetColor = "#FF0000";
         private const float DefaultMaximumWorldThreatColorShift = 0.8f;
         private const string DefaultMoonSurfaceColor = "#3200FF";
         private const float DefaultMoonSurfaceTintStrength = 0.75f;
-        private const float DefaultMoonSurfaceIntensity = 2.0f;
+        private const float DefaultMoonSurfaceIntensity = 1.5f;
         private const string DefaultMoonCoronaColor = "#8000FF";
-        private const float DefaultMoonCoronaIntensity = 2.0f;
-        private const string DefaultMoonlightColor = "#7E47FF";
-        private const float DefaultMoonlightTintStrength = 0.9f;
-        private const string DefaultNightSkyAmbientColor = "#401C63";
+        private const float DefaultMoonCoronaIntensity = 1.5f;
+        private const string DefaultMoonlightColor = "#3F007F";
+        private const float DefaultMoonlightTintStrength = 1.0f;
+        private const string DefaultNightSkyAmbientColor = "#7133AF";
         private const float DefaultNightSkyAmbientTintStrength = 1.0f;
         private const string DefaultProtectionBubbleColor = "#B050FF";
         private const float DefaultProtectionBubbleIntensity = 1.0f;
@@ -475,6 +475,8 @@ namespace EyesInTheDark
         private IEventListener _killListener;
         private IEventListener _directPickupListener;
         private IEventListener _containerPickupListener;
+        private IEventListener _summonDamageListener;
+        private IEventListener _summonKillListener;
         private object _heroListenerEventSystem;
         private object _acquisitionListenerEventSystem;
         private float _nextHeroListenerRetryUnscaled;
@@ -590,7 +592,10 @@ namespace EyesInTheDark
 
         private void Update()
         {
+            Grailwright.Shared.BorrowedHeroContext.Update(false);
             RefreshFoaModManagerIfPending();
+            if (Grailwright.Shared.BorrowedHeroContext.IsActive)
+                return;
 
             float unscaledDelta = Time.unscaledDeltaTime;
             bool paused = Time.timeScale <= 0f;
@@ -718,6 +723,8 @@ namespace EyesInTheDark
 
         private void OnDestroy()
         {
+            NativeWyrdspawnControl.Release();
+            Grailwright.Shared.BorrowedHeroContext.Shutdown();
             _activeFireplaceView = null;
             Config.SettingChanged -= OnConfigSettingChanged;
             UnbindGftBuiltInEventClaims();
@@ -1421,6 +1428,8 @@ namespace EyesInTheDark
 
         private void OnDamageDealt(DamageOutcome outcome)
         {
+            if (!IsFeatureEnabled())
+                return;
             NpcElement target = outcome.TargetPure as NpcElement;
             bool applyProvocationThreat;
             string provocationReason;
@@ -1441,7 +1450,8 @@ namespace EyesInTheDark
             DamageOutcome outcome,
             string direction)
         {
-            if (!_threat.CanAcceptActivity
+            if (!IsFeatureEnabled() || !_threat.CanAcceptActivity
+                || float.IsNaN(outcome.FinalAmount) || float.IsInfinity(outcome.FinalAmount)
                 || outcome.FinalAmount < MeaningfulDamageMinimum)
             {
                 return;
@@ -1478,6 +1488,8 @@ namespace EyesInTheDark
 
         private void OnKill(DamageOutcome outcome)
         {
+            if (!IsFeatureEnabled())
+                return;
             NpcElement killedNpc = outcome.TargetPure as NpcElement;
             if (_hunterRuntime != null
                 && _hunterRuntime.IsOfficialHunter(killedNpc))
@@ -1694,6 +1706,8 @@ namespace EyesInTheDark
             {
                 _directPickupListener = null;
                 _containerPickupListener = null;
+                _summonDamageListener = null;
+                _summonKillListener = null;
                 _acquisitionListenerEventSystem = eventSystem;
                 _nextAcquisitionListenerRetryUnscaled = 0f;
                 _acquisitionListenerFailureLogged = false;
@@ -1701,7 +1715,9 @@ namespace EyesInTheDark
 
             if (eventSystem == null
                 || (_directPickupListener != null
-                    && _containerPickupListener != null))
+                    && _containerPickupListener != null
+                    && _summonDamageListener != null
+                    && _summonKillListener != null))
             {
                 return;
             }
@@ -1730,6 +1746,16 @@ namespace EyesInTheDark
                         this,
                         OnContainerItemPicked);
                 }
+                if (_summonDamageListener == null)
+                {
+                    _summonDamageListener = World.EventSystem.ListenTo(
+                        "*", HealthElement.Events.OnDamageDealt, this, OnSummonDamageDealt);
+                }
+                if (_summonKillListener == null)
+                {
+                    _summonKillListener = World.EventSystem.ListenTo(
+                        "*", HealthElement.Events.OnKill, this, OnSummonKill);
+                }
                 _nextAcquisitionListenerRetryUnscaled = 0f;
                 _acquisitionListenerFailureLogged = false;
             }
@@ -1757,12 +1783,16 @@ namespace EyesInTheDark
                     ref _directPickupListener);
                 World.EventSystem.TryDisposeListener(
                     ref _containerPickupListener);
+                World.EventSystem.TryDisposeListener(ref _summonDamageListener);
+                World.EventSystem.TryDisposeListener(ref _summonKillListener);
                 World.EventSystem.RemoveAllListenersOwnedBy(this, true);
             }
             else
             {
                 _directPickupListener = null;
                 _containerPickupListener = null;
+                _summonDamageListener = null;
+                _summonKillListener = null;
             }
             _trackedHero = null;
             _heroListenerEventSystem = null;
@@ -1995,10 +2025,17 @@ namespace EyesInTheDark
                     {
                         if (_stalkerRuntime.IsBusy)
                         {
-                            _stalkerRuntime.Cancel(
-                                "an interrupted rest committed an official hunt",
-                                true);
-                            ClearAmbientStalkerTracking();
+                            if (_stalkerRuntime.IsHostile)
+                            {
+                                _pendingRestHunt = false;
+                                return;
+                            }
+                            _stalkerRuntime.RequestHuntHandoff();
+                            AdvanceAmbientStalker(context, activeDelta, transient);
+                            if (_stalkerRuntime.IsBusy)
+                            {
+                                return;
+                            }
                         }
                         HuntTuning restHuntTuning = CurrentHuntTuning();
                         _huntDirector.ResetNight(restHuntTuning);
@@ -2135,6 +2172,7 @@ namespace EyesInTheDark
                     && _huntDirector.State
                         != DirectorState.ActiveHunt,
                 EncounterLaneBusy = _stalkerRuntime.IsBusy,
+                PassiveStalkerOwnsLane = _stalkerRuntime.IsPassive,
                 CanAdvance = activeDelta > 0f && !transient,
                 ActiveSeconds = activeDelta,
                 Threat = _threat.Value,
@@ -2142,9 +2180,17 @@ namespace EyesInTheDark
                 RemainingDangerBudget = _pacing.RemainingBudget
             };
             HuntTuning tuning = CurrentHuntTuning();
+            tuning.HunterDangerCost = _hunterCatalog.MinimumEligibleDangerCost(
+                CurrentHunterSelectionContext(hero, region));
             HuntDirective directive = _huntDirector.Tick(
                 frame,
                 tuning);
+            if (_huntDirector.WantsEncounterLane
+                && frame.IsValidWyrdNight && frame.IsExposed
+                && !frame.HeroInUnrelatedCombat && frame.CanAdvance)
+            {
+                _stalkerRuntime.RequestHuntHandoff();
+            }
             switch (directive.Kind)
             {
                 case HuntDirectiveKind.WarningCommitted:
@@ -2300,6 +2346,7 @@ namespace EyesInTheDark
                 OfficialEncounterLaneBusy =
                     _hunterRuntime.IsInitializing
                     || _hunterRuntime.IsActive
+                    || _huntDirector.WantsEncounterLane
                     || _huntDirector.State == DirectorState.Warning
                     || _huntDirector.State == DirectorState.ActiveHunt,
                 RuntimeBusy = _stalkerRuntime.IsBusy,
@@ -2385,8 +2432,11 @@ namespace EyesInTheDark
                     DefaultStalkerMaximumSpawnDistance),
                 out reason))
             {
-                _stalkerCatalog.RecordFailure(
-                    _stalkerRuntime.LastFailedProfileId);
+                if (_stalkerRuntime.LastFailureRejectsProfile)
+                {
+                    _stalkerCatalog.RecordFailure(
+                        _stalkerRuntime.LastFailedProfileId);
+                }
                 _pendingStalkerSelection = null;
                 _stalkerDirector.FailPlacement(
                     _threat.Value,
@@ -2469,8 +2519,10 @@ namespace EyesInTheDark
                         _pendingStalkerSelection = null;
                         break;
                     case AmbientStalkerRuntimeEventKind.PlacementFailed:
-                        _stalkerCatalog.RecordFailure(
-                            runtimeEvent.ProfileId);
+                        if (runtimeEvent.RejectsProfile)
+                        {
+                            _stalkerCatalog.RecordFailure(runtimeEvent.ProfileId);
+                        }
                         _stalkerDirector.FailPlacement(
                             _threat.Value,
                             CurrentAmbientStalkerTuning());
@@ -2616,20 +2668,15 @@ namespace EyesInTheDark
             _activeStalkerWasSighted = false;
         }
 
-        private void RequestOfficialHunterPlacement(
-            RuntimeContext context,
-            HuntTuning tuning)
+        private HunterSelectionContext CurrentHunterSelectionContext(
+            Hero hero, HuntRegion region)
         {
-            Hero hero = _trackedHero;
-            HuntRegion region = HuntRegionResolver.Resolve(
-                context.SceneName);
             int playerLevel = hero == null
                 || hero.HasBeenDiscarded
                 || hero.Level == null
                     ? 0
                     : Math.Max(0, hero.Level.ModifiedInt);
-            HunterSelectionContext selectionContext =
-                new HunterSelectionContext
+            return new HunterSelectionContext
                 {
                     Region = region,
                     PlayerLevel = playerLevel,
@@ -2647,6 +2694,17 @@ namespace EyesInTheDark
                         ? DefaultMaximumPackSize
                         : _maximumPackSize.Value
                 };
+        }
+
+        private void RequestOfficialHunterPlacement(
+            RuntimeContext context,
+            HuntTuning tuning)
+        {
+            Hero hero = _trackedHero;
+            HuntRegion region = HuntRegionResolver.Resolve(context.SceneName);
+            HunterSelectionContext selectionContext =
+                CurrentHunterSelectionContext(hero, region);
+            int playerLevel = selectionContext.PlayerLevel;
             HunterSelectionResult selection =
                 _hunterCatalog.Select(selectionContext);
             Logger.LogInfo(
@@ -2706,8 +2764,11 @@ namespace EyesInTheDark
                     DefaultHunterSpawnDistance),
                 out reason))
             {
-                _hunterCatalog.RecordFailure(
-                    _hunterRuntime.LastFailedProfileId);
+                if (_hunterRuntime.LastFailureRejectsProfile)
+                {
+                    _hunterCatalog.RecordFailure(
+                        _hunterRuntime.LastFailedProfileId);
+                }
                 _pendingHuntPlan = null;
                 _huntDirector.FailPlacement(tuning);
                 Logger.LogWarning(
@@ -2845,8 +2906,10 @@ namespace EyesInTheDark
                         _pendingHuntPlan = null;
                         break;
                     case HunterRuntimeEventKind.PlacementFailed:
-                        _hunterCatalog.RecordFailure(
-                            runtimeEvent.ProfileId);
+                        if (runtimeEvent.RejectsProfile)
+                        {
+                            _hunterCatalog.RecordFailure(runtimeEvent.ProfileId);
+                        }
                         _pendingHuntPlan = null;
                         _huntDirector.FailPlacement(tuning);
                         Logger.LogWarning(
@@ -3962,10 +4025,47 @@ namespace EyesInTheDark
         private void PatchGame()
         {
             _harmony = new Harmony(PluginGuid);
+            TransientEncounterRuntime.Patch(_harmony);
+            Grailwright.Shared.BorrowedHeroContext.Patch(_harmony, EnterBorrowedHero, LeaveBorrowedHero);
             PatchWyrdVisuals();
             PatchHeroHud();
             PatchGameplayLoad();
             PatchRest();
+            try
+            {
+                NativeWyrdspawnControl.Patch(
+                    _harmony, OwnsAutomaticNightEncounters, Logger);
+            }
+            catch (Exception exception)
+            {
+                NativeWyrdspawnControl.Release();
+                Logger.LogWarning("Native Wyrdspawn control unavailable; "
+                    + "native admission retained: "
+                    + exception.GetBaseException().Message);
+            }
+        }
+
+        private bool OwnsAutomaticNightEncounters()
+        {
+            if (!IsFeatureEnabled() || _hunterRuntime == null
+                || _stalkerRuntime == null)
+            {
+                return false;
+            }
+            // Sample at the native event, not the previous five-Hz frame.
+            // HeroWyrdNight's listener may run after the spawner's listener.
+            RuntimeContext context = SampleContext();
+            NightObservation observation = context.Observation;
+            HuntRegion region = HuntRegionResolver.Resolve(context.SceneName);
+            return observation.HasPlayableHero && observation.HeroAlive
+                && observation.SceneInitialized && observation.IsOutdoor
+                && observation.AllowsWyrdNight && observation.GameSaysNight
+                && !observation.IsPrologue && !observation.IsLoading
+                && !observation.IsTransitioning && !observation.IsTraveling
+                && region != HuntRegion.Unknown
+                && _hunterCatalog.MinimumEligibleDangerCost(
+                    CurrentHunterSelectionContext(Hero.Current, region))
+                        < float.MaxValue;
         }
 
         private void PatchWyrdVisuals()
@@ -4887,7 +4987,8 @@ namespace EyesInTheDark
 
         private bool IsFeatureEnabled()
         {
-            return _featureEnabled == null || _featureEnabled.Value;
+            return !Grailwright.Shared.BorrowedHeroContext.IsActive
+                && (_featureEnabled == null || _featureEnabled.Value);
         }
 
         private ThreatTuning CurrentThreatTuning()
@@ -5142,12 +5243,12 @@ namespace EyesInTheDark
                         _combatThreatPerWindow.Value = 1.5f;
                         _wyrdKillThreat.Value = 3f;
                         _corpseDrainThreatAtAverageQuality.Value = 6f;
-                        _baseDangerBudget.Value = 22f;
+                        _baseDangerBudget.Value = 36f;
                         _longNightBonusScale.Value = 0.25f;
                         _maximumLongNightBonus.Value = 0.5f;
-                        _baseHazardPerMinute.Value = 0.005f;
-                        _threatHazardPerMinute.Value = 0.28f;
-                        _nightProgressHazardPerMinute.Value = 0.05f;
+                        _baseHazardPerMinute.Value = 0.025f;
+                        _threatHazardPerMinute.Value = 0.35f;
+                        _nightProgressHazardPerMinute.Value = 0.08f;
                         _minimumHazardTarget.Value = 1.05f;
                         _maximumHazardTarget.Value = 1.35f;
                         _warningSeconds.Value = 8f;
@@ -5225,12 +5326,12 @@ namespace EyesInTheDark
                         _combatThreatPerWindow.Value = 3f;
                         _wyrdKillThreat.Value = 7f;
                         _corpseDrainThreatAtAverageQuality.Value = 11f;
-                        _baseDangerBudget.Value = 42f;
+                        _baseDangerBudget.Value = 72f;
                         _longNightBonusScale.Value = 0.45f;
                         _maximumLongNightBonus.Value = 1f;
-                        _baseHazardPerMinute.Value = 0.02f;
-                        _threatHazardPerMinute.Value = 0.58f;
-                        _nightProgressHazardPerMinute.Value = 0.12f;
+                        _baseHazardPerMinute.Value = 0.10f;
+                        _threatHazardPerMinute.Value = 0.80f;
+                        _nightProgressHazardPerMinute.Value = 0.18f;
                         _minimumHazardTarget.Value = 0.7f;
                         _maximumHazardTarget.Value = 0.95f;
                         _warningSeconds.Value = 4f;
@@ -5760,7 +5861,7 @@ namespace EyesInTheDark
                 "FailedPlacementRecoverySeconds",
                 DefaultFailedPlacementRecoverySeconds,
                 UiDescription(
-                    "Short active real-time retry protection after an invalid or failed placement. No danger budget is spent.",
+                    "Base active real-time delay after a failed placement. The first two retries preserve the hunt opportunity and wait one then two times this value. A third failure waits three times this value and starts fresh. No encounter budget is spent.",
                     "Preset - Stalkers and Recovery", "Failed Placement Recovery (Seconds)", 14, 80,
                     new AcceptableValueRange<float>(5f, 180f)));
 
@@ -5936,7 +6037,7 @@ namespace EyesInTheDark
                 "MaximumThreatMeterBrightnessScale",
                 DefaultMaximumThreatMeterBrightnessScale,
                 UiDescription(
-                    "Additional meter brightness multiplier at 100 Wyrd Threat. This affects only the HUD meter.",
+                    "Additional meter brightness multiplier at 100 Wyrd Threat. Defaults make the meter brighten as threat rises while the world grows darker. This affects only the HUD meter.",
                     "HUD - Threat Meter", "Meter Brightness at Maximum Threat", 70, 100,
                     new AcceptableValueRange<float>(0f, 3f)));
             _showExactThreat = Config.Bind(
@@ -6200,7 +6301,7 @@ namespace EyesInTheDark
                 "WyrdnightBrightness",
                 DefaultWyrdnightBrightness,
                 UiDescription(
-                    "Palette-aware Wyrdnight exposure brightness. At 1.0, Purple Wyrdness applies a 1.75 exposure multiplier plus 0.35 EV, while Orange Wyrdness leaves the game's native exposure unchanged. Other values scale the active palette's targets proportionally. The effect follows the natural presentation fade and remains independent of threat.",
+                    "Palette-aware Wyrdnight exposure brightness, defaulting to 0.75. At 1.0, Purple Wyrdness applies a 1.75 exposure multiplier plus 0.35 EV, while Orange Wyrdness leaves the game's native exposure unchanged. Other values scale the active palette's targets proportionally. The effect follows the natural presentation fade and remains independent of threat.",
                     "Wyrdnight Appearance",
                     "Wyrdnight Brightness",
                     90,
@@ -6211,7 +6312,7 @@ namespace EyesInTheDark
                 "PurpleWyrdnessSaturation",
                 DefaultPurpleWyrdnessSaturation,
                 UiDescription(
-                    "Saturation multiplier for Purple Wyrdness world colors before threat shifts them toward red. 0 is grayscale, 0.75 removes one quarter of the configured saturation, and 1 preserves the configured colors. Desaturation preserves Rec.709 linear-light luminance; exposure, Orange Wyrdness, and the independently configured HUD meter are unchanged.",
+                    "Saturation multiplier for Purple Wyrdness world colors before threat shifts them toward red. 0 is grayscale, the default 0.7 removes 30 percent of the configured saturation, and 1 preserves the configured colors. Desaturation preserves Rec.709 linear-light luminance; exposure, Orange Wyrdness, and the independently configured HUD meter are unchanged.",
                     "Wyrdnight Appearance",
                     "Purple Wyrdness Saturation",
                     90,
@@ -6233,7 +6334,7 @@ namespace EyesInTheDark
                 "MinimumWorldThreatBrightnessScale",
                 DefaultMinimumWorldThreatBrightnessScale,
                 UiDescription(
-                    "Brightness and effect-strength multiplier for the moon, moonlight, protection bubble, Wyrd boundary, and Wyrdnight sky at zero Wyrd Threat. This does not affect the HUD meter.",
+                    "Brightness and effect-strength multiplier for the moon, moonlight, protection bubble, Wyrd boundary, and Wyrdnight sky at zero Wyrd Threat. Defaults fall from 3 at zero threat to 1 at maximum threat, darkening the world as danger rises. This does not affect the HUD meter.",
                     "Wyrdnight Appearance",
                     "World Brightness at No Threat",
                     90,
@@ -6244,7 +6345,7 @@ namespace EyesInTheDark
                 "MaximumWorldThreatBrightnessScale",
                 DefaultMaximumWorldThreatBrightnessScale,
                 UiDescription(
-                    "Brightness and effect-strength multiplier for world Wyrdnight visuals at 100 Wyrd Threat. This does not affect the HUD meter.",
+                    "Brightness and effect-strength multiplier for world Wyrdnight visuals at 100 Wyrd Threat. The default 1 is darker than the zero-threat default 3; the threat meter independently grows brighter as danger rises.",
                     "Wyrdnight Appearance",
                     "World Brightness at Maximum Threat",
                     90,

@@ -405,7 +405,7 @@ Add-Type -TypeDefinition $source -Language CSharp
 foreach ($required in @(
     "BaseLocationSpawner.VerifyPosition",
     "HasConnectedPath(",
-    "MarkedNotSaved = true",
+    "TransientEncounterRuntime.Mark(_location)",
     "IsLocationVisible(",
     "GetComponentsInChildren<Renderer>",
     "private Renderer[] _renderers",
@@ -419,6 +419,11 @@ foreach ($required in @(
     "FleeRearmSeconds",
     "PassiveObserveDistanceMeters",
     "AmbientStalkerEscalationCause.ClosePursuit",
+    "RequestHuntHandoff()",
+    "_huntHandoffRequested",
+    "minimumDistance = Math.Min(minimumDistance, 25f)",
+    "lifetimeExpired || _huntHandoffRequested",
+    "desired = AmbientMovementMode.Flee",
     "BlockEnterCombatMarker",
     "HideEnemyFromPlayer",
     "HealthElement.Events.BeforeDamageTaken",
@@ -450,7 +455,10 @@ foreach ($forbidden in @(
 
 foreach ($required in @(
     "EncounterLaneBusy = _stalkerRuntime.IsBusy",
+    "PassiveStalkerOwnsLane = _stalkerRuntime.IsPassive",
     "OfficialEncounterLaneBusy =",
+    "_huntDirector.WantsEncounterLane",
+    "_stalkerRuntime.RequestHuntHandoff();",
     "TryProvoke(",
     "ThreatChangeCause.StalkerProvoked",
     "huntBudgetSpent=0",
@@ -465,6 +473,8 @@ foreach ($required in @(
 
 foreach ($required in @(
     "EncounterLaneBusy",
+    "PassiveStalkerOwnsLane",
+    "WantsEncounterLane",
     "ambient stalker lane busy")) {
     if (!$huntSource.Contains($required)) {
         throw "Official director exclusivity is missing token: $required"
@@ -485,8 +495,8 @@ foreach ($required in @(
 if (!$threatSource.Contains("StalkerProvoked")) {
     throw "Threat causes do not include StalkerProvoked"
 }
-if (!$pluginSource.Contains("private const int ConfigSchemaVersion = 24;")) {
-    throw "Eyes config schema is not at the clock-and-config UX reset boundary"
+if (!$pluginSource.Contains("private const int ConfigSchemaVersion = 26;")) {
+    throw "Eyes config schema is not at the encounter-improvement boundary"
 }
 foreach ($required in @(
     '"5. Ambient Stalkers"',

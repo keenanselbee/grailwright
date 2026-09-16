@@ -15,10 +15,10 @@ namespace EyesInTheDark
 {
     internal sealed class ThreatMeterController
     {
-        public const string DefaultPurpleColorText = "#8032FF";
-        public const string DefaultOrangeColorText = "#FFB87A";
-        public const string DefaultPurpleRedColorText = "#FF3028";
-        public const string DefaultOrangeRedColorText = "#FF3028";
+        public const string DefaultPurpleColorText = "#1F003F";
+        public const string DefaultOrangeColorText = "#3F1F00";
+        public const string DefaultPurpleRedColorText = "#3C0000";
+        public const string DefaultOrangeRedColorText = "#3C0000";
         private const float ReferenceScreenHeight = 1440f;
         private const float BrightnessScale = 3.0f;
         private const string AnimatedBarShaderName =

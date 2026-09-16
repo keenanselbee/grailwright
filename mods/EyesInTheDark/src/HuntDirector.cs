@@ -45,6 +45,7 @@ namespace EyesInTheDark
         public bool IsProtected;
         public bool HeroInUnrelatedCombat;
         public bool EncounterLaneBusy;
+        public bool PassiveStalkerOwnsLane;
         public bool CanAdvance;
         public float ActiveSeconds;
         public float Threat;
@@ -82,6 +83,18 @@ namespace EyesInTheDark
     {
         private readonly Random _random;
         private bool _placementRequested;
+        private int _placementFailures;
+        private float _combatGraceSeconds;
+
+        public bool WantsEncounterLane
+        {
+            get
+            {
+                return State == DirectorState.Roaming
+                    && HazardTarget > 0f
+                    && HazardPressure >= HazardTarget;
+            }
+        }
 
         public DirectorState State { get; private set; }
         public float HazardPressure { get; private set; }
@@ -108,6 +121,15 @@ namespace EyesInTheDark
             float activeSeconds = frame.CanAdvance
                 ? FiniteNonNegative(frame.ActiveSeconds)
                 : 0f;
+            if (frame.HeroInUnrelatedCombat)
+            {
+                _combatGraceSeconds = 8f;
+            }
+            else if (activeSeconds > 0f)
+            {
+                _combatGraceSeconds = Math.Max(
+                    0f, _combatGraceSeconds - activeSeconds);
+            }
             if (State == DirectorState.Recovery)
             {
                 if (activeSeconds <= 0f)
@@ -132,13 +154,17 @@ namespace EyesInTheDark
                     "recovery elapsed");
             }
 
-            bool eligible = frame.IsValidWyrdNight
+            bool environmentEligible = frame.IsValidWyrdNight
                 && frame.IsExposed
                 && !frame.IsProtected
-                && !frame.HeroInUnrelatedCombat
-                && !frame.EncounterLaneBusy
                 && frame.RemainingDangerBudget
                     >= FiniteNonNegative(tuning.HunterDangerCost);
+            bool pressureEligible = environmentEligible
+                && !frame.HeroInUnrelatedCombat
+                && _combatGraceSeconds <= 0f
+                && (!frame.EncounterLaneBusy
+                    || frame.PassiveStalkerOwnsLane);
+            bool eligible = pressureEligible && !frame.EncounterLaneBusy;
 
             if (State == DirectorState.Warning)
             {
@@ -148,10 +174,15 @@ namespace EyesInTheDark
                     State = DirectorState.Roaming;
                     _placementRequested = false;
                     WarningRemainingSeconds = 0f;
-                    HazardPressure = Math.Min(
-                        HazardPressure,
-                        HazardTarget * 0.5f);
-                    ResetTarget(tuning);
+                    // A temporary fight or watcher must not erase an earned
+                    // opportunity. Returning to safety still softens pressure.
+                    if (!environmentEligible)
+                    {
+                        HazardPressure = Math.Min(
+                            HazardPressure,
+                            HazardTarget * 0.5f);
+                        ResetTarget(tuning);
+                    }
                     return Result(
                         HuntDirectiveKind.WarningCancelled,
                         previous,
@@ -176,7 +207,7 @@ namespace EyesInTheDark
                 return None();
             }
 
-            if (!eligible || activeSeconds <= 0f)
+            if (!pressureEligible || activeSeconds <= 0f)
             {
                 return None();
             }
@@ -190,8 +221,10 @@ namespace EyesInTheDark
                 + FiniteNonNegative(
                     tuning.NightProgressHazardPerMinute)
                     * progress;
-            HazardPressure += perMinute * activeSeconds / 60f;
-            if (HazardPressure < HazardTarget)
+            HazardPressure = Math.Min(
+                HazardTarget,
+                HazardPressure + perMinute * activeSeconds / 60f);
+            if (HazardPressure < HazardTarget || !eligible)
             {
                 return None();
             }
@@ -210,6 +243,7 @@ namespace EyesInTheDark
 
         public void ConfirmPlacement()
         {
+            _placementFailures = 0;
             State = DirectorState.ActiveHunt;
             WarningRemainingSeconds = 0f;
             _placementRequested = false;
@@ -217,20 +251,29 @@ namespace EyesInTheDark
 
         public void FailPlacement(HuntTuning tuning)
         {
+            _placementFailures++;
             State = DirectorState.Recovery;
-            HazardPressure = 0f;
+            // Two bounded retries retain the opportunity. Repeated failure
+            // yields a fresh cycle instead of hammering unsuitable terrain.
+            HazardPressure = _placementFailures < 3 ? HazardTarget : 0f;
             WarningRemainingSeconds = 0f;
-            RecoveryRemainingSeconds = FiniteNonNegative(
-                tuning.FailedPlacementRecoverySeconds);
+            RecoveryRemainingSeconds = Math.Max(5f, FiniteNonNegative(
+                tuning.FailedPlacementRecoverySeconds))
+                    * Math.Min(3, _placementFailures);
             LastResolution = HuntResolution.PlacementFailed;
             _placementRequested = false;
-            ResetTarget(tuning);
+            if (_placementFailures >= 3)
+            {
+                _placementFailures = 0;
+                ResetTarget(tuning);
+            }
         }
 
         public void Resolve(
             HuntResolution resolution,
             HuntTuning tuning)
         {
+            _placementFailures = 0;
             HazardPressure = 0f;
             WarningRemainingSeconds = 0f;
             _placementRequested = false;
@@ -259,6 +302,8 @@ namespace EyesInTheDark
 
         public void ResetNight(HuntTuning tuning)
         {
+            _placementFailures = 0;
+            _combatGraceSeconds = 0f;
             State = DirectorState.Roaming;
             HazardPressure = 0f;
             WarningRemainingSeconds = 0f;

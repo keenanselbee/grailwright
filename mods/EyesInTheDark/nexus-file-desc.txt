@@ -1,1 +1,1 @@
-Makes Wyrdnights respond to player activity through timed darkness, regional pursuit, safe-rest rules, and escalating presentation.
+Every night holds its breath. Draw the Wyrd's attention and the darkness deepens, the night lingers, and something begins to follow.

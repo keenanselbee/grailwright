@@ -1,15 +1,16 @@
-# Eyes in the Dark 1.4.4 in-game matrix
+# Eyes in the Dark 1.4.7 in-game matrix
 
 Candidate:
 
-- Eyes in the Dark `1.4.4`
-- Blood Magic Expansion `2.8.7` when the corpse-drain cases call for it
+- Eyes in the Dark `1.4.7`
+- Blood Magic Expansion `3.2.9` when the corpse-drain cases call for it
 - Battlecry Voice Tuner `1.1.4` when the battlecry cases call for it
 - Glorious UI `1.7.6` when the integration case calls for it
-- Grail Floating Text `2.5.7` when the notification case calls for it
+- Grail Floating Text `2.7.0` when the notification case calls for it
+- Soul and Service `3.8.8`, Steel and Bone `4.5.3`, and Enemy Respawn Control `2.2.2` for combined cases
 - Tainted Grail Mono patch `1.25`
 
-Run the release smoke gate first against the staged `1.4.4` candidate. Keep
+Run the release smoke gate first against the staged `1.4.7` candidate. Keep
 Wyrd Hunt,
 Custom Timescale, and KS Wyrd Hunt Addon absent except for isolated
 incompatibility-notice cases.
@@ -40,6 +41,16 @@ matrix remains below for deeper feature and soak coverage.
 | S12 | E8, E10, H2 | Failed placement, resolved hunt, and final log review | Pending |
 | S13 | E26-E29 | Guard assistance eligibility, range, cap, sidecars, and reacquisition | Pending |
 | S14 | B13, B41-B42, D4 | Applied gameplay presets, Custom edits, manager refresh, persistence, and scope | Pending |
+| S15 | B58-B59 | New visual defaults: darker world, brighter meter, and preserved custom settings | Pending |
+| S16 | I1-I2 | Disposable-save quickload and cold restart with equipped hunters, sidecars, retained corpses and transferred loot | Pending |
+| S17 | I3 | Tidewraith child initialization, owner death and forced cleanup with save/load | Pending |
+| S18 | I4-I5 | SAS passive targeting, deliberate Attack, descendants, shared combat cap and summon tanking | Pending |
+| S19 | I6 | Quest-adjacent guards retain original relationships, story and save state after assistance | Pending |
+| S20 | I7 | All borrowed-character sequences, death/retry, same-Hero restoration and no clock catch-up | Pending |
+| S21 | I8 | Combined SAS/BME corpse rituals and corpse-retention settings | Pending |
+| S22 | I9 | Combined summon HUD, Glorious and GFT rebuild/disable/re-enable | Pending |
+| S23 | I10 | Representative Watchful nights with Steel and Bone and Enemy Respawn Control | Pending |
+| S24 | E30-E36, F21 | Regional variety, native automatic-spawn ownership, watcher handoff, recovery and schema-26 tuning | Pending |
 
 ## Extended matrix
 
@@ -74,7 +85,7 @@ matrix remains below for deeper feature and soak coverage.
 | B15 | Apply Cursed Night, then target and repeatedly use an exposed bed or fireplace during an active outdoor Wyrdnight; also trigger an upgraded-bonfire action refresh | REST uses the game's greyed-out, inactive presentation before and after refresh; the clock never opens and Eyes queues no warning message | Pending |
 | B16 | During an active Wyrdnight, rest at a fueled protective point | Rest proceeds using the native safe-rest and interruption checks; if nothing interrupts it, the Hero may sleep through the Wyrdnight | Pending |
 | B17 | Start from a schema-12 config with the old untouched false unprotected-rest default and genuine customized gameplay, HUD, and sky values | A beside-config backup is created; the current schema adopts the true Watchful rest default and palette-preserving brightness behavior while restoring compatible durable values | Pending |
-| B18 | Purple palette at 0, 50, and 100 threat; compare Purple Wyrdness Saturation at 0, 0.75, and 1 | Moon surface, corona, moonlight, sky, bubble, and boundary move from grayscale through three-quarter configured saturation to full configured saturation while preserving Rec.709 linear-light luminance and exposure; red-shifted world layers still approach the unchanged threat-red target, and the independently configured meter is unaffected | Pending |
+| B18 | Purple palette at 0, 50, and 100 threat; compare Purple Wyrdness Saturation at 0, 0.7, and 1 | Moon surface, corona, moonlight, sky, bubble, and boundary move from grayscale through 70 percent configured saturation to full configured saturation while preserving Rec.709 linear-light luminance and exposure; red-shifted world layers still approach the unchanged threat-red target, and the independently configured meter is unaffected | Pending |
 | B19 | Observe NightSkyAmbientColor at 0, 50, and 100 threat | The complete visible sky retains its configured tint strength and selected purple hue while the tinted color brightness follows the shared scale; original sky emission, fog, clouds, terrain lighting, and reflections are not directly changed | Pending |
 | B25 | Compare the same scene with Light Control enabled and disabled | EITD retains visible-sky tint ownership; Light Control independently changes intensity and volumetrics, runs before Eyes for shared exposure paths, and neither mod fights over _SkyTint | Pending |
 | B20 | Orange Wyrdness palette at low threat in each open-world region; change Purple Wyrdness Saturation from 0 to 1 | Moon, corona, moonlight, sky, bubble, and boundary derive their base hue from that region's original game values rather than using a hard-coded orange, and the Purple-only saturation control changes nothing | Pending |
@@ -86,7 +97,7 @@ matrix remains below for deeper feature and soak coverage.
 | B27 | Pause halfway through a natural presentation transition, then resume | The visual blend freezes while paused and completes over the remaining active real time without a visible jump | Pending |
 | B28 | Load between scenes, enter an interior, disable Eyes, and set transition duration to 0 in isolated checks | Short loads hold the last confirmed presentation; confirmed interiors/disablement restore immediately; zero duration snaps at the natural phase boundary without stale materials or ownership | Pending |
 | B29 | During active Cursed Wyrdnight exposure, compare Show Wyrdnight Rest Availability enabled and disabled at the same unprotected fireplace | Enabled greys out REST; disabled leaves the native button state; neither setting changes the final accepted-rest guard or interruption policy | Pending |
-| B30 | Install Glorious UI 1.7.6 with Eyes 1.4.4 and use mouse, keyboard, and controller in its Sensible Rest Menu | Glorious alone rotates and labels the clock, Eyes alone updates Wyrdnight REST-button availability, and all input and gameplay rules remain aligned | Pending |
+| B30 | Install Glorious UI 1.7.6 with Eyes 1.4.7 and use mouse, keyboard, and controller in its Sensible Rest Menu | Glorious alone rotates and labels the clock, Eyes alone updates Wyrdnight REST-button availability, and all input and gameplay rules remain aligned | Pending |
 | B31 | Disable Glorious UI's Sensible Rest Menu while Eyes remains enabled | The native clock layout and time text return while Eyes continues to show Wyrdnight REST-button availability | Pending |
 | B32 | Use an exposed rest point during active Watchful Night | REST remains available if the game otherwise permits it; native interruption is checked first and Eyes then applies 45-to-75-percent threat-scaled cumulative risk | Pending |
 | B33 | Load directly into an exterior Wyrdnight from the title screen and through a same-night fast travel | The first visible rendered frame retains/applies the Wyrdnight palette without a brighter vanilla flash; no stale purple survives a confirmed daylight or interior destination | Pending |
@@ -115,6 +126,8 @@ matrix remains below for deeper feature and soak coverage.
 | B55 | Start from a schema-17 config with customized world ThreatRedColor, meter base colors and brightness values, plus unrelated durable customizations | A beside-config backup is created; schema 18 preserves the customized world red and compatible meter settings, creates both palette-specific meter red targets at #FF3028, and keeps unrelated compatible values | Pending |
 | B56 | Start from a schema-18 config with customized shared visual scales, world target and shift, plus compatible palette and gameplay settings | A beside-config backup is created; schema 19 creates the explicitly named world controls and independent meter response controls at their current defaults, while compatible same-name palette, gameplay, and HUD settings remain preserved | Pending |
 | B57 | Start from a schema-19 config with EnableWyrdnightVisuals disabled and compatible meter customizations | A beside-config backup is created; schema 20 preserves the world-toggle choice and compatible meter settings, while the meter remains independently threat-reactive | Pending |
+| B58 | Use fresh defaults in Purple and Orange Wyrdness; compare 0, 50, and 100 threat, then lower threat again | World brightness scales through 3, 2, and 1 while meter brightness scales through 0.8, 1, and 1.2; the scene darkens as the meter brightens, world red shift excludes sky hue, and lowering threat reverses the response with existing world smoothing | Pending |
+| B59 | Load schema-24 configs with untouched visual defaults and, separately, customized visual and gameplay settings | A beside-config backup is created; schema 25 adopts all 14 new visual defaults only where old values were untouched, preserves compatible customizations, and leaves diagnostic overrides disabled | Pending |
 
 ## C. Threat inputs and anti-spam behavior
 
@@ -165,11 +178,11 @@ matrix remains below for deeper feature and soak coverage.
 | --- | --- | --- | --- |
 | E1 | Level 1 in Horns of the South | Eligible pool contains only Wyrdspirit and pack size is one | Pending |
 | E2 | Horns at levels 4, 5, 6, 7, 8, 10, 15, and 20; inspect diagnostics | Native low-tier monsters and undead enter gradually; Sharg remains filtered unless elites are enabled above 75 threat; Ogre remains solo | Pending |
-| E3 | Cuanacht at levels 15, 16, 20, 26, and 30 | Native monster, undead, Lost Knight, Slugholder, Ogre, Sharg, Barnaclator, and Nuckelavee gates and placement match the catalog | Pending |
+| E3 | Cuanacht at levels 15, 16, 20, 26, and 30 | Native monster, undead, Lost Knight, Slugholder, Ogre, Sharg and Nuckelavee gates and placement match the catalog; rooted Barnaclator is never selected | Pending |
 | E4 | Watchful, level 8+, high threat, sufficient budget | A two-member allowed composition can occur; sidecar is not stronger than primary | Pending |
 | E5 | Cursed, level 15+, high threat, sufficient budget | A three-member Wyrdspirit cluster can occur without exceeding cost or copy caps | Pending |
 | E6 | Reduce remaining budget near a profile/composition cost | Ineligible members are filtered; the final plan never overspends | Pending |
-| E7 | Lose exposure, enter protection, or start unrelated combat during warning | Warning cancels, retains at most half pressure, and spends zero budget | Pending |
+| E7 | Lose exposure, enter protection, or start unrelated combat during warning | Warning cancels without spending budget; environmental loss retains at most half pressure, combat retains earned pressure and requires eight active seconds plus a fresh warning after combat | Pending |
 | E8 | Cause an invalid or failed member placement | Entire volatile composition is discarded, cost is zero, and retry recovery begins | Pending |
 | E9 | Kill a primary while a sidecar survives | Official hunt resolves; surviving sidecar remains an ordinary enemy and no director lock remains | Pending |
 | E10 | Watchful: kill the exact official primary | Threat relief is 35 and recovery is 90 active seconds; corpse may remain | Pending |
@@ -192,6 +205,13 @@ matrix remains below for deeper feature and soak coverage.
 | E27 | Repeat beside unique, quest, story, tutorial, interaction, and bodyguard actors, then disable guard assistance | Special actors never join through Eyes; disabling the feature stops new assistance without altering factions or existing native combat | Pending |
 | E28 | Let an official hunter switch from the Hero to an assisting guard | Eyes does not force that hunter back onto the Hero, while unassisted disengaged hunters retain the normal limited Hero reacquisition behavior | Pending |
 | E29 | Keep an eligible guard within 24 meters of the Hero while the exact hunter remains more than 24 meters from that guard, then move the pair within range | No assistance is requested while the pair is out of range; the guard may join on a later scan only after both radius requirements are met | Pending |
+| E30 | Observe a natural dusk at eligible cleared world spawners, then repeat with Eyes disabled | Only new automatic Wyrdspawn admission is suppressed under Eyes ownership; ordinary enemies, existing actors and the progression stalker remain native; disabling restores future native admission | Pending |
+| E31 | Run representative Watchful nights in each region at and above roster level floors | Regional leads and companions appear with varied successive primaries, safe solo starts, no elite leakage and no budget overspend | Pending |
+| E32 | Trigger placement failure on unsuitable terrain, move to suitable terrain and wait | Two delayed retries preserve the opportunity; a third failure clears pressure with longer recovery; valid templates are not session-blacklisted for terrain | Pending |
+| E33 | Reach a residual budget below the cheapest eligible regional profile | No repeated cheap universal hunt fills the remainder; genuinely low-level fallback still works | Pending |
+| E34 | Pause during combat grace, watcher retreat and retry recovery; resume | No timer catch-up, paused handoff cleanup, overlapping hostile encounter or skipped warning | Pending |
+| E35 | Upgrade a default schema-25 config and one with customized gameplay settings | Schema 26 adopts new untouched budget/pressure/companion defaults, preserves safe customized values as Custom and applies each named preset completely | Pending |
+| E36 | Load and travel into an outdoor night, then repeat while Eyes is disabled and during a borrowed-character sequence | Loading, travel and borrowed ownership retain native admission. Stable supported play resumes Eyes ownership; actors already created remain native, and skipped nightfall events are not replayed | Pending |
 
 ## F. Ambient stalker lifecycle
 
@@ -212,11 +232,12 @@ matrix remains below for deeper feature and soak coverage.
 | F13 | Continue damaging the same provoked stalker, then attack a separate stalker that became hostile from threat | Provocation threat is not added again and is never awarded after natural escalation; ordinary combat and eligible Wyrd-kill threat still follow their normal rules | Pending |
 | F14 | Look away while the passive stalker is nearby, then while at least 65 m away for 2.5 seconds | Nearby actor remains; distant continuously off-camera actor may vanish. Looking back resets the timer | Pending |
 | F15 | Run more than 100 m from a hostile stalker and wait | Eyes does not discard it or release the encounter lane because of distance | Pending |
-| F16 | Attempt an official warning while passive/hostile stalker is owned, then attempt a stalker during warning/active hunt | Only one lane advances; the blocked lane spends no budget and emits no duplicate encounter | Pending |
+| F16 | Accumulate official pressure while a passive/hostile stalker is owned, then attempt a stalker while an official hunt is ready/warning/active | Passive ownership permits pressure only; readiness requests safe retreat and prevents a new watcher; hostile ownership still blocks new hunts and no placement overlaps | Pending |
 | F17 | Trigger interior, dawn, gameplay load, death, and exterior scene change with a stalker in separate runs | Exact volatile Location cleans safely; no save persistence, stale listener, movement override, or lane lock remains | Pending |
-| F18 | Force one ambient template to fail placement three times | No budget is spent; that exact profile is rejected for the session and empty pools fail closed | Pending |
+| F18 | Force three missing-template or missing-NPC failures, then repeat with terrain/camera failures | Only genuine template failures reject the profile for the session; terrain/camera failures do not remove valid roster entries | Pending |
 | F19 | Pursue a fleeing stalker but remain beyond 8 m, then close to exactly 8 m | It continues native Flee outside the defensive boundary, then turns hostile at the boundary with exact-Hero acquisition and no attack-only provocation threat | Pending |
 | F20 | Let a stalker follow, complete a flee, and continue moving around it | It returns to Observe around the 20 m buffer and cannot begin another flee episode for five active seconds; diagnostics do not repeat a flee transition continuously | Pending |
+| F21 | Let a hunt become ready behind a watcher; look away after it retreats, repeat while watching continuously and after interrupted rest | Off-camera clearance of at least the smaller of configured distance and 25 m permits handoff. Ordinary hunts give a fresh warning; interrupted rest retains its existing wake-up hunt flow. Visible or hostile actors are never deleted to make room | Pending |
 
 ## G. GFT atmosphere and diagnostics
 
@@ -248,12 +269,33 @@ matrix remains below for deeper feature and soak coverage.
 | --- | --- | --- | --- |
 | H1 | Complete a 12-minute maximum-threat night with Diagnostics off | No repeated exceptions, per-poll log spam, duplicate meter, uninterrupted chain of hunts, or ambient/official lane overlap | Pending |
 | H2 | Review the full session log | No startup, placement, transition, ambient listener, movement, HUD, boundary, or GFT exception loop; every spent cost has a confirmed official composition | Pending |
-| H3 | Inspect the staged archive and live candidate version | One top-level folder; only DLL, README, and changelog; assembly reports `1.4.4.0`; no standalone Purple Moon Test package or config remains | Pending |
+| H3 | Inspect the staged archive and live candidate version | One top-level folder; only DLL, README, and changelog; assembly reports `1.4.7.0`; no standalone Purple Moon Test package or config remains | Pending |
 | H4 | Complete a long diagnostics-on default-cycle soak | No per-frame warnings, passive-threat log flood, repeated clock setters, movement transition flood, or stale GFT diagnostics | Pending |
 | H5 | Profile an active Wyrdnight with stable threat and no transition | Visual calculations run about five times per second; environment refreshes do not exceed four per second; the per-frame native-lighting postfix only reapplies cached values | Pending |
 | H6 | Compare an absent boundary, an inactive boundary, Native single ring, and active layered rings | The custom layered pass performs no fullscreen draws at zero native intensity; active boundaries still animate and respond within 0.2 seconds | Pending |
 | H7 | Observe several stalkers while turning the camera and moving the HUD between layouts | Camera checks do not create repeated renderer/corner-array garbage, the meter does not jitter, and visibility, despawn, and HUD repositioning remain responsive | Pending |
 
-The goal is complete only after every row is Passed or the user explicitly
-removes it from scope. Automated contracts support these checks but do not
-replace the in-game rows.
+## I. Compatibility hardening
+
+Use disposable saves, compare pre/post inventory and native references, and keep
+logs from both the save session and the fresh process. Do not use an already
+damaged save as the sole control.
+
+| ID | Setup and action | Expected result | Status |
+| --- | --- | --- | --- |
+| I1 | Save immediately after equipped hunter/sidecar spawn, after equipment generation, after death with retained corpses, and during forced cleanup. Quickload, fully exit, cold-load, save again and cold-load again. Repeat with SAS active. | No missing transient-owner item references, growing orphan inventory or failed load; SAS and EITD save exclusions coexist. | Pending |
+| I2 | Loot and transfer equipment from an EITD corpse to Hero, a normal container and another legitimate owner; keep ordinary NPC/player inventory controls. Repeat I1. | Only items still owned by exact EITD transient actors are excluded. Legitimately transferred loot and unrelated inventory survive. | Pending |
+| I3 | Let a Sarras Tidewraith hunter create children. Save around initialization, kill the parent, and separately disable Eyes, enter borrowed play, travel and force encounter cleanup. | Children follow native owner-death cleanup; forced cleanup leaves no active descendants or saved dangling equipment. Test the native maximum-three-ally configuration. | Pending |
+| I4 | With SAS 3.8.8, approach a passive stalker using autonomous serving roots and grandchildren, then issue explicit Attack. Repeat with Eyes/SAS absent or disabled and an unrelated hostile summon. | Autonomous servants leave the passive actor alone; deliberate Attack engages. One owned hit provokes once; ordinary enemies and foreign summons retain native behaviour. | Pending |
+| I5 | Compare Hero-only, root-only and mixed root/child damage in the same combat window. Let summons tank official hunters and hostile stalkers, kill the lead hunter, and let a summon die. | Mixed damage obeys the shared cap; kill handling is not duplicated; valid summon targets persist until invalid, then normal reacquisition resumes. | Pending |
+| I6 | Fight near ordinary guards, merchants, dialogue/presence/story/death-protected guards and unrelated members of the hunter faction. Exercise failed engagement, four-guard cap, reset and save/reload. | Only eligible local ordinary guards assist exact hunters; temporary markers never save and are removed on failure/reset. Unrelated hostility and quest progression remain intact. | Pending |
+| I7 | Enter all three Sarras Afterimages from an active hunt with summons and visible meter. Remain, die/retry, exit and re-enter, including same Hero instance; repeat with SAS and Steel and Bone. | EITD encounters, threat inputs, rest restrictions, clock and presentation suspend; native encounter rules work; restoration resumes with grace, no catch-up and preserved settings. | Pending |
+| I8 | With SAS/BME and corpse retention, drain/harvest ordinary and EITD bodies, retry spent and failed rituals, and inspect remains of executed servants. Save and cold-load transferred loot. | Successful eligible ordinary rituals report once; failed/repeated/executed-remains paths do not duplicate reports. Temporary Eyes actors remain ineligible as persistent servant sources. | Pending |
+| I9 | With summons, Glorious and GFT, rebuild HUD, change resolution/layout, enter interiors and borrowed play, then disable/re-enable each optional integration. | One meter, no summon-row drift, restored external layout, no duplicate transition claims or repeated optional-lookup warnings. | Pending |
+| I10 | Complete representative Watchful nights in each region with current SAS/BME/Steel and Bone/ERC. Compare threat, original respawns, tanking, cleanup and frame times; repeat a baseline without companions. | No additional EITD damage multiplier or duplicate combat threat. ERC world-time intervals remain coherent with the dynamic clock. Record actual pacing and performance rather than inferring balance from builds. | Pending |
+
+The focused release-smoke gate is required before declaring this candidate
+release-ready. Extended acceptance remains open until every row is Passed or
+explicitly removed from scope. The local compatibility implementation goal can
+complete with this native acceptance still pending. Automated contracts do not
+replace any in-game result.

@@ -354,10 +354,10 @@ if ($meterUpdateStart -lt 0 -or $meterUpdateEnd -le $meterUpdateStart -or
     throw "Threat-meter response must not depend on the world visual master toggle."
 }
 foreach ($required in @(
-    'public const string DefaultPurpleColorText = "#8032FF";',
-    'public const string DefaultOrangeColorText = "#FFB87A";',
-    'public const string DefaultPurpleRedColorText = "#FF3028";',
-    'public const string DefaultOrangeRedColorText = "#FF3028";',
+    'public const string DefaultPurpleColorText = "#1F003F";',
+    'public const string DefaultOrangeColorText = "#3F1F00";',
+    'public const string DefaultPurpleRedColorText = "#3C0000";',
+    'public const string DefaultOrangeRedColorText = "#3C0000";',
     'ColorUtility.TryParseHtmlString(',
     'Mathf.Max(0f, brightness)',
     'BrightnessScale = 3.0f;',

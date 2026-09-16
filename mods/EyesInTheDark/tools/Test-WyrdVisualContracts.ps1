@@ -30,23 +30,25 @@ foreach ($required in @(
 }
 
 foreach ($required in @(
-    'private const int ConfigSchemaVersion = 24;',
-    'DefaultMinimumWorldThreatBrightnessScale = 0.8f;',
-    'DefaultMaximumWorldThreatBrightnessScale = 1.2f;',
-    'DefaultWyrdnightBrightness = 1.0f;',
-    'DefaultPurpleWyrdnessSaturation = 0.75f;',
+    'private const int ConfigSchemaVersion = 26;',
+    'DefaultMinimumWorldThreatBrightnessScale = 3.0f;',
+    'DefaultMaximumWorldThreatBrightnessScale = 1.0f;',
+    'DefaultWyrdnightBrightness = 0.75f;',
+    'DefaultPurpleWyrdnessSaturation = 0.7f;',
     'DefaultThreatVisualSmoothingSeconds = 2.0f;',
     'DefaultThreatMeterBrightness = 1.0f;',
-    'DefaultWorldThreatTargetColor = "#FF3028";',
+    'DefaultMinimumThreatMeterBrightnessScale = 0.8f;',
+    'DefaultMaximumThreatMeterBrightnessScale = 1.2f;',
+    'DefaultWorldThreatTargetColor = "#FF0000";',
     'DefaultMaximumWorldThreatColorShift = 0.8f;',
     'DefaultMoonSurfaceColor = "#3200FF";',
     'DefaultMoonSurfaceTintStrength = 0.75f;',
-    'DefaultMoonSurfaceIntensity = 2.0f;',
+    'DefaultMoonSurfaceIntensity = 1.5f;',
     'DefaultMoonCoronaColor = "#8000FF";',
-    'DefaultMoonCoronaIntensity = 2.0f;',
-    'DefaultMoonlightColor = "#7E47FF";',
-    'DefaultMoonlightTintStrength = 0.9f;',
-    'DefaultNightSkyAmbientColor = "#401C63";',
+    'DefaultMoonCoronaIntensity = 1.5f;',
+    'DefaultMoonlightColor = "#3F007F";',
+    'DefaultMoonlightTintStrength = 1.0f;',
+    'DefaultNightSkyAmbientColor = "#7133AF";',
     'DefaultNightSkyAmbientTintStrength = 1.0f;',
     'DefaultProtectionBubbleColor = "#B050FF";',
     'DefaultWyrdVisualTransitionSeconds = 60.0f;',
@@ -181,7 +183,7 @@ Assert-VisualContract ([Math]::Abs($twoSecondBlend - 0.5) -lt 0.000001) `
     "default threat smoothing does not apply half a jump after two seconds"
 Assert-VisualContract ([Math]::Abs($sixSecondBlend - 0.875) -lt 0.000001) `
     "default threat smoothing does not settle to 87.5 percent after six seconds"
-Assert-VisualContract ($plugin.Contains('_threat.Value,`r`n                    settings);') -or $plugin.Contains("_threat.Value,`n                    settings);")) `
+Assert-VisualContract ($plugin -match '_wyrdVisuals\.Update\([\s\S]*?_threat\.Value,\s*settings\);') `
     "authoritative gameplay threat is no longer passed separately into visuals"
 
 foreach ($required in @(
@@ -255,8 +257,8 @@ Assert-VisualContract (!$meter.Contains('PurpleWyrdnessSaturation')) `
 foreach ($required in @(
     'Mathf.Max(0f, brightness)',
     'private const float BrightnessScale = 3.0f;',
-    'DefaultPurpleColorText = "#8032FF";',
-    'DefaultOrangeColorText = "#FFB87A";',
+    'DefaultPurpleColorText = "#1F003F";',
+    'DefaultOrangeColorText = "#3F1F00";',
     'WyrdVisualMath.ShiftTowardRed(',
     'WyrdVisualMath.ThreatScale(')) {
     Assert-VisualContract ($meter.Contains($required)) "threat meter omits $required"

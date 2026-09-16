@@ -25,8 +25,8 @@ function Get-Block {
     return $match.Value
 }
 
-if ($plugin -notmatch 'private const int ConfigSchemaVersion = 24;') {
-    throw 'Applied gameplay presets require current config schema 24.'
+if ($plugin -notmatch 'private const int ConfigSchemaVersion = 26;') {
+    throw 'Applied gameplay presets require config schema 26 after the encounter-improvement refresh.'
 }
 if ($catalog -notmatch
     'internal enum GameplayTuningPreset\s*\{\s*UneasyNight,\s*WatchfulNight,\s*CursedNight,\s*Custom\s*\}') {
@@ -95,7 +95,7 @@ foreach ($contract in @(
     'ConfigPreviousSettingsRecovery\.Bind\([\s\S]{0,350}ApplySelectedGameplayPreset\(\);\s*Config\.SettingChanged \+= OnConfigSettingChanged;\s*Config\.Save\(\);',
     'private void OnConfigSettingChanged[\s\S]{0,1200}_gameplayPreset\.Value = GameplayTuningPreset\.Custom;',
     'private void ApplySelectedGameplayPreset[\s\S]{0,250}_gameplayPreset\.Value == GameplayTuningPreset\.Custom',
-    'private void Update\(\)\s*\{\s*RefreshFoaModManagerIfPending\(\);',
+    'private void Update\(\)\s*\{\s*Grailwright\.Shared\.BorrowedHeroContext\.Update\(false\);\s*RefreshFoaModManagerIfPending\(\);',
     'AccessTools\.TypeByName\(\s*"FoAModManager\.FoAModManagerApi"\)[\s\S]{0,250}AccessTools\.Method\(apiType, "Refresh"\)[\s\S]{0,250}refreshMethod\.Invoke\(null, null\);',
     '"Preset - Rest and Threat"',
     '"Preset - Hunt Pressure"',

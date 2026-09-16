@@ -68,7 +68,7 @@ $repoReadme = Get-Content -LiteralPath (
 Assert-Contract ($modJson.displayName -eq "Eyes in the Dark - Wyrdnight Overhaul") "mod.json display name is stale."
 Assert-Contract ($pluginSource.Contains('public const string PluginName = "Eyes in the Dark";')) "config/plugin title is not Eyes in the Dark."
 Assert-Contract ($pluginSource.Contains('[assembly: AssemblyTitle("Eyes in the Dark - Wyrdnight Overhaul")]')) "assembly title is stale."
-Assert-Contract ($pluginSource.Contains('private const int ConfigSchemaVersion = 24;')) "config schema is not 24."
+Assert-Contract ($pluginSource.Contains('private const int ConfigSchemaVersion = 26;')) "config schema is not 26 after the encounter-improvement refresh."
 Assert-Contract ($pluginSource -match '(?s)"AllowUnprotectedWyrdnightRest",\s*true,\s*UiDescription') "unprotected Wyrdnight rest does not default to enabled for Watchful tuning."
 Assert-Contract ($pluginSource -match '(?s)"ShowWyrdnightRestAvailability",\s*true,\s*UiDescription') "Wyrdnight rest availability does not default to enabled."
 Assert-Contract ($pluginSource.Contains('"The new visual baseline deliberately replaces prior customized pulse amounts with the tested 0.8 default."')) "schema-7 pulse recovery rule is missing."
@@ -99,7 +99,12 @@ foreach ($requiredSource in @(
     'src/AmbientStalkerDirector.cs',
     'src/AmbientStalkerRuntime.cs',
     'src/GuardAwarenessCoordinator.cs',
-    'src/FirstHunterRuntime.cs')) {
+    'src/FirstHunterRuntime.cs',
+    'src/TransientEncounterRuntime.cs',
+    'src/SummonOwnership.cs',
+    'src/EncounterInterop.cs',
+    'src/BorrowedHeroRuntime.cs',
+    '../../tools/shared/BorrowedHeroContext.cs')) {
     Assert-Contract ($sourcePaths -contains $requiredSource) "mod.json omits $requiredSource."
 }
 
@@ -126,7 +131,6 @@ foreach ($required in @(
     '"ogre-hos"',
     '"corpse-eater-cuanacht"',
     '"lost-knight-cuanacht"',
-    '"barnaclator-cuanacht"',
     '"mistling-cuanacht"',
     '"sharg-cuanacht"',
     '"ogre-cuanacht"',
@@ -153,7 +157,7 @@ Assert-Contract (!$pluginSource.Contains('ProgressionTier')) "dormant progressio
 foreach ($required in @(
     'BaseLocationSpawner.VerifyPosition(',
     'template.SpawnLocation(',
-    'location.MarkedNotSaved = true',
+    'TransientEncounterRuntime.Mark(location)',
     'MinimumMemberSeparationMeters',
     'HasExactHeroTarget(',
     'ReacquisitionIntervalSeconds = 2f',
@@ -222,8 +226,8 @@ foreach ($required in @(
     Assert-Contract ($pluginSource.Contains($required)) "environment-impact threat or meter color config is missing $required."
 }
 foreach ($required in @(
-    'public const string DefaultPurpleColorText = "#8032FF";',
-    'public const string DefaultOrangeColorText = "#FFB87A";',
+    'public const string DefaultPurpleColorText = "#1F003F";',
+    'public const string DefaultOrangeColorText = "#3F1F00";',
     'ColorUtility.TryParseHtmlString(',
     'WyrdVisualMath.ShiftTowardRed(')) {
     Assert-Contract ($meterSource.Contains($required)) "configurable meter color is missing $required."
@@ -349,7 +353,7 @@ foreach ($required in @(
     '2f) * 0.35f;')) {
     Assert-Contract ($wyrdVisualSource.Contains($required)) "visual runtime transition is missing $required."
 }
-Assert-Contract ($pluginSource.Contains('DefaultWyrdnightBrightness = 1.0f;')) "Wyrdnight brightness default is missing."
+Assert-Contract ($pluginSource.Contains('DefaultWyrdnightBrightness = 0.75f;')) "refreshed Wyrdnight brightness default is missing."
 Assert-Contract ($pluginSource.Contains('"WyrdnightBrightness"')) "Wyrdnight brightness is not configurable."
 Assert-Contract (!$wyrdVisualSource.Contains('HandleIndirectLighting')) "Eyes still patches native indirect lighting."
 Assert-Contract (!$wyrdVisualSource.Contains('indirectDiffuseLightingMultiplier')) "Eyes still writes native indirect diffuse lighting."
@@ -393,11 +397,11 @@ Assert-Contract ($nexusShort.Trim().Length -le 350) "Nexus short description exc
 Assert-Contract ($nexusFile.Trim().Length -lt $nexusShort.Trim().Length) "Nexus file description is not shorter than the short description."
 Assert-Contract ($nexusFull.Contains('mods/201]Wyrd Hunt[/url] is incompatible with Eyes in the Dark')) "Nexus compatibility copy is incomplete."
 Assert-Contract ($nexusFull.Contains('mods/76]Custom Timescale[/url] is incompatible with Eyes in the Dark')) "Nexus Custom Timescale incompatibility copy is incomplete."
-Assert-Contract ($nexusFull.Contains('DayMinutes 60')) "Nexus 60-minute day target is missing."
-Assert-Contract ($nexusFull.Contains('BaseNightMinutes 6')) "Nexus zero-threat night target is missing."
-Assert-Contract ($nexusFull.Contains('MaximumThreatNightMinutes 12')) "Nexus maximum-threat night target is missing."
-Assert-Contract ($nexusFull.Contains('inspired by [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/201]Wyrd Hunt[/url]')) "Nexus copy omits the inspiration statement."
-Assert-Contract ($nexusFull.Contains('Diagnostics is enabled')) "Nexus copy omits diagnostic GFT behavior."
+Assert-Contract ($nexusFull.Contains('Daylight lasts about 60 minutes.')) "Nexus 60-minute day target is missing."
+Assert-Contract ($nexusFull.Contains('6 real minutes')) "Nexus zero-threat night target is missing."
+Assert-Contract ($nexusFull.Contains('12 at maximum threat')) "Nexus maximum-threat night target is missing."
+Assert-Contract ($nexusFull.Contains('Inspired by [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/201]Wyrd Hunt[/url]')) "Nexus copy omits the inspiration statement."
+Assert-Contract ($nexusFull.Contains('enable Diagnostics and inspect')) "Nexus copy omits diagnostic GFT behavior."
 Assert-Contract ($roadmap.Contains('after the implementation is complete')) "roadmap does not defer consolidated in-game testing until implementation completion."
 
 if (![string]::IsNullOrWhiteSpace($PackagePath)) {

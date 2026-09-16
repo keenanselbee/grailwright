@@ -45,6 +45,10 @@ namespace EyesInTheDark
             Ensure(high.HazardPressure > low.HazardPressure,
                 "Higher threat must accumulate hazard faster");
 
+            AssertPauseProtectionAndCombatReplay(tuning, eligible);
+            AssertPassiveWatcherHandoff(tuning, eligible);
+            AssertBoundedPlacementFailures(tuning, eligible);
+
             HuntDirector director = new HuntDirector(23);
             HuntDirective warning = default(HuntDirective);
             for (int index = 0; index < 20; index++)
@@ -64,9 +68,9 @@ namespace EyesInTheDark
             combat.HeroInUnrelatedCombat = true;
             HuntDirective cancelled = director.Tick(combat, tuning);
             Ensure(cancelled.Kind == HuntDirectiveKind.WarningCancelled,
-                "Unrelated combat cancels pre-placement warning");
+                "Unrelated combat pauses a pre-placement warning");
             Ensure(director.State == DirectorState.Roaming,
-                "Cancelled warning returns to roaming");
+                "Combat-paused warning returns to roaming");
 
             director = new HuntDirector(29);
             while (director.Tick(eligible, tuning).Kind
@@ -135,12 +139,155 @@ namespace EyesInTheDark
                 IsProtected = false,
                 HeroInUnrelatedCombat = false,
                 EncounterLaneBusy = false,
+                PassiveStalkerOwnsLane = false,
                 CanAdvance = true,
                 ActiveSeconds = 60f,
                 Threat = threat,
                 NightProgress = progress,
                 RemainingDangerBudget = budget
             };
+        }
+
+        private static void AssertPauseProtectionAndCombatReplay(
+            HuntTuning tuning,
+            HuntFrame eligible)
+        {
+            HuntDirector paused = new HuntDirector(31);
+            HuntFrame pausedFrame = eligible;
+            pausedFrame.CanAdvance = false;
+            paused.Tick(pausedFrame, tuning);
+            Near(paused.HazardPressure, 0f,
+                "Paused gameplay does not accumulate pressure");
+
+            HuntDirector protectedWarning = new HuntDirector(37);
+            ReachWarning(protectedWarning, eligible, tuning);
+            float protectedTarget = protectedWarning.HazardTarget;
+            HuntFrame protection = eligible;
+            protection.IsProtected = true;
+            protection.IsExposed = false;
+            Ensure(protectedWarning.Tick(protection, tuning).Kind
+                    == HuntDirectiveKind.WarningCancelled,
+                "Protection cancels a warning");
+            Ensure(protectedWarning.HazardPressure
+                    <= protectedTarget * 0.5f + 0.001f,
+                "Environment cancellation softens retained pressure");
+
+            HuntDirector combatWarning = new HuntDirector(41);
+            ReachWarning(combatWarning, eligible, tuning);
+            float earnedPressure = combatWarning.HazardPressure;
+            HuntFrame combat = eligible;
+            combat.HeroInUnrelatedCombat = true;
+            Ensure(combatWarning.Tick(combat, tuning).Kind
+                    == HuntDirectiveKind.WarningCancelled,
+                "Combat pauses a warning without placing");
+            Near(combatWarning.HazardPressure, earnedPressure,
+                "Combat warning retains earned pressure");
+
+            HuntFrame pausedCombat = combat;
+            pausedCombat.CanAdvance = false;
+            pausedCombat.HeroInUnrelatedCombat = false;
+            combatWarning.Tick(pausedCombat, tuning);
+            Near(combatWarning.HazardPressure, earnedPressure,
+                "Paused post-combat grace retains pressure");
+
+            HuntFrame recovered = eligible;
+            recovered.ActiveSeconds = 1f;
+            for (int second = 0; second < 7; second++)
+            {
+                Ensure(combatWarning.Tick(recovered, tuning).Kind
+                        == HuntDirectiveKind.None,
+                    "Eight-second post-combat grace delays replay");
+            }
+            Ensure(combatWarning.Tick(recovered, tuning).Kind
+                    == HuntDirectiveKind.WarningCommitted,
+                "Combat replay commits a fresh full warning after grace");
+            for (int second = 0; second < 5; second++)
+            {
+                Ensure(combatWarning.Tick(recovered, tuning).Kind
+                        == HuntDirectiveKind.None,
+                    "Replayed warning retains its full duration");
+            }
+            Ensure(combatWarning.Tick(recovered, tuning).Kind
+                    == HuntDirectiveKind.RequestPlacement,
+                "Replayed warning requests placement only after full duration");
+        }
+
+        private static void AssertPassiveWatcherHandoff(
+            HuntTuning tuning,
+            HuntFrame eligible)
+        {
+            HuntDirector director = new HuntDirector(43);
+            HuntFrame watcher = eligible;
+            watcher.EncounterLaneBusy = true;
+            watcher.PassiveStalkerOwnsLane = true;
+            for (int tick = 0; tick < 30 && !director.WantsEncounterLane; tick++)
+            {
+                Ensure(director.Tick(watcher, tuning).Kind
+                        == HuntDirectiveKind.None,
+                    "Passive watcher defers placement while pressure accumulates");
+            }
+            Ensure(director.WantsEncounterLane,
+                "Ready pressure requests passive watcher handoff");
+            Ensure(director.State == DirectorState.Roaming,
+                "Passive watcher does not create an overlapping warning");
+
+            HuntFrame released = eligible;
+            Ensure(director.Tick(released, tuning).Kind
+                    == HuntDirectiveKind.WarningCommitted,
+                "Released lane starts a fresh official warning");
+        }
+
+        private static void AssertBoundedPlacementFailures(
+            HuntTuning tuning,
+            HuntFrame eligible)
+        {
+            HuntDirector director = new HuntDirector(47);
+            director.Tick(eligible, tuning);
+            float target = director.HazardTarget;
+
+            director.FailPlacement(tuning);
+            Near(director.HazardPressure, target,
+                "First failed placement preserves ready pressure");
+            Near(director.RecoveryRemainingSeconds, 30f,
+                "First failed placement uses base retry delay");
+
+            director.FailPlacement(tuning);
+            Near(director.HazardPressure, target,
+                "Second failed placement preserves ready pressure");
+            Near(director.RecoveryRemainingSeconds, 60f,
+                "Second failed placement doubles retry delay");
+
+            director.FailPlacement(tuning);
+            Near(director.HazardPressure, 0f,
+                "Third failed placement starts a fresh pressure cycle");
+            Near(director.RecoveryRemainingSeconds, 90f,
+                "Third failed placement caps retry delay");
+
+            director.ConfirmPlacement();
+            director.FailPlacement(tuning);
+            Near(director.RecoveryRemainingSeconds, 30f,
+                "Confirmed placement resets failure streak");
+            director.ResetNight(tuning);
+            director.FailPlacement(tuning);
+            Near(director.RecoveryRemainingSeconds, 30f,
+                "New night resets failure streak");
+        }
+
+        private static void ReachWarning(
+            HuntDirector director,
+            HuntFrame frame,
+            HuntTuning tuning)
+        {
+            for (int tick = 0; tick < 30; tick++)
+            {
+                if (director.Tick(frame, tuning).Kind
+                    == HuntDirectiveKind.WarningCommitted)
+                {
+                    return;
+                }
+            }
+            throw new InvalidOperationException(
+                "Expected accumulated pressure to commit a warning.");
         }
 
         private static void Near(
@@ -200,7 +347,7 @@ foreach ($required in @(
 foreach ($required in @(
     'BaseLocationSpawner.VerifyPosition(',
     'template.SpawnLocation(',
-    'location.MarkedNotSaved = true',
+    'TransientEncounterRuntime.Mark(location)',
     'wyrdness.IsInRepeller(verified)',
     'hero.HasElement<PacifistMarker>()',
     '.Npc.NpcAI.EnterCombatWith(hero)',

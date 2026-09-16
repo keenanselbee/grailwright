@@ -1,5 +1,5 @@
 Versatile Weapons - Dynamic Grip
-Version 0.9.2
+Version 0.9.3
 
 Standalone dynamic weapon-grip mod for Tainted Grail: The Fall of Avalon.
 
@@ -210,6 +210,12 @@ gameplay resumes. Ordered grip-restoration reloads also recover after a
 four-second timeout instead of waiting indefinitely.
 
 Troubleshooting
+
+Two-handed weapons retained from a save made without this mod, including NG+,
+can share one item across both native hand slots. Versatile Weapons treats that
+as one main-hand weapon in either grip. Previously remembered grips for these
+shared-slot loadouts return to the normal default once; choose a grip again
+to remember it under the corrected ownership.
 
 If a supported two-handed weapon does not become available in one hand, confirm
 that the game allows the weapon to be equipped and that it is a sword, axe,

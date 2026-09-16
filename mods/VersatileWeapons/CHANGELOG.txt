@@ -1,3 +1,9 @@
+Version 0.9.3
+Fixed melee hits failing when a two-handed weapon retained from a pre-mod save or NG+ loadout occupies both native hand slots.
+Corrected shared-slot weapons to use one main-hand owner for both grips, controller and combat-state selection, paired-hand suppression, and equip audio.
+Restricted offhand two-handed animation-event routing to the player's current hands, preventing it from rejecting NPC melee attacks, and removed the redundant attack-hand restriction rewrite.
+Previously remembered grips for shared-slot loadouts return to the normal default once because those weapons are now correctly owned by the main hand.
+
 Version 0.9.2
 Included supported offhand native one-handed weapons in grip-recognition diagnostics so the new either-hand behavior reports its owner, pairing, and readiness consistently.
 

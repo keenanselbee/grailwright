@@ -360,8 +360,8 @@ if ($source -match 'IsOffHandWeaponPairedWithMainHandSpell' -or
 }
 if ($source -notmatch 'GetActiveOffHandTwoHandedGripWeapon' -or
     $source -notmatch 'class TwoHandedFsmStatsItemPatch' -or
-    $source -notmatch 'class OffHandTwoHandedAnimationSpeedPatch' -or
-    $source -notmatch 'weaponRestriction = WeaponRestriction\.OffHand' -or
+    $source -match 'class OffHandTwoHandedAnimationSpeedPatch' -or
+    $source -match 'weaponRestriction = WeaponRestriction\.OffHand' -or
     $source -notmatch 'class OffHandTwoHandedRestrictionPatch' -or
     $source -notmatch '__result = ReferenceEquals\(hand, weapon\)' -or
     $source -notmatch 'selectedProfile = "offhand-two-handed"' -or

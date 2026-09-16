@@ -39,9 +39,9 @@ using UnityEngine;
 [assembly: AssemblyDescription("Strength-scaled one-handed greatweapons and switchable melee grips for Tainted Grail: The Fall of Avalon")]
 [assembly: AssemblyCompany("Keenan")]
 [assembly: AssemblyProduct("Versatile Weapons")]
-[assembly: AssemblyVersion("0.9.2.0")]
-[assembly: AssemblyFileVersion("0.9.2.0")]
-[assembly: AssemblyInformationalVersion("0.9.2")]
+[assembly: AssemblyVersion("0.9.3.0")]
+[assembly: AssemblyFileVersion("0.9.3.0")]
+[assembly: AssemblyInformationalVersion("0.9.3")]
 
 namespace VersatileWeapons
 {
@@ -63,7 +63,7 @@ namespace VersatileWeapons
         public const string PluginGuid =
             "ks.tgfoa.versatile-weapons";
         public const string PluginName = "Versatile Weapons";
-        public const string PluginVersion = "0.9.2";
+        public const string PluginVersion = "0.9.3";
 
         private const int ConfigSchemaVersion = 13;
         private const int ConfigRecoveryBaselineSchema = 1;
@@ -2683,8 +2683,7 @@ namespace VersatileWeapons
             }
 
             Hero hero = Hero.Current;
-            if (hero != null
-                && ReferenceEquals(weapon, hero.OffHandWeapon)
+            if (IsOffHandGripWeapon(hero, weapon)
                 && hero.OffHand != null)
             {
                 originalParent = hero.OffHand;
@@ -2901,8 +2900,7 @@ namespace VersatileWeapons
             Hero hero,
             CharacterHand weapon)
         {
-            return hero != null
-                && ReferenceEquals(hero.OffHandWeapon, weapon)
+            return IsOffHandGripWeapon(hero, weapon)
                 ? "O"
                 : "M";
         }
@@ -3064,9 +3062,18 @@ namespace VersatileWeapons
                 return false;
             }
 
-            CharacterHandBase ownerHand = record.OwnerHand == "O"
+            CharacterHand ownerHand = (record.OwnerHand == "O"
                 ? hero.OffHandWeapon
-                : hero.MainHandWeapon;
+                : hero.MainHandWeapon) as CharacterHand;
+            if (ownerHand == null
+                || !String.Equals(
+                    record.OwnerHand,
+                    GetGripOwnerHand(hero, ownerHand),
+                    StringComparison.Ordinal))
+            {
+                return false;
+            }
+
             Item ownerItem = ownerHand == null
                 ? null
                 : ownerHand.Item;
@@ -4626,8 +4633,7 @@ namespace VersatileWeapons
             ARAssetReference current)
         {
             Hero hero = Hero.Current;
-            if (hero != null
-                && ReferenceEquals(weapon.Item, hero.OffHandItem))
+            if (IsOffHandGripWeapon(hero, weapon))
             {
                 GameConstants constants = GetGameConstants();
                 if (constants != null)
@@ -4742,9 +4748,7 @@ namespace VersatileWeapons
         internal static string[] GetOneHandedLayers(CharacterHand weapon)
         {
             Hero hero = Hero.Current;
-            if (hero != null
-                && weapon != null
-                && ReferenceEquals(weapon.Item, hero.OffHandItem)
+            if (IsOffHandGripWeapon(hero, weapon)
                 && !UsesNativeDualWieldingMode(hero))
             {
                 return OffHandMeleeLayers;
@@ -5427,6 +5431,7 @@ namespace VersatileWeapons
                 ? null
                 : mainHandItem.EquipmentType;
             EquipmentType offType = offHandItem == null
+                || ReferenceEquals(mainHandItem, offHandItem)
                 || IsEmptyHandPlaceholder(offHandItem)
                     ? null
                     : offHandItem.EquipmentType;
@@ -5460,6 +5465,7 @@ namespace VersatileWeapons
             CharacterHand offHandWeapon =
                 hero.OffHandWeapon as CharacterHand;
             return offHandItem != null
+                && !ReferenceEquals(offHandItem, gripWeapon.Item)
                 && offHandWeapon != null
                 && ReferenceEquals(offHandWeapon.Item, offHandItem)
                 && !IsEmptyHandPlaceholder(offHandItem)
@@ -5492,7 +5498,7 @@ namespace VersatileWeapons
                 return GripCombatMode.OneHandedWithOffHandMelee;
             }
 
-            if (ReferenceEquals(weapon.Item, hero.OffHandItem)
+            if (IsOffHandGripWeapon(hero, weapon)
                 && hero.MainHandItem != null
                 && hero.MainHandItem.EquipmentType == EquipmentType.Magic)
             {
@@ -6682,12 +6688,20 @@ namespace VersatileWeapons
             Hero hero)
         {
             CharacterHandBase weapon = GetActiveTwoHandedGripWeapon(hero);
+            return IsOffHandGripWeapon(hero, weapon) ? weapon : null;
+        }
+
+        private static bool IsOffHandGripWeapon(
+            Hero hero,
+            CharacterHandBase weapon)
+        {
+            // Native two-handed loadouts can share one item and view across
+            // both slots. That is one main-hand weapon, not an offhand pair.
             return hero != null
                 && weapon != null
                 && weapon.Item != null
                 && ReferenceEquals(weapon.Item, hero.OffHandItem)
-                    ? weapon
-                    : null;
+                && !ReferenceEquals(weapon.Item, hero.MainHandItem);
         }
 
         internal static bool IsMainHandSuppressed()
@@ -6696,7 +6710,8 @@ namespace VersatileWeapons
             Item gripItem = GetActiveTwoHandedGripItem(hero);
             return hero != null
                 && gripItem != null
-                && ReferenceEquals(gripItem, hero.OffHandItem);
+                && ReferenceEquals(gripItem, hero.OffHandItem)
+                && !ReferenceEquals(gripItem, hero.MainHandItem);
         }
 
         internal static bool IsOffHandSuppressed()
@@ -6705,7 +6720,8 @@ namespace VersatileWeapons
             Item gripItem = GetActiveTwoHandedGripItem(hero);
             return hero != null
                 && gripItem != null
-                && ReferenceEquals(gripItem, hero.MainHandItem);
+                && ReferenceEquals(gripItem, hero.MainHandItem)
+                && !ReferenceEquals(gripItem, hero.OffHandItem);
         }
 
         internal static bool ShouldAllowMagicCast(MagicFSM magicFsm)
@@ -7594,27 +7610,6 @@ namespace VersatileWeapons
     }
 
     [HarmonyPatch]
-    internal static class OffHandTwoHandedAnimationSpeedPatch
-    {
-        private static MethodBase TargetMethod()
-        {
-            return AccessTools.Method(
-                typeof(AnimatorUtils),
-                nameof(AnimatorUtils.StartProcessingAnimationSpeed));
-        }
-
-        private static void Prefix(ref WeaponRestriction weaponRestriction)
-        {
-            if (weaponRestriction == WeaponRestriction.MainHand
-                && Plugin.GetActiveOffHandTwoHandedGripWeapon(Hero.Current)
-                    != null)
-            {
-                weaponRestriction = WeaponRestriction.OffHand;
-            }
-        }
-    }
-
-    [HarmonyPatch]
     internal static class OffHandTwoHandedRestrictionPatch
     {
         private static MethodBase TargetMethod()
@@ -7634,11 +7629,23 @@ namespace VersatileWeapons
             CharacterHandBase hand,
             ref bool __result)
         {
+            Hero hero = Hero.Current;
+            if (hero == null
+                || hand == null
+                || !ReferenceEquals(hand.Owner, hero)
+                || (!ReferenceEquals(hand, hero.MainHandWeapon)
+                    && !ReferenceEquals(hand, hero.OffHandWeapon)))
+            {
+                return;
+            }
+
             CharacterHandBase weapon =
-                Plugin.GetActiveOffHandTwoHandedGripWeapon(Hero.Current);
+                Plugin.GetActiveOffHandTwoHandedGripWeapon(hero);
             if (weapon != null
                 && restriction == WeaponRestriction.MainHand)
             {
+                // Both speed processing and attack release use this matcher.
+                // Keep the native restriction and route only current hero hands.
                 __result = ReferenceEquals(hand, weapon);
             }
         }

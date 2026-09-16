@@ -830,6 +830,7 @@ namespace SoulAndService
 
         internal static void Patch(Harmony harmony)
         {
+            EyesEncounterCompatibility.Patch(harmony);
             harmony.Patch(
                 RequireMethod(typeof(SummonUtils), "InitializeSummon"),
                 postfix: new HarmonyMethod(typeof(SummonRuntime), nameof(AfterNativeSummonCreated)));
@@ -3114,6 +3115,15 @@ namespace SoulAndService
                 ReassertOwnedCombatTarget(summon, target);
             }
             return true;
+        }
+
+        internal static bool HasExplicitTarget(NpcHeroSummon summon, NpcElement target)
+        {
+            NpcElement commanded;
+            return summon != null && !summon.HasBeenDiscarded && target != null
+                && !target.HasBeenDiscarded && target.IsAlive
+                && ExplicitCommandTargets.TryGetValue(((Model)summon).ID, out commanded)
+                && ReferenceEquals(commanded, target);
         }
 
         private static bool UpdateExplicitCommandPursuit(

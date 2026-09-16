@@ -2,11 +2,12 @@
   "id": "SoulAndService",
   "displayName": "Soul and Service - Summon Overhaul",
   "packageName": "SoulAndService",
-  "version": "3.8.7",
+  "version": "3.8.9",
   "pluginGuid": "ks.tgfoa.soul-and-service",
   "dll": "SoulAndService.dll",
   "sourceFiles": [
     "src/BorrowedHeroRuntime.cs",
+    "src/EyesEncounterCompatibility.cs",
     "src/SoulAndService.cs",
     "src/SummonFormationCoordinator.cs",
     "src/SummonRuntime.cs",

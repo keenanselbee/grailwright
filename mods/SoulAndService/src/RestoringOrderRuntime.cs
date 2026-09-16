@@ -62,6 +62,8 @@ namespace SoulAndService
         private static readonly Dictionary<NpcHeroSummon, Servant> Servants =
             new Dictionary<NpcHeroSummon, Servant>();
         private static float _nextRefresh;
+        private static float _nextListenerRetry;
+        private static bool _listenerFailureLogged;
         private static bool _repairUnavailable;
         private static SceneLifetimeEvents _sceneEvents;
         private static IEventListener _storiesListener;
@@ -189,12 +191,31 @@ namespace SoulAndService
             {
                 return;
             }
+            if (Time.unscaledTime < _nextListenerRetry)
+            {
+                return;
+            }
             try
             {
                 // SceneLifetimeEvents constructs its singleton using World.EventSystem.
                 // Access before services exist permanently faults the native type.
                 // Once available, subscribe even before the hero or host exists.
                 EnsureSceneListeners();
+                _nextListenerRetry = 0.0f;
+                _listenerFailureLogged = false;
+            }
+            catch (Exception exception)
+            {
+                _nextListenerRetry = Time.unscaledTime + 5.0f;
+                if (!_listenerFailureLogged)
+                {
+                    plugin.LogWarning("Reviewed quest scene listeners unavailable; retrying in 5 seconds: " + exception);
+                    _listenerFailureLogged = true;
+                }
+                return;
+            }
+            try
+            {
                 if (Servants.Count == 0 || Time.unscaledTime < _nextRefresh)
                 {
                     return;
@@ -240,7 +261,7 @@ namespace SoulAndService
             {
                 if (!_repairUnavailable)
                 {
-                    plugin.LogWarning("Reviewed quest existing-counter repair disabled: " + exception.Message);
+                    plugin.LogWarning("Reviewed quest existing-counter repair disabled: " + exception);
                 }
                 _repairUnavailable = true;
             }
@@ -253,29 +274,41 @@ namespace SoulAndService
             {
                 return;
             }
-            World.EventSystem.DisposeListener(ref _storiesListener);
-            World.EventSystem.DisposeListener(ref _domainListener);
+            _sceneEvents = null;
             _mainSceneStoriesExecuted = false;
-            _storiesListener = World.EventSystem.ListenTo("*",
-                SceneLifetimeEvents.Events.AfterSceneStoriesExecuted,
-                (SceneLifetimeEventData data) =>
-                {
-                    if (data.IsMainScene)
+            World.EventSystem.TryDisposeListener(ref _storiesListener);
+            World.EventSystem.TryDisposeListener(ref _domainListener);
+            IEventListener storiesListener = null;
+            try
+            {
+                storiesListener = World.EventSystem.ListenTo("*",
+                    SceneLifetimeEvents.Events.AfterSceneStoriesExecuted,
+                    (SceneLifetimeEventData data) =>
                     {
-                        _mainSceneStoriesExecuted = true;
-                        _nextRefresh = 0.0f;
-                    }
-                });
-            _domainListener = World.EventSystem.ListenTo("*",
-                SceneLifetimeEvents.Events.AfterDomainDrop,
-                (SceneLifetimeEventData data) =>
-                {
-                    if (data.IsMainScene)
+                        if (data.IsMainScene)
+                        {
+                            _mainSceneStoriesExecuted = true;
+                            _nextRefresh = 0.0f;
+                        }
+                    });
+                _domainListener = World.EventSystem.ListenTo("*",
+                    SceneLifetimeEvents.Events.AfterDomainDrop,
+                    (SceneLifetimeEventData data) =>
                     {
-                        _mainSceneStoriesExecuted = false;
-                    }
-                });
-            _sceneEvents = events;
+                        if (data.IsMainScene)
+                        {
+                            _mainSceneStoriesExecuted = false;
+                        }
+                    });
+                _storiesListener = storiesListener;
+                _sceneEvents = events;
+            }
+            catch
+            {
+                // Do not leave the first subscription behind if the second fails.
+                World.EventSystem.TryDisposeListener(ref storiesListener);
+                throw;
+            }
         }
 
         private static int GetTrackedCamp(LocationSceneSpecificTracker tracker)
@@ -414,7 +447,7 @@ namespace SoulAndService
             {
                 Trace(servant, "discard", 4);
             }
-            World.EventSystem.DisposeListener(ref servant.DeathListener);
+            World.EventSystem.TryDisposeListener(ref servant.DeathListener);
             Servants.Remove(summon);
         }
 
@@ -457,17 +490,19 @@ namespace SoulAndService
 
         internal static void Shutdown()
         {
-            World.EventSystem?.DisposeListener(ref _storiesListener);
-            World.EventSystem?.DisposeListener(ref _domainListener);
+            World.EventSystem?.TryDisposeListener(ref _storiesListener);
+            World.EventSystem?.TryDisposeListener(ref _domainListener);
             _sceneEvents = null;
             _mainSceneStoriesExecuted = false;
             foreach (Servant servant in Servants.Values)
             {
-                World.EventSystem?.DisposeListener(ref servant.DeathListener);
+                World.EventSystem?.TryDisposeListener(ref servant.DeathListener);
             }
             Servants.Clear();
             PendingCopies.Clear();
             _nextRefresh = 0.0f;
+            _nextListenerRetry = 0.0f;
+            _listenerFailureLogged = false;
             _repairUnavailable = false;
         }
     }

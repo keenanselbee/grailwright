@@ -1,4 +1,4 @@
-Soul and Service - Summon Overhaul 3.8.7
+Soul and Service - Summon Overhaul 3.8.9
 ================================================
 
 Soul and Service makes hero summons responsive, close-following servants while
@@ -29,6 +29,9 @@ Default behavior
   is available. Summoner and descendant encounter callbacks cannot replay on
   servant copies; protected story variants remain excluded.
 
+- With Eyes in the Dark 1.4.6 or later, servants and their dependent creatures
+  leave passive stalkers alone during autonomous targeting. Explicit Attack can
+  still provoke one. Eyes remains optional.
 - Rooted Barnaclator / Wyrdstump variants cannot be claimed or reanimated.
   Their corpses remain available for Soul Rend harvesting.
 

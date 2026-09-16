@@ -1,3 +1,6 @@
-TargetVersion=3.8.7
-BaselineVersion=3.8.6
-Removed repeated full-assembly searches for optional Grail Floating Text notifications during Sarras Afterimages and other borrowed-hero encounters, addressing a likely source of five-second hitches, especially without GFT installed.
+TargetVersion=3.8.9
+BaselineVersion=3.8.7
+Fixed an empty-listener error that disabled existing-counter repairs for Restoring Order and Forge Extinguished at startup, and made quest-listener cleanup safe before initialization.
+Temporary scene-listener setup failures now retry with a delay and roll back partial subscriptions. Repairs still wait for the scene's story initialization, and diagnostics retain the full exception when setup or counter repair fails.
+Servants and their dependent creatures respect passive Eyes in the Dark stalkers during autonomous targeting. Explicit Attack remains available with Eyes in the Dark 1.4.6 or later.
+The optional encounter query is cached per Eyes plugin instance and safely falls back when absent, unsupported or unavailable.

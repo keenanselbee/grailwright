@@ -12,7 +12,7 @@ foreach ($needle in @('RestoringOrderRuntime.CreateServantLocation(spawnTemplate
     if (!$salvage.Contains($needle)) { throw "SoulSalvage integration missing: $needle" }
 }
 if (!$command.Contains('RestoringOrderRuntime.OnDiscard(__instance, fromDomainDrop)')) { throw 'Summon discard integration missing.' }
-foreach ($needle in @('RuntimeLocationData data', 'StripEnemyTags(location)', 'PendingCopies.Add(location)', 'PendingCopies.Remove(location)', 'return World.Add(location)', 'EnsureSceneListeners()', 'AfterSceneStoriesExecuted', '_mainSceneStoriesExecuted', 'SceneLifetimeEvents.Get.EverythingInitialized', 'RemoveLocation.Invoke', 'CheckCompleted.Invoke', 'Ulfr:ForgeTarget', 'Vidar:AmbushTeam', 'seacoastMansion:bandit', 'Wither:Summons', 'ForgeObjective', 'IceWeaverLocation')) {
+foreach ($needle in @('RuntimeLocationData data', 'StripEnemyTags(location)', 'PendingCopies.Add(location)', 'PendingCopies.Remove(location)', 'return World.Add(location)', 'EnsureSceneListeners()', 'AfterSceneStoriesExecuted', '_mainSceneStoriesExecuted', 'SceneLifetimeEvents.Get.EverythingInitialized', 'RemoveLocation.Invoke', 'CheckCompleted.Invoke', 'Ulfr:ForgeTarget', 'Vidar:AmbushTeam', 'seacoastMansion:bandit', 'Wither:Summons', 'ForgeObjective', 'IceWeaverLocation', 'TryDisposeListener', '_nextListenerRetry', '_listenerFailureLogged')) {
     if (!$runtime.Contains($needle)) { throw "Restoring Order runtime safety integration missing: $needle" }
 }
 foreach ($needle in @('OnHeroKilledSomething', 'HealthElement), "OnDeathEvents"', 'TryGetServingRoot', '3497cc087a79de74691247bc5ae58797', 'c4375b7f-317b-4330-a164-40d9f8da80d7', 'fe79e1e8-3291-431e-b4c3-e39fb659c699', 'World.All<KillTracker>()')) {

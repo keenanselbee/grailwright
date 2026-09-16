@@ -38,12 +38,25 @@ namespace Awaken.TG.MVC {
     public sealed class EventSystemApi {
         readonly List<IEventListener> listeners = new List<IEventListener>();
         readonly Dictionary<object, List<Action<object>>> callbacks = new Dictionary<object, List<Action<object>>>();
+        readonly HashSet<int> failedSubscriptionAttempts = new HashSet<int>();
+        int subscriptionAttempts;
         public IEventListener NewListener() { var value = new Listener(); listeners.Add(value); return value; }
-        public IEventListener ListenTo<T>(string wildcard, object evt, Action<T> callback) { var listener = NewListener(); List<Action<object>> values; if (!callbacks.TryGetValue(evt, out values)) { values = new List<Action<object>>(); callbacks[evt] = values; } values.Add(value => { if (!listener.Disposed) callback((T)value); }); return listener; }
+        public IEventListener ListenTo<T>(string wildcard, object evt, Action<T> callback) {
+            subscriptionAttempts++;
+            if (failedSubscriptionAttempts.Remove(subscriptionAttempts)) {
+                throw new InvalidOperationException("Injected scene subscription failure " + subscriptionAttempts + ".");
+            }
+            var listener = NewListener(); List<Action<object>> values; if (!callbacks.TryGetValue(evt, out values)) { values = new List<Action<object>>(); callbacks[evt] = values; } values.Add(value => { if (!listener.Disposed) callback((T)value); }); return listener;
+        }
         public void Trigger<T>(object evt, T value) { List<Action<object>> values; if (callbacks.TryGetValue(evt, out values)) foreach (Action<object> callback in values.ToArray()) callback(value); }
-        public void DisposeListener(ref IEventListener listener) { if (listener != null) listener.Dispose(); listener = null; }
+        // The installed native implementation throws for a null listener. Production
+        // code must use TryDisposeListener where a listener has not been established.
+        public void DisposeListener(ref IEventListener listener) { listener.Dispose(); listener = null; }
+        public void TryDisposeListener(ref IEventListener listener) { if (listener != null) DisposeListener(ref listener); }
+        public void FailSceneSubscriptionAttempt(int attempt) { failedSubscriptionAttempts.Add(attempt); }
+        public int SubscriptionAttempts { get { return subscriptionAttempts; } }
         public int ActiveCount { get { return listeners.Count(x => !x.Disposed); } }
-        public void Reset() { listeners.Clear(); callbacks.Clear(); }
+        public void Reset() { listeners.Clear(); callbacks.Clear(); failedSubscriptionAttempts.Clear(); subscriptionAttempts = 0; }
     }
 }
 namespace Awaken.TG.Main.Character { public interface IAlive { bool IsAlive { get; } bool IsDying { get; } public static class Events { public static readonly object BeforeDeath = new object(); } } }
@@ -125,12 +138,12 @@ namespace Awaken.TG.Main.Stories.Quests.Objectives.Trackers {
         struct Listeners { public IEventListener discardListener; public IEventListener killListener; }
         private Dictionary<Location, Listeners> _countedData = new Dictionary<Location, Listeners>();
         private int _counter; private bool _counterActive; private bool _countOnlyAlive; private int _amountToComplete; private LocationSceneSpecificTrackerAttachment.CountType _countType; private LocationReference[] _locationsToTrack;
-        public int NativeRemoveCalls; public int ListenerCleanupCalls;
+        public int NativeRemoveCalls; public int ListenerCleanupCalls; public bool ThrowOnRemoveLocation;
         public void Configure(bool active, int counter, bool onlyAlive, int amount, LocationSceneSpecificTrackerAttachment.CountType type, LocationReference[] refs) { _counterActive=active; _counter=counter; _countOnlyAlive=onlyAlive; _amountToComplete=amount; _countType=type; _locationsToTrack=refs; }
         public void Cache(Location location) { _countedData.Add(location, new Listeners { discardListener = World.EventSystem.NewListener(), killListener = World.EventSystem.NewListener() }); }
         public bool Cached(Location location) { return _countedData.ContainsKey(location); }
         public int Counter { get { return _counter; } } public bool CounterActive { get { return _counterActive; } } public int CachedCount { get { return _countedData.Count; } } public int Checks { get { return CompletionChecks; } }
-        private void RemoveLocation(Location location) { Listeners value; if (_countedData.TryGetValue(location, out value)) { World.EventSystem.DisposeListener(ref value.discardListener); World.EventSystem.DisposeListener(ref value.killListener); ListenerCleanupCalls += 2; _countedData.Remove(location); _counter--; NativeRemoveCalls++; CheckIfCompleted(); } }
+        private void RemoveLocation(Location location) { if (ThrowOnRemoveLocation) throw new InvalidOperationException("Injected native counter removal failure."); Listeners value; if (_countedData.TryGetValue(location, out value)) { World.EventSystem.DisposeListener(ref value.discardListener); World.EventSystem.DisposeListener(ref value.killListener); ListenerCleanupCalls += 2; _countedData.Remove(location); _counter--; NativeRemoveCalls++; CheckIfCompleted(); } }
     }
     public sealed class KillTracker : BaseTracker {
         public string RequiredVictimId; public string RequiredWeaponId; public int NativeKillCalls; public bool ObjectiveFailed;

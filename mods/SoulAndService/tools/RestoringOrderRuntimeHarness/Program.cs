@@ -24,6 +24,10 @@ namespace SoulAndService {
         static int Main() {
             try {
                 StartupBeforeWorldServices();
+                ListenerSubscriptionRecovery();
+                ListenerFailureWarningEpisodes();
+                ShutdownBeforeBindingAndRetryReset();
+                CounterRepairFailureRemainsDisabled();
                 PreWorldAddTagIsolation();
                 PendingOwnershipAndCleanupScope();
                 ObservationFiltersAndCachedRemoval();
@@ -62,6 +66,112 @@ namespace SoulAndService {
             RestoringOrderRuntime.Update();
             Check(tracker.CounterActive && tracker.Checks == 1, "deferred startup must retain story readiness and enable later quest repair");
             Check(SoulAndServicePlugin.Instance.Warnings.Count == 0, "normal startup must leave quest repair available");
+        }
+        static void ListenerSubscriptionRecovery() {
+            ListenerSubscriptionRecovery(1);
+            ListenerSubscriptionRecovery(2);
+        }
+        static void ListenerSubscriptionRecovery(int failedAttempt) {
+            Reset();
+            World.EventSystem.FailSceneSubscriptionAttempt(failedAttempt);
+            RestoringOrderRuntime.Update();
+            Check(World.EventSystem.ActiveCount == 0, "a failed scene subscription must not leave partial listeners active");
+            Check(SoulAndServicePlugin.Instance.Warnings.Count == 1
+                && SoulAndServicePlugin.Instance.Warnings[0].Contains("Injected scene subscription failure")
+                && SoulAndServicePlugin.Instance.Warnings[0].Contains("at "),
+                "each failed listener episode must log one warning with its full exception stack");
+            int attemptsAfterFailure = World.EventSystem.SubscriptionAttempts;
+            RestoringOrderRuntime.Update();
+            Check(World.EventSystem.SubscriptionAttempts == attemptsAfterFailure && World.EventSystem.ActiveCount == 0
+                && SoulAndServicePlugin.Instance.Warnings.Count == 1,
+                "listener retry must defer for five unscaled seconds without duplicate warnings");
+            Time.unscaledTime += 4.9f;
+            RestoringOrderRuntime.Update();
+            Check(World.EventSystem.SubscriptionAttempts == attemptsAfterFailure,
+                "listener retry must remain deferred before five unscaled seconds");
+            Time.unscaledTime += 0.2f;
+            RestoringOrderRuntime.Update();
+            Check(World.EventSystem.ActiveCount == 2 && SoulAndServicePlugin.Instance.Warnings.Count == 1,
+                "listener retry must bind both listeners once after its backoff");
+            RestoringOrderRuntime.Update();
+            Check(World.EventSystem.ActiveCount == 2,
+                "a recovered listener lifetime must not duplicate listeners on ordinary updates");
+
+            var location = SourceLocation("listener-retry-" + failedAttempt, Abandoned);
+            RestoringOrderRuntime.ObserveServant(Summon(location), "listener-retry");
+            var tracker = Tracker(active: false, counter: 0);
+            RestoringOrderRuntime.Update();
+            Check(!tracker.CounterActive && tracker.Checks == 0,
+                "listener recovery must not fabricate scene-story readiness");
+            SignalStories();
+            Time.unscaledTime += 2f;
+            RestoringOrderRuntime.Update();
+            Check(tracker.CounterActive && tracker.Checks == 1,
+                "recovered listeners must repair a reviewed quest only after the real scene-story event");
+        }
+        static void ListenerFailureWarningEpisodes() {
+            Reset();
+            World.EventSystem.FailSceneSubscriptionAttempt(1);
+            World.EventSystem.FailSceneSubscriptionAttempt(2);
+            RestoringOrderRuntime.Update();
+            Check(SoulAndServicePlugin.Instance.Warnings.Count == 1,
+                "the first failed listener retry episode must log once");
+            Time.unscaledTime += 5.0f;
+            RestoringOrderRuntime.Update();
+            Check(SoulAndServicePlugin.Instance.Warnings.Count == 1 && World.EventSystem.ActiveCount == 0,
+                "a repeated failure in the same retry episode must remain bounded to one warning");
+            Time.unscaledTime += 5.0f;
+            RestoringOrderRuntime.Update();
+            Check(World.EventSystem.ActiveCount == 2 && SoulAndServicePlugin.Instance.Warnings.Count == 1,
+                "a listener retry episode must still recover after multiple failed intervals");
+
+            SceneLifetimeEvents.Get = new SceneLifetimeEvents { EverythingInitialized = true };
+            World.EventSystem.FailSceneSubscriptionAttempt(World.EventSystem.SubscriptionAttempts + 1);
+            RestoringOrderRuntime.Update();
+            Check(World.EventSystem.ActiveCount == 0 && SoulAndServicePlugin.Instance.Warnings.Count == 2
+                && SoulAndServicePlugin.Instance.Warnings[1].Contains("Injected scene subscription failure")
+                && SoulAndServicePlugin.Instance.Warnings[1].Contains("at "),
+                "a new scene lifetime must begin a new one-warning failure episode with full diagnostics");
+        }
+        static void ShutdownBeforeBindingAndRetryReset() {
+            Reset();
+            RestoringOrderRuntime.Shutdown();
+            RestoringOrderRuntime.Shutdown();
+            Check(World.EventSystem.ActiveCount == 0,
+                "shutdown before listener binding and repeated shutdown must be null-safe");
+
+            World.EventSystem.FailSceneSubscriptionAttempt(1);
+            RestoringOrderRuntime.Update();
+            Check(World.EventSystem.ActiveCount == 0 && SoulAndServicePlugin.Instance.Warnings.Count == 1,
+                "the retry-reset fixture must first fail listener binding");
+            RestoringOrderRuntime.Shutdown();
+            RestoringOrderRuntime.Update();
+            Check(World.EventSystem.ActiveCount == 2,
+                "shutdown must clear listener retry state so a later update binds immediately");
+        }
+        static void CounterRepairFailureRemainsDisabled() {
+            Reset();
+            var location = SourceLocation("counter-repair-failure", Abandoned);
+            RestoringOrderRuntime.ObserveServant(Summon(location), "counter-repair-failure");
+            var tracker = Tracker(counter: 1);
+            tracker.Cache(location);
+            tracker.ThrowOnRemoveLocation = true;
+            RestoringOrderRuntime.Update();
+            SignalStories();
+            Time.unscaledTime += 2f;
+            RestoringOrderRuntime.Update();
+            Check(SoulAndServicePlugin.Instance.Warnings.Count == 1
+                && SoulAndServicePlugin.Instance.Warnings[0].Contains("existing-counter repair disabled")
+                && SoulAndServicePlugin.Instance.Warnings[0].Contains("Injected native counter removal failure")
+                && SoulAndServicePlugin.Instance.Warnings[0].Contains("at ")
+                && tracker.NativeRemoveCalls == 0 && tracker.Cached(location),
+                "an actual counter repair error must disable repair without reporting a completed native removal");
+            tracker.ThrowOnRemoveLocation = false;
+            Time.unscaledTime += 2f;
+            RestoringOrderRuntime.Update();
+            Check(SoulAndServicePlugin.Instance.Warnings.Count == 1
+                && tracker.NativeRemoveCalls == 0 && tracker.Cached(location),
+                "a disabled counter repair path must not retry and mutate the quest later");
         }
         static void Reset(bool ready = true) {
             World.Reset();

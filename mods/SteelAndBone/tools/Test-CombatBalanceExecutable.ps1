@@ -54,7 +54,7 @@ try {
         'EliteRuleClampsEnabled', 'GetEliteWeaknessBonusRetention', 'GetEliteMinimumResistanceMultiplier',
         'ApplyEliteRuleClamp', 'TryGetOrdinaryHumanoidArmorTier', 'GetOrdinaryHumanoidArmorMaterial',
         'GetArmorTargetLabel', 'TryResolveArrowMaterialRule', 'TryResolveArmorTierPhysicalRule',
-        'ApplyPresetIntensity', 'HasMeaningfulEffect', 'GetRuleImpact', 'ResolveNativePartSubtype',
+        'ApplyPresetIntensity', 'ResolveFixedMatchup', 'HasMeaningfulEffect', 'GetRuleImpact', 'ResolveNativePartSubtype',
         'GetVanillaAmplificationStrength', 'GetMinimumAmplifiedVanillaResistance',
         'GetMaximumAmplifiedVanillaWeakness', 'AmplifyVanillaMultiplier',
         'EnsureDamagePartAdjustmentCapacity', 'TryApplyWeightedDamageComposition',
@@ -135,6 +135,9 @@ namespace SteelAndBone
         private ConfigEntry<float> _eliteWeaknessBonusRetention;
         private ConfigEntry<float> _eliteMinimumResistanceMultiplier;
         private ConfigEntry<float> _materialRuleIntensity;
+        private ConfigEntry<bool> _fixedMatchupsEnabled;
+        private ConfigEntry<float> _fixedResistanceMultiplier;
+        private ConfigEntry<float> _fixedWeaknessMultiplier;
         private ConfigEntry<bool> _amplifyVanillaMultipliers;
         private ConfigEntry<float> _vanillaAmplificationStrength;
         private ConfigEntry<float> _minimumAmplifiedVanillaResistance;
@@ -143,6 +146,12 @@ namespace SteelAndBone
         private float[] _damagePartAdjustments = new float[1];
         private readonly System.Collections.Generic.Dictionary<int, PendingDamageFeedback> _pendingDamageFeedback = new System.Collections.Generic.Dictionary<int, PendingDamageFeedback>();
         internal float LastFeedbackMultiplier = float.NaN;
+        internal float LastLessonMultiplier = float.NaN;
+        public void SetFixedMatchups(bool enabled, float resistance, float weakness) {
+            _fixedMatchupsEnabled = new ConfigEntry<bool>(enabled);
+            _fixedResistanceMultiplier = new ConfigEntry<float>(resistance);
+            _fixedWeaknessMultiplier = new ConfigEntry<float>(weakness);
+        }
         private static readonly DamageTag PhysicalDamageTags = DamageTag.Slashing | DamageTag.Piercing | DamageTag.Bludgeoning | DamageTag.GenericPhysical;
         public void SetEliteSettings(bool enabled, float retention, float floor) {
             _eliteRuleClampsEnabled = new ConfigEntry<bool>(enabled); _eliteWeaknessBonusRetention = new ConfigEntry<float>(retention);
@@ -172,7 +181,7 @@ namespace SteelAndBone
             match = new DamageRuleMatch(multiplier, "Harness", part.ResolvedPhysicalSubtype, 1, GetRuleImpact(multiplier), multiplier, false); return true;
         }
         private bool CombatLessonsEnabled() { return false; }
-        private void CollectPartLessons(System.Collections.Generic.List<CombatLesson> lessons, TargetClassification target, DamageClassification part, DamageRuleMatch match, bool matched, float multiplier) { }
+        private void CollectPartLessons(System.Collections.Generic.List<CombatLesson> lessons, TargetClassification target, DamageClassification part, DamageRuleMatch match, bool matched, float multiplier) { LastLessonMultiplier = multiplier; }
         private void RememberDamageFeedback(Damage damage, float multiplier, string target, string kind) {
             LastFeedbackMultiplier = multiplier; _pendingDamageFeedback[System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(damage)] = new PendingDamageFeedback();
         }

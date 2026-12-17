@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -8,6 +8,7 @@ using HarmonyLib;
 using Awaken.TG.Main.Character;
 using Awaken.TG.Main.Fights.DamageInfo;
 using Awaken.TG.Main.Heroes;
+using Awaken.TG.Main.Heroes.Items;
 
 namespace SteelAndBone
 {
@@ -28,6 +29,8 @@ namespace SteelAndBone
 
         private ConfigEntry<bool> _enabled = new ConfigEntry<bool>(true);
         private ConfigEntry<bool> _difficultyModifiersEnabled = new ConfigEntry<bool>(true);
+        private ConfigEntry<float> _playerArmorCurveConstant = new ConfigEntry<float>(50f);
+        private ConfigEntry<float> _playerArmorProtectionCap = new ConfigEntry<float>(0.95f);
 
         // PRODUCTION_GATE_METHODS
 
@@ -39,7 +42,9 @@ namespace SteelAndBone
         public static void Run()
         {
             TestCurve();
+            TestConfiguredCurveAndRefresh();
             TestRemainingAndDisplayGates();
+            TestPhysicalArmorTiers();
             TestCombatAndPredictionTranspilers();
             TestDisplayTranspiler();
         }
@@ -105,6 +110,57 @@ namespace SteelAndBone
             Equal(100f, SteelAndBonePlugin.ArmorValueForDisplay(hero), "missing plugin display retains native armor");
         }
 
+        private static void TestConfiguredCurveAndRefresh()
+        {
+            Equal(0.6f, PlayerArmorCurve.Reduction(99f, 66f), "K=66 gives 60 percent at 99 armor");
+            Equal(0.6f, PlayerArmorCurve.Reduction(99f, 66f, 0.8f), "cap does not scale sub-cap protection");
+            Equal(0.8f, PlayerArmorCurve.Reduction(264f, 66f, 0.8f), "configured cap threshold");
+            Equal(0.8f, PlayerArmorCurve.Reduction(100000f, 66f, 0.8f), "configured cap above threshold");
+            Equal(0.8f, PlayerArmorCurve.Reduction(float.PositiveInfinity, 66f, 0.8f), "configured infinity cap");
+            foreach (float armor in new[] { float.NegativeInfinity, -1f, 0f, float.NaN })
+                Equal(0f, PlayerArmorCurve.Reduction(armor, 66f, 0.8f), "invalid or nonpositive armor remains unprotected");
+
+            Hero hero = new Hero { Armor = 99f, Weight = new ArmorWeight() };
+            Hero.Current = hero;
+            SteelAndBonePlugin plugin = NewPlugin(true, true, true);
+            SteelAndBonePlugin.Instance = plugin;
+            SetPrivate(plugin, "_playerArmorCurveConstant", new ConfigEntry<float>(66f));
+            SetPrivate(plugin, "_playerArmorProtectionCap", new ConfigEntry<float>(0.8f));
+            foreach (float armor in new[] { -1f, 0f, 99f, 264f, 100000f, float.PositiveInfinity })
+            {
+                hero.Armor = armor;
+                float remaining = SteelAndBonePlugin.PlayerArmorRemaining(armor, hero);
+                Equal(1f - PlayerArmorCurve.Reduction(armor, 66f, 0.8f), remaining, "combat/prediction shared conversion uses configured curve");
+                Equal((1f - remaining) * 100f, SteelAndBonePlugin.ArmorValueForDisplay(hero), "display agrees with shared combat/prediction conversion");
+            }
+            hero.Armor = 99f;
+            Equal(0.05f, SteelAndBonePlugin.PlayerArmorRemaining(99f, new Npc()), "configured curve leaves NPC conversion native");
+            Grailwright.Shared.BorrowedHeroContext.IsActive = true;
+            Equal(0.05f, SteelAndBonePlugin.PlayerArmorRemaining(99f, hero), "borrowed hero bypasses configured curve");
+            Equal(99f, SteelAndBonePlugin.ArmorValueForDisplay(hero), "borrowed hero display remains native");
+            Grailwright.Shared.BorrowedHeroContext.IsActive = false;
+
+            var view = new Awaken.TG.Main.Heroes.CharacterSheet.Items.Equipment.VEquipmentUI();
+            UnityEngine.Object.TestObjects = new object[] { view };
+            MethodInfo refresh = typeof(SteelAndBonePlugin).GetMethod("RefreshPlayerArmorDisplay", BindingFlags.NonPublic | BindingFlags.Instance);
+            refresh.Invoke(plugin, new object[] { false });
+            Equal(1f, view.RefreshCount, "first display refresh");
+            refresh.Invoke(plugin, new object[] { false });
+            Equal(1f, view.RefreshCount, "stable display does not refresh");
+            SetPrivate(plugin, "_playerArmorCurveConstant", new ConfigEntry<float>(50f));
+            refresh.Invoke(plugin, new object[] { true });
+            Equal(2f, view.RefreshCount, "forced refresh updates a changed curve with unchanged armor");
+            SetPrivate(plugin, "_playerArmorProtectionCap", new ConfigEntry<float>(0.95f));
+            Equal(PlayerArmorCurve.Reduction(99f) * 100f, SteelAndBonePlugin.ArmorValueForDisplay(hero), "neutral settings retain default curve");
+            SetPrivate(plugin, "_playerArmorCurveConstant", null);
+            SetPrivate(plugin, "_playerArmorProtectionCap", null);
+            Equal(1f - PlayerArmorCurve.Reduction(99f), SteelAndBonePlugin.PlayerArmorRemaining(99f, hero), "missing entries fall back to default curve");
+            Equal(PlayerArmorCurve.Reduction(99f) * 100f, SteelAndBonePlugin.ArmorValueForDisplay(hero), "missing entries display default curve");
+            UnityEngine.Object.TestObjects = new object[0];
+            Hero.Current = null;
+            SteelAndBonePlugin.Instance = null;
+        }
+
         private static void TestCombatAndPredictionTranspilers()
         {
             MethodInfo native = AccessTools.Method(typeof(Damage), nameof(Damage.GetArmorMitigatedMultiplier), new[] { typeof(float) });
@@ -129,6 +185,52 @@ namespace SteelAndBone
             Throws(() => SteelAndBonePlugin.ReplaceArmorConversion(new[] {
                 new CodeInstruction(OpCodes.Call, native), new CodeInstruction(OpCodes.Call, native) }, OpCodes.Ldarg_2),
                 "multiple native armor conversions are rejected");
+        }
+
+        private static void TestPhysicalArmorTiers()
+        {
+            Hero hero = new Hero { Armor = 90f, Weight = new ArmorWeight() };
+            SteelAndBonePlugin plugin = NewPlugin(true, true, true);
+            SteelAndBonePlugin.Instance = plugin;
+            SetPrivate(plugin, "_modifyArmorTierProtection", new ConfigEntry<bool>(true));
+            ItemWeight[] tiers = { ItemWeight.Light, ItemWeight.Medium, ItemWeight.Heavy, ItemWeight.Overload };
+            float[] expectedArmor = { 90f, 94.5f, 99f, 99f };
+            DamageSubType[] physical = { DamageSubType.GenericPhysical, DamageSubType.Slashing, DamageSubType.Piercing, DamageSubType.Bludgeoning };
+            for (int i = 0; i < tiers.Length; i++)
+            {
+                hero.Weight.ArmorWeightType = tiers[i];
+                foreach (DamageSubType subtype in physical)
+                {
+                    float armor = SteelAndBonePlugin.ApplyPhysicalArmorTier(hero, subtype, 90f);
+                    Equal(expectedArmor[i], armor, tiers[i] + " physical points");
+                    Equal(50f / (expectedArmor[i] - 20f + 50f),
+                        SteelAndBonePlugin.PlayerArmorRemaining(armor - 20f, hero), tiers[i] + " penetration follows bonus");
+                }
+                foreach (DamageSubType subtype in new[] { DamageSubType.GenericMagical, DamageSubType.Fire, DamageSubType.Cold,
+                    DamageSubType.Electric, DamageSubType.Poison, DamageSubType.Wet, DamageSubType.Wyrdness, DamageSubType.Pure, DamageSubType.Default })
+                {
+                    Equal(90f, SteelAndBonePlugin.ApplyPhysicalArmorTier(hero, subtype, 90f), tiers[i] + " nonphysical remains unchanged");
+                }
+                Equal(90f / 140f * 100f, SteelAndBonePlugin.ArmorValueForDisplay(hero), tiers[i] + " generic display excludes physical-only bonus");
+            }
+            Equal(0f, SteelAndBonePlugin.ApplyPhysicalArmorTier(hero, DamageSubType.GenericPhysical, 0f), "zero armor stays zero");
+            Equal(-10f, SteelAndBonePlugin.ApplyPhysicalArmorTier(hero, DamageSubType.GenericPhysical, -10f), "negative armor stays unchanged");
+            foreach (string gate in new[] { "_modifyArmorTierProtection", "_modifyPlayerArmorCurve", "_difficultyModifiersEnabled", "_enabled" })
+            {
+                SetPrivate(plugin, gate, new ConfigEntry<bool>(false));
+                Equal(90f, SteelAndBonePlugin.ApplyPhysicalArmorTier(hero, DamageSubType.GenericPhysical, 90f), gate + " disables tier bonus");
+                SetPrivate(plugin, gate, new ConfigEntry<bool>(true));
+            }
+            Grailwright.Shared.BorrowedHeroContext.IsActive = true;
+            Equal(90f, SteelAndBonePlugin.ApplyPhysicalArmorTier(hero, DamageSubType.GenericPhysical, 90f), "borrowed hero retains native armor");
+            Grailwright.Shared.BorrowedHeroContext.IsActive = false;
+            SetPrivate(plugin, "_playerArmorReady", false);
+            Equal(90f, SteelAndBonePlugin.ApplyPhysicalArmorTier(hero, DamageSubType.GenericPhysical, 90f), "failed hooks disable tier bonus");
+            SetPrivate(plugin, "_playerArmorReady", true);
+            hero.Weight = null;
+            Equal(90f, SteelAndBonePlugin.ApplyPhysicalArmorTier(hero, DamageSubType.GenericPhysical, 90f), "missing weight stays neutral");
+            Equal(90f, SteelAndBonePlugin.ApplyPhysicalArmorTier(null, DamageSubType.GenericPhysical, 90f), "missing hero stays neutral");
+            SteelAndBonePlugin.Instance = null;
         }
 
         private static void TestDisplayTranspiler()
@@ -217,7 +319,7 @@ namespace SteelAndBone
 
         private static void Equal(float expected, float actual, string message)
         {
-            if (Math.Abs(expected - actual) > 0.0001f) throw new InvalidOperationException(message + ": expected " + expected + ", got " + actual);
+            if (float.IsNaN(actual) || Math.Abs(expected - actual) > 0.0001f) throw new InvalidOperationException(message + ": expected " + expected + ", got " + actual);
         }
 
         private static void True(bool condition, string message)
@@ -302,7 +404,8 @@ namespace UnityEngine
     public sealed class GameObject { public bool activeInHierarchy = true; }
     public class Object
     {
-        public static T[] FindObjectsByType<T>(FindObjectsSortMode sortMode) { return new T[0]; }
+        public static object[] TestObjects = new object[0];
+        public static T[] FindObjectsByType<T>(FindObjectsSortMode sortMode) { return TestObjects.OfType<T>().ToArray(); }
     }
 }
 
@@ -316,7 +419,7 @@ namespace Awaken.TG.Main.Character
 namespace Awaken.TG.Main.Fights.DamageInfo
 {
     using Awaken.TG.Main.Character;
-    public enum DamageSubType { GenericPhysical }
+    public enum DamageSubType { GenericPhysical, Slashing, Piercing, Bludgeoning, GenericMagical, Fire, Cold, Electric, Poison, Wet, Wyrdness, Pure, Default }
     public class Damage { public static float GetArmorMitigatedMultiplier(float armor) { return 1f - Math.Min(Math.Max(armor / 100f, 0f), 0.95f); } public static float PreCalculateTakenDamage(ICharacter target, float damage, bool ignoreArmor, DamageSubType subtype) { return damage; } }
     public class DamageTypeDataBase { public float CalculateMultiplier(ref Damage damage, IAlive target) { return 1f; } }
 }
@@ -328,17 +431,20 @@ namespace Awaken.TG.Main.Heroes
     {
         public static Hero Current { get; set; }
         public float Armor { get; set; }
+        public Awaken.TG.Main.Heroes.Items.ArmorWeight Weight { get; set; }
         public bool HasBeenDiscarded { get; set; }
         public object Inventory { get; set; } = new object();
         public object AliveStats { get; set; } = new object();
         public float ArmorValue() { return Armor; }
-        public T TryGetElement<T>() where T : class { return null; }
+        public T TryGetElement<T>() where T : class { return Weight as T; }
+        public float TotalArmor(Awaken.TG.Main.Fights.DamageInfo.DamageSubType subtype) { return Armor; }
     }
 }
 
 namespace Awaken.TG.Main.Heroes.Items
 {
-    public class ArmorWeight { public float ArmorWeightScore { get; set; } }
+    public class ArmorWeight { public float ArmorWeightScore { get; set; } public ItemWeight ArmorWeightType { get; set; } }
+    public enum ItemWeight { Light, Medium, Heavy, Overload }
 }
 
 namespace Awaken.TG.Main.Heroes.CharacterSheet.Items.Equipment
@@ -347,7 +453,8 @@ namespace Awaken.TG.Main.Heroes.CharacterSheet.Items.Equipment
     {
         public UnityEngine.GameObject gameObject = new UnityEngine.GameObject();
         private object armorTitle;
-        public void SetArmorWeightBar(float amount) { }
+        public int RefreshCount { get; private set; }
+        public void SetArmorWeightBar(float amount) { RefreshCount++; }
     }
 }
 

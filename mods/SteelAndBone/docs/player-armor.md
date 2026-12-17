@@ -7,10 +7,19 @@ The player uses `min(0.95, A / (A + 50))`, where `A` is nonnegative effective
 armor after native penetration. Below the retained ceiling at 950 points,
 armor-only effective health is `1 + A / 50` relative to no armor.
 
-The same curve applies to every preset. `Difficulty - Player / ModifyPlayerArmorCurve`
+The same curve applies to every named preset. Version 4.7.0 exposes `PlayerArmorCurveConstant` and `PlayerArmorProtectionCap` as governed Custom values (defaults 50 and 0.95); combat, prediction and display all read them. At K=66, 99 effective armor gives 60% protection. Configuration changes force the current inventory display to refresh. `Difficulty - Player / ModifyPlayerArmorCurve`
 is an independent enable toggle, default true, gated by `Enabled` and
 `DifficultyModifiersEnabled`. Adding this setting alone does not reset schema 31.
 Presets do not replace the independent choice.
+
+Version 4.5.8 adds `Difficulty - Player / ModifyArmorTierProtection`, default
+true, requiring the active armor curve and Difficulty Modifiers. Physical armor
+points use Light x1.00, Medium x1.05, and Heavy/Overload x1.10 on every preset,
+before native penetration and conversion. GenericPhysical, Slashing, Piercing,
+and Bludgeoning qualify; magical and other subtypes receive no tier bonus.
+Disabling the curve also disables the bonus, avoiding the former native-cap
+problem. Borrowed-hero encounters retain native rules. Adding the independent
+setting keeps schema 33 and normal typed recovery; preset selection leaves it alone.
 
 | Armor | Native protection | Curve |
 | --- | ---: | ---: |
@@ -35,15 +44,19 @@ Implementation Boundary
   target argument. Only Hero targets use the new conversion. The original
   penetration subtraction, eligibility, IgnoreArmor, resistance, subtype
   normalization, block/parry and final damage logic remain intact.
-- Raw hero/item stats, armor multipliers, upgrades, requirements, perks, NG+
-  adjustments and saved values are not modified. NPCs, including root and child
+- A `Hero.TotalArmor(DamageSubType)` postfix multiplies positive physical armor
+  query results by the current load-tier bonus. Actual combat and prediction
+  both query this method before penetration. The hook belongs to the same
+  fail-closed Harmony owner as conversion and display.
+- Raw hero/item stats, native armor multipliers, upgrades, requirements, perks,
+  NG+ adjustments and saved values are not modified. NPCs, including root and child
   summons, continue through the native helper and existing material rules.
 - Negative armor gives zero protection. The 950-point bound prevents overflow
   and retains 95% protection even for positive infinity; NaN yields zero armor
   protection in the new helper. No new penetration clamp is introduced.
 - The equipment display replaces only the native `ArmorValue * 0.01` input.
-  Its localized text remains native and its percentage reflects the active
-  curve before penetration and other defenses. Better UI copies the corrected
+  Its localized text remains native and its percentage reflects base protection
+  before the physical-only tier bonus, penetration and other defenses. Better UI copies the corrected
   native label. Item and attribute comparisons keep raw armor points.
 - Active equipment views refresh when the observed hero armor or feature state
   changes during the existing difficulty update. Closing views are tolerated.
@@ -73,3 +86,9 @@ attribute and upgrade changes, Better UI, enable/disable, scene/save transitions
 and early/middle/late light/medium/heavy builds. Repeated Born in Armor refresh
 must be compared with native behavior: its graph may include its prior additive
 bonus when recomputing. No perk rewrite is part of this feature.
+
+Include each physical subtype and a mixed physical/magic hit across Light,
+Medium, Heavy and Overload, bonus and curve toggles, and upgraded equipment
+crossing native load thresholds. The bonus is discrete: entering a lighter tier
+can lose its former bonus even when the equipment's raw armor rises. Record
+that tradeoff and weight/stamina costs in the campaign balance comparison.

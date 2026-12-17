@@ -22,6 +22,8 @@ namespace SteelAndBone
         private void EnterBorrowedHero(Hero hero)
         {
             RemoveDifficultyStatTweaks(hero);
+            RefreshCampaignLogistics();
+            RefreshEquipmentBalance();
             RemoveAllEnemySightRangeTweaks();
             RemoveAllEnemyMovementSpeedTweaks();
             ClearPotionPoisoningBuckets(hero);
@@ -45,6 +47,8 @@ namespace SteelAndBone
         private void LeaveBorrowedHero()
         {
             ReapplyDifficultyStatTweaks();
+            RefreshCampaignLogistics();
+            RefreshEquipmentBalance();
             RefreshEnemyRuntimeTweaks();
             RefreshPlayerArmorDisplay();
         }
@@ -65,7 +69,7 @@ namespace SteelAndBone
             private static void Postfix(Skill __instance, string __0, ref float? __result)
             {
                 SteelAndBonePlugin plugin = Instance;
-                if (plugin == null || !plugin.DifficultyModifiersAreEnabled()
+                if (plugin == null || !plugin.ItemTweaksAreEnabled()
                     || (__0 != "BonusDamageMultiplier" && __0 != "BonusDamageGain" && __0 != "BonusDamageCalculated")
                     || __instance.Graph == null || __instance.Graph.GUID != PoisonRingGraphGuid) return;
                 Item item = __instance.SourceItem;

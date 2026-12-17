@@ -10,6 +10,7 @@ namespace SteelAndBone
             TestHumanoidTables();
             TestArmorSkipAndDamping();
             TestWeightedComposition();
+            TestFixedMatchups();
             TestCatalog();
         }
 
@@ -223,6 +224,58 @@ namespace SteelAndBone
                 "fully immune composition did not complete");
             Equal(0.00f, immuneModifier, "fully immune damage changed");
             Equal(0.00f, immune.LastFeedbackMultiplier, "fully immune feedback was not zero");
+        }
+
+        private static void TestFixedMatchups()
+        {
+            SteelAndBonePlugin plugin = NewWeightedPlugin(0.70f);
+            plugin.SetFixedMatchups(true, 0.50f, 1.25f);
+            Damage mixed = DamageWithParts(
+                new DamageTypeDataPart(DamageSubType.Fire, 0.50f, 0.10f),
+                new DamageTypeDataPart(DamageSubType.Cold, 0.50f, 0.60f));
+            mixed.DamageReceivedMultiplierData.Set(DamageSubType.Fire, 0.20f);
+            mixed.DamageReceivedMultiplierData.Set(DamageSubType.Cold, 1.20f);
+            float modifier = 0.70f;
+            Check(plugin.TryApplyWeightedDamageComposition(null, new DamageClassification(), mixed, ref modifier), "fixed mixed composition");
+            Equal(0.875f, modifier, "fixed native reactions replaced exactly once");
+            Equal(0.875f, plugin.LastFeedbackMultiplier, "fixed mixed feedback agrees");
+            Equal(1.25f, plugin.LastLessonMultiplier, "fixed lesson receives final component");
+            Equal(2.0f / 7.0f, mixed.DamageTypeData.Parts[0].TotalDamageMultiplier, "fixed resisted share");
+            Equal(5.0f / 7.0f, mixed.DamageTypeData.Parts[1].TotalDamageMultiplier, "fixed weakness share");
+            Equal(0.0f, Strength(plugin, plugin.LastFeedbackMultiplier), "mixed resistance grants no Tenacity relief");
+
+            Damage custom = DamageWithParts(new DamageTypeDataPart(DamageSubType.Slashing, 1.0f, 1.0f));
+            custom.CustomMultipliers[DamageTag.Slashing] = 0.25f;
+            float customModifier = 0.30f; // Existing general difficulty is independent.
+            plugin.TryApplyWeightedDamageComposition(null, new DamageClassification(), custom, ref customModifier);
+            Equal(0.15f, customModifier, "fixed custom resistance preserves general difficulty");
+            Equal(0.50f, plugin.LastFeedbackMultiplier, "custom resistance feedback excludes difficulty");
+
+            plugin.SetFixedMatchups(true, 0.50f, 1.50f);
+            Damage weak = DamageWithParts(new DamageTypeDataPart(DamageSubType.Slashing, 1.0f, 1.0f));
+            weak.CustomMultipliers[DamageTag.Slashing] = 1.05f; // Already elite-clamped.
+            float weakModifier = 1.0f;
+            plugin.TryApplyWeightedDamageComposition(null, new DamageClassification(), weak, ref weakModifier);
+            Equal(1.50f, weakModifier, "fixed weakness follows elite limit resolution");
+            Equal(1.50f, plugin.LastFeedbackMultiplier, "weakness feedback");
+            Equal(1.0f, Strength(plugin, plugin.LastFeedbackMultiplier), "fixed weakness grants bounded Tenacity relief");
+
+            Damage immune = DamageWithParts(
+                new DamageTypeDataPart(DamageSubType.Fire, 0.50f, 0.0f),
+                new DamageTypeDataPart(DamageSubType.Cold, 0.50f, 0.50f));
+            immune.DamageReceivedMultiplierData.Set(DamageSubType.Fire, 0.0f);
+            immune.CustomMultipliers[DamageTag.Fire] = 2.0f;
+            float immuneModifier = 0.50f;
+            plugin.TryApplyWeightedDamageComposition(null, new DamageClassification(), immune, ref immuneModifier);
+            Equal(0.50f, immuneModifier, "fixed mode preserves immunity and neutral sibling");
+            Equal(0.0f, immune.DamageTypeData.Parts[0].TotalDamageMultiplier, "fixed mode never revives immune component");
+            Equal(0.50f, plugin.LastFeedbackMultiplier, "immune mixed feedback");
+            Equal(1.0f, plugin.ResolveFixedMatchup(1.0f), "neutral stays neutral");
+            Equal(0.0f, plugin.ResolveFixedMatchup(0.0f), "immunity stays zero");
+
+            plugin.SetFixedMatchups(false, 0.50f, 1.50f);
+            Equal(0.25f, plugin.ResolveFixedMatchup(0.25f), "disabled preserves authored resistance");
+            Equal(1.05f, plugin.ResolveFixedMatchup(1.05f), "disabled preserves authored weakness");
         }
 
         private static float Strength(SteelAndBonePlugin plugin, float multiplier)

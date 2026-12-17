@@ -22,6 +22,8 @@ namespace SteelAndBone
         private Func<string, string, int, string, string, bool> _showLesson;
         private Func<string, bool> _resetLessons;
         private Func<string, bool> _cancelLessons;
+        private object _lessonProvider;
+        private bool _lessonProviderUnavailable;
         private float _nextLessonProbe;
 
         private void BindCombatLessons()
@@ -51,18 +53,38 @@ namespace SteelAndBone
 
         private bool TryBindLessonProvider()
         {
+            BepInEx.PluginInfo info;
+            object provider = BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(
+                "ks.tgfoa.grail-floating-text", out info) && info != null ? info.Instance : null;
+            if (!ReferenceEquals(_lessonProvider, provider))
+            {
+                _lessonProvider = provider;
+                _lessonProviderUnavailable = false;
+                _lessonState = null;
+                _resetLessons = null;
+                _cancelLessons = null;
+                _showLesson = null;
+                _nextLessonProbe = 0.0f;
+            }
+            if (provider == null || _lessonProviderUnavailable) return false;
             if (_showLesson != null) return true;
             if (Time.unscaledTime < _nextLessonProbe) return false;
             _nextLessonProbe = Time.unscaledTime + 10.0f;
+            // Cache unsupported providers too. Runtime delivery failures may retry this
+            // provider after the existing cooldown, without scanning other assemblies.
+            _lessonProviderUnavailable = true;
             try
             {
-                Type api = AccessTools.TypeByName("GrailFloatingText.NotificationApi");
-                MethodInfo supports = api == null ? null : api.GetMethod("SupportsFeature", new[] { typeof(string) });
-                if (supports == null || !(bool)supports.Invoke(null, new object[] { "OnceEvents" })) return false;
+                Type api = provider.GetType().Assembly.GetType("GrailFloatingText.NotificationApi", false);
+                MethodInfo supports = api == null ? null : api.GetMethod("SupportsFeature",
+                    BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(string) }, null);
+                if (supports == null || supports.ReturnType != typeof(bool)
+                    || !(bool)supports.Invoke(null, new object[] { "OnceEvents" })) return false;
                 _lessonState = (Func<string, string, int, string>)Delegate.CreateDelegate(typeof(Func<string, string, int, string>), api.GetMethod("GetOnceEventState"));
                 _resetLessons = (Func<string, bool>)Delegate.CreateDelegate(typeof(Func<string, bool>), api.GetMethod("ResetOnceEvents"));
                 _cancelLessons = (Func<string, bool>)Delegate.CreateDelegate(typeof(Func<string, bool>), api.GetMethod("CancelOnceEvents"));
                 _showLesson = (Func<string, string, int, string, string, bool>)Delegate.CreateDelegate(typeof(Func<string, string, int, string, string, bool>), api.GetMethod("TryShowOnceEvent"));
+                _lessonProviderUnavailable = false;
                 return true;
             }
             catch { _showLesson = null; return false; }
@@ -93,12 +115,13 @@ namespace SteelAndBone
                 try
                 {
                     if (plugin == null || plugin._enabled == null || !plugin._enabled.Value
-                        || !plugin.CombatLessonsEnabled() || __instance == null || __0 == null || __1 == null
+                        || __instance == null || __0 == null || __1 == null
                         || Hero.Current == null
                         || __0.IsPositive || !__0.CanBeApplied || __result.type != StatusAddType.None
                         || !ReferenceEquals(__1.GetSourceCharacter, Hero.Current)) return;
                     NpcElement target = __instance.ParentModel as NpcElement;
-                    if (target == null || target.HasBeenDiscarded || target.IsSummonOrAlly) return;
+                    if (target == null || target.HasBeenDiscarded || target.IsSummonOrAlly
+                        || !plugin.CombatLessonsEnabled()) return;
                     foreach (TemplateReference reference in target.StatusStats.InvulnerableToStatuses)
                     {
                         StatusTemplate immuneTo = reference.Get<StatusTemplate>();
@@ -149,7 +172,8 @@ namespace SteelAndBone
             foreach (CombatLesson lesson in CombatLessonCatalog.Lessons)
                 if (CombatLessonCatalog.Matches(lesson, normalizedTarget, kind, multiplier)) AddLesson(lessons, lesson);
 
-            if (matched && match.DamageLabel.IndexOf("Heavy", StringComparison.OrdinalIgnoreCase) >= 0)
+            if ((_fixedMatchupsEnabled == null || !_fixedMatchupsEnabled.Value)
+                && matched && match.DamageLabel.IndexOf("Heavy", StringComparison.OrdinalIgnoreCase) >= 0)
                 AddLesson(lessons, TechniqueLesson("heavy-material-breach", "Heavy attacks soften some physical material resistance. They do not bypass armor or native immunity.", CombatLessonCatalog.IconFor(kind)));
             if (matched && match.DamageLabel.IndexOf("Area", StringComparison.OrdinalIgnoreCase) >= 0 && multiplier > 1.001f)
                 AddLesson(lessons, TechniqueLesson("area-swarm", "Area attacks have an advantage against swarms.", "combat"));

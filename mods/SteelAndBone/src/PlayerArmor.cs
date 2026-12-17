@@ -16,23 +16,21 @@ namespace SteelAndBone
 {
     internal static class PlayerArmorCurve
     {
-        internal static float Reduction(float effectiveArmor)
+        internal static float Reduction(float effectiveArmor, float constant = 50.0f, float protectionCap = 0.95f)
         {
             if (float.IsNaN(effectiveArmor) || effectiveArmor <= 0.0f)
             {
                 return 0.0f;
             }
-            if (effectiveArmor >= 950.0f)
-            {
-                return 0.95f;
-            }
-            return effectiveArmor / (effectiveArmor + 50.0f);
+            if (float.IsPositiveInfinity(effectiveArmor)) return protectionCap;
+            return Math.Min(protectionCap, effectiveArmor / (effectiveArmor + constant));
         }
     }
 
     public partial class SteelAndBonePlugin
     {
         private ConfigEntry<bool> _modifyPlayerArmorCurve;
+        private ConfigEntry<bool> _modifyArmorTierProtection;
         private Harmony _playerArmorHarmony;
         private bool _playerArmorReady;
         private bool _lastArmorDisplayEnabled;
@@ -56,7 +54,8 @@ namespace SteelAndBone
                     new[] { typeof(Damage).MakeByRefType(), typeof(IAlive) });
                 MethodInfo prediction = AccessTools.Method(typeof(Damage), "PreCalculateTakenDamage",
                     new[] { typeof(ICharacter), typeof(float), typeof(bool), typeof(DamageSubType) });
-                if (combat == null || prediction == null || ArmorDisplayMethod == null
+                MethodInfo totalArmor = AccessTools.Method(typeof(Hero), "TotalArmor", new[] { typeof(DamageSubType) });
+                if (combat == null || prediction == null || totalArmor == null || ArmorDisplayMethod == null
                     || AccessTools.Field(typeof(VEquipmentUI), "armorTitle") == null)
                 {
                     throw new MissingMethodException("Player armor combat, prediction, or equipment display hook is missing.");
@@ -66,6 +65,8 @@ namespace SteelAndBone
                     typeof(PlayerArmorCombatPatch), nameof(PlayerArmorCombatPatch.Transpiler)));
                 _playerArmorHarmony.Patch(prediction, transpiler: new HarmonyMethod(
                     typeof(PlayerArmorPredictionPatch), nameof(PlayerArmorPredictionPatch.Transpiler)));
+                _playerArmorHarmony.Patch(totalArmor, postfix: new HarmonyMethod(
+                    typeof(PlayerPhysicalArmorPatch), nameof(PlayerPhysicalArmorPatch.Postfix)));
                 _playerArmorHarmony.Patch(ArmorDisplayMethod, transpiler: new HarmonyMethod(
                     typeof(PlayerArmorDisplayPatch), nameof(PlayerArmorDisplayPatch.Transpiler)));
                 _playerArmorReady = true;
@@ -91,7 +92,7 @@ namespace SteelAndBone
             }
         }
 
-        private void RefreshPlayerArmorDisplay()
+        private void RefreshPlayerArmorDisplay(bool force = false)
         {
             Hero hero = Hero.Current;
             if (hero == null || hero.HasBeenDiscarded || ArmorDisplayMethod == null)
@@ -106,7 +107,7 @@ namespace SteelAndBone
             }
             bool active = PlayerArmorCurveIsEnabled;
             float armor = hero.ArmorValue();
-            if (ReferenceEquals(hero, _armorDisplayHero)
+            if (!force && ReferenceEquals(hero, _armorDisplayHero)
                 && armor.Equals(_lastDisplayedArmor) && active == _lastArmorDisplayEnabled)
             {
                 return;
@@ -135,9 +136,48 @@ namespace SteelAndBone
             SteelAndBonePlugin plugin = Instance;
             if (target is Hero && plugin != null && plugin.PlayerArmorCurveIsEnabled)
             {
-                return 1.0f - PlayerArmorCurve.Reduction(effectiveArmor);
+                return 1.0f - PlayerArmorCurve.Reduction(effectiveArmor, plugin._playerArmorCurveConstant?.Value ?? 50.0f, plugin._playerArmorProtectionCap?.Value ?? 0.95f);
             }
             return Damage.GetArmorMitigatedMultiplier(effectiveArmor);
+        }
+
+        internal static float PhysicalArmorTierMultiplier(Hero hero)
+        {
+            SteelAndBonePlugin plugin = Instance;
+            if (plugin == null || !plugin.PlayerArmorCurveIsEnabled
+                || !plugin.DifficultyModifierIsEnabled(plugin._modifyArmorTierProtection))
+            {
+                return 1.0f;
+            }
+            ArmorWeight weight = hero == null ? null : hero.TryGetElement<ArmorWeight>();
+            if (weight == null)
+            {
+                return 1.0f;
+            }
+            if (weight.ArmorWeightType == ItemWeight.Medium)
+            {
+                return 1.05f;
+            }
+            return weight.ArmorWeightType == ItemWeight.Heavy || weight.ArmorWeightType == ItemWeight.Overload
+                ? 1.10f : 1.0f;
+        }
+
+        internal static float ApplyPhysicalArmorTier(Hero hero, DamageSubType subtype, float armor)
+        {
+            if (armor > 0.0f && (subtype == DamageSubType.GenericPhysical || subtype == DamageSubType.Slashing
+                || subtype == DamageSubType.Piercing || subtype == DamageSubType.Bludgeoning))
+            {
+                return armor * PhysicalArmorTierMultiplier(hero);
+            }
+            return armor;
+        }
+
+        private static class PlayerPhysicalArmorPatch
+        {
+            public static void Postfix(Hero __instance, DamageSubType __0, ref float __result)
+            {
+                __result = ApplyPhysicalArmorTier(__instance, __0, __result);
+            }
         }
 
         internal static IEnumerable<CodeInstruction> ReplaceArmorConversion(
@@ -189,7 +229,7 @@ namespace SteelAndBone
             // The native label converts this value to percent using * 0.01.
             // Only this UI call receives percentage points; Hero.ArmorValue remains untouched.
             return plugin != null && plugin.PlayerArmorCurveIsEnabled
-                ? PlayerArmorCurve.Reduction(armor) * 100.0f
+                ? PlayerArmorCurve.Reduction(armor, plugin._playerArmorCurveConstant?.Value ?? 50.0f, plugin._playerArmorProtectionCap?.Value ?? 0.95f) * 100.0f
                 : armor;
         }
 

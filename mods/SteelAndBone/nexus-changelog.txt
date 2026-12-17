@@ -1,6 +1,6 @@
-TargetVersion=4.5.4
-BaselineVersion=4.5.3
-Added independently adjustable character XP rates for kills, quests/objectives, exploration, and proficiency-level rewards, plus a separate proficiency practice rate. Character XP defaults to x0.90/x0.80/x0.70 on Tempered/Hardened/Crucible, while proficiency practice stays at the native x1.00 on every preset. Discovery notifications match the adjusted reward.
-Enabled stronger crime fines by default: assault/murder use x1.5/x2/x2.5 and theft, pickpocketing, trespassing, and lockpicking use x1.25/x1.5/x1.75. Existing stored and scripted/custom bounties stay unchanged; higher new bounties can reach native crime escalation thresholds sooner.
-Expanded applied presets to all 29 balance values and corrected XP overlap warnings to follow each active XP multiplier independently of damage pressure.
-Config schema 33 replaces the shared ExperienceMultiplier with five distinct settings. Older configs are backed up and regenerated; compatible customized settings are restored, but the removed shared XP value is not imported. New controls start enabled with preset defaults.
+TargetVersion=4.8.5
+BaselineVersion=4.8.4
+Added independent Damage From Wyrdspawn and Damage To Wyrdspawn controls for ordinary Wyrdspawn, including combat with player-owned summons. Both default to x1 and leave other enemies unchanged.
+Added optional Fixed Matchups with configurable resistance and weakness multipliers, defaulting to x0.50 and x1.25. Resolved damage components, feedback, and Tenacity relief use the selected values while neutral matchups and native immunity remain intact.
+Halved Tenacity resistance to parry stamina damage so successful parries retain more of their native stamina damage and perk bonuses.
+Fixed floating-point decimals in standard food health-recovery duration tooltips without changing actual duration or healing.

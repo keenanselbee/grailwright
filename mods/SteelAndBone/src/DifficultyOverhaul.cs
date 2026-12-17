@@ -11,6 +11,7 @@ using Awaken.TG.Main.AI.Fights.Projectiles;
 using Awaken.TG.Main.AI.SummonsAndAllies;
 using Awaken.TG.Main.Animations.FSM.Heroes.Machines;
 using Awaken.TG.MVC;
+using Awaken.TG.MVC.Domains;
 using Awaken.TG.MVC.Events;
 using Awaken.TG.Main.Animations.FSM.Npc.Machines;
 using Awaken.TG.Main.Character;
@@ -47,6 +48,7 @@ using Awaken.TG.Main.Templates;
 using Awaken.TG.Main.UI.HUD.Notifications;
 using Awaken.TG.Main.UI.HUD.AdvancedNotifications.LeftScreen.LocationDiscovery;
 using Awaken.TG.Main.Utility.RichEnums;
+using Awaken.TG.Main.Utility.TokenTexts;
 using Awaken.TG.Main.VisualGraphUtils;
 using Awaken.TG.MVC.Utils;
 using BepInEx;
@@ -92,8 +94,6 @@ namespace SteelAndBone
         private const float NativePotionPoisoningBuildup = 60.0f;
         private const float NativePotionPoisoningThreshold = 100.0f;
         private const float PotionPoisoningBuildupPerPotion = 40.0f;
-        private const float ResourcePotionPoisoningDrainFraction = 0.30f;
-        private const float UtilityPotionPoisoningDrainFraction = 0.15f;
         private const float FoodStaminaTickSeconds = 1.0f;
         private const float FoodStaminaPostOverexertionDelaySeconds = 0.10f;
         private const float FoodOverexertionDurationMultiplier = 0.50f;
@@ -106,6 +106,11 @@ namespace SteelAndBone
         private const float TenacityMaximum = 0.80f;
         private const float TenacityStatusMaximum = 0.60f;
         private const float HostResolveSnapshotIntervalSeconds = 1.0f;
+        private const int HostResolveEnemyCountCap = 5;
+        private const int HostResolveTargetCapacity = 128;
+        private const float HostResolveTargetIdleSeconds = 5.0f;
+        private const float HostResolveCrowdReliefPerEnemy = 0.10f;
+        private const float HostResolveCrowdTransitionPerSecond = 0.25f;
         private const float HostResolveRange = 50.0f;
         private const int HostResolveSummonCountCap = 8;
         private const float CommonHostResolveMaximum = 1.25f;
@@ -124,18 +129,36 @@ namespace SteelAndBone
             AccessTools.Field(typeof(VHeroStaminaUsedUpEffect), "vignetteFadeStrength");
         private static readonly FieldInfo StaminaVignetteTweenField =
             AccessTools.Field(typeof(VHeroStaminaUsedUpEffect), "_vignetteFade");
-        private static MethodInfo _betterUiLastEffectCountGetter;
-        private static MethodInfo _betterUiLastEffectCountSetter;
+        private static BetterUiFoodOverlayAdapter _betterUiFoodOverlay;
+        private bool _betterUiFoodOverlayFailed;
+        [ThreadStatic]
+        private static FoodSkillOverrideState _activeFoodSkillOverrideState;
+        [ThreadStatic]
+        private static ItemDescriptionPatchState _activeFoodDescriptionState;
         [ThreadStatic]
         private static bool _suppressRoutineResistedFlinch;
         [ThreadStatic]
         private static ICharacter _activePersistentAoEBuildupDealer;
 
         private ConfigEntry<bool> _difficultyModifiersEnabled;
-        private ConfigEntry<float> _playerDamagePressure;
-        private ConfigEntry<float> _supportingPressure;
+        private ConfigEntry<float> _combatStaminaRegenerationMultiplier;
+        private ConfigEntry<float> _manaShieldEffectiveness;
+        private ConfigEntry<float> _resourcePotionDrainFraction;
+        private ConfigEntry<float> _utilityPotionDrainFraction;
+        private ConfigEntry<float> _playerArmorCurveConstant;
+        private ConfigEntry<float> _playerArmorProtectionCap;
+        private float _potionPoisoningAuthoredDrainFraction;
+        private ConfigEntry<float> _playerDamageDealtMultiplier;
+        private ConfigEntry<float> _playerDamageTakenMultiplier;
+        private ConfigEntry<float> _staminaUsageMultiplier;
+        private ConfigEntry<float> _manaUsageMultiplier;
+        private ConfigEntry<float> _armorWeightPenaltyMultiplier;
+        private ConfigEntry<float> _playerPoiseDamageMultiplier;
+        private ConfigEntry<float> _enemyAttackRecoveryMultiplier;
+        private ConfigEntry<float> _lightArmorMovementMultiplier;
         private ConfigEntry<float> _passiveShieldProtectionShare;
-        private ConfigEntry<float> _arrowVelocityMultiplier;
+        private ConfigEntry<float> _playerArrowVelocityMultiplier;
+        private ConfigEntry<float> _hostileArrowVelocityMultiplier;
         private ConfigEntry<float> _enemyAwarenessMultiplier;
         private ConfigEntry<float> _potionPoisoningWindowSeconds;
         private ConfigEntry<float> _foodHealthRateMultiplier;
@@ -165,11 +188,26 @@ namespace SteelAndBone
         private ConfigEntry<float> _positiveParryWindowBonusMultiplier;
         private ConfigEntry<bool> _modifyPlayerPoiseDamageDealt;
         private ConfigEntry<bool> _tenacityEnabled;
-        private NpcElement[] _hostResolveSummonSnapshot = new NpcElement[0];
+        private readonly List<NpcElement> _hostResolveSummonSnapshot = new List<NpcElement>(32);
         private readonly HashSet<NpcElement> _hostResolveSummonBuildBuffer =
             new HashSet<NpcElement>();
+        private readonly List<NpcElement> _hostResolveEnemySnapshot = new List<NpcElement>(128);
+        private readonly Dictionary<NpcElement, HostResolveCrowdState> _hostResolveTargets =
+            new Dictionary<NpcElement, HostResolveCrowdState>(HostResolveTargetCapacity);
+        private readonly List<NpcElement> _hostResolvePruneBuffer = new List<NpcElement>(HostResolveTargetCapacity);
         private Hero _hostResolveSnapshotHero;
+        private Domain _hostResolveSnapshotDomain;
         private float _hostResolveSnapshotExpiresAt;
+        private int _hostResolveSnapshotVersion;
+
+        private sealed class HostResolveCrowdState
+        {
+            internal float Retention;
+            internal float TargetRetention;
+            internal float UpdatedAt;
+            internal float LastQueryAt;
+            internal int SnapshotVersion;
+        }
         private ConfigEntry<bool> _modifyPlayerArrowVelocity;
         private ConfigEntry<bool> _modifyPlayerArrowDrop;
         private ConfigEntry<float> _playerArrowGravityMultiplier;
@@ -349,6 +387,15 @@ namespace SteelAndBone
         {
             internal FoodSkillOverrideState Food;
             internal ParryItemDescriptionPatchState ParryItem;
+            internal ItemDescriptionPatchState PreviousFoodDescription;
+            internal bool DescriptionRestored;
+        }
+
+        private sealed class FoodDurationTokenState
+        {
+            internal TokenText Token;
+            internal string OriginalFormat;
+            internal bool Restored;
         }
 
         private sealed class TenacityParryTweak : StatTweak
@@ -383,6 +430,7 @@ namespace SteelAndBone
 
         private sealed class FoodSkillOverrideState
         {
+            internal FoodSkillOverrideState PreviousActiveState;
             internal Item Item;
             internal Hero Hero;
             internal readonly List<SkillVariableSnapshot> Snapshots =
@@ -395,31 +443,99 @@ namespace SteelAndBone
 
         private void BindDifficultyConfig()
         {
+            BindCampaignLogistics();
+            BindCampaignCombatOptions();
             _difficultyModifiersEnabled = Config.Bind(
                 "General",
                 "DifficultyModifiersEnabled",
                 true,
                 ConfigUi("Master switch for Steel and Bone's global damage, resource, armor, projectile, enemy-awareness, enemy-pressure, poise, and experience modifiers. Material matchup rules remain active when this is disabled.", "General", "Difficulty Modifiers", 0, 10));
 
-            _playerDamagePressure = Config.Bind(
+            _combatStaminaRegenerationMultiplier = Config.Bind(
                 "Preset Values",
-                "PlayerDamagePressure",
-                0.10f,
-                ConfigUi("Symmetric pressure applied to outgoing and incoming player health damage: 0.10 means outgoing x0.90 and incoming x1.10. Changing this value manually selects Custom.", "Preset - Player Pressure and Recovery", "Player Damage Pressure", 12, 10, new AcceptableValueRange<float>(0.0f, 0.50f)));
-            _supportingPressure = Config.Bind(
+                "CombatStaminaRegenerationMultiplier",
+                1.0f,
+                ConfigUi("Multiply positive stamina regeneration in combat; direct returns, negative rates and out-of-combat recovery remain native. Changing this value manually selects Custom.", "Preset - Advanced Combat", "Combat Stamina Regeneration Multiplier", 15, 0, new AcceptableValueRange<float>(0.0f, 2.0f)));
+
+            _manaShieldEffectiveness = Config.Bind(
                 "Preset Values",
-                "SupportingPressure",
-                0.05f,
-                ConfigUi("Shared pressure behind stamina and mana costs, armor-weight penalties, enemy attack recovery, player poise damage, and half-strength Light armor mobility. Changing this value manually selects Custom.", "Preset - Player Pressure and Recovery", "Supporting Pressure", 12, 20, new AcceptableValueRange<float>(0.0f, 0.50f)));
+                "ManaShieldEffectiveness",
+                1.0f,
+                ConfigUi("Scale the native effective hero Mana Shield after its native limit. A value of 0.50 halves effective absorption, not each uncapped source. Also affects native shield-based regeneration and conversions. Changing this value manually selects Custom.", "Preset - Advanced Combat", "Mana Shield Effectiveness", 15, 10, new AcceptableValueRange<float>(0.0f, 1.0f)));
+
+            _resourcePotionDrainFraction = Config.Bind(
+                "Preset Values",
+                "ResourcePotionDrainFraction",
+                0.30f,
+                ConfigUi("Fraction of the matching maximum used as a poisoning drain budget at the trigger. Stamina usage modifiers can increase actual stamina loss. Changing this value manually selects Custom.", "Preset - Advanced Combat", "Resource Potion Poisoning Drain", 15, 20, new AcceptableValueRange<float>(0.0f, 1.0f)));
+
+            _utilityPotionDrainFraction = Config.Bind(
+                "Preset Values",
+                "UtilityPotionDrainFraction",
+                0.15f,
+                ConfigUi("Fraction of each maximum used as a utility poisoning drain budget at the trigger. Health drain remains nonlethal. Changing this value manually selects Custom.", "Preset - Advanced Combat", "Utility Potion Poisoning Drain", 15, 30, new AcceptableValueRange<float>(0.0f, 1.0f)));
+
+            _playerArmorCurveConstant = Config.Bind(
+                "Preset Values",
+                "PlayerArmorCurveConstant",
+                50.0f,
+                ConfigUi("K in armor / (armor + K). Higher values reduce protection. Requires Player Armor Curve. Changing this value manually selects Custom.", "Preset - Advanced Combat", "Armor Curve Constant", 15, 40, new AcceptableValueRange<float>(1.0f, 500.0f)));
+
+            _playerArmorProtectionCap = Config.Bind(
+                "Preset Values",
+                "PlayerArmorProtectionCap",
+                0.95f,
+                ConfigUi("Maximum reduction from the player armor curve alone. Does not cap other defenses. Requires Player Armor Curve. Changing this value manually selects Custom.", "Preset - Advanced Combat", "Armor Protection Cap", 15, 50, new AcceptableValueRange<float>(0.50f, 0.99f)));
+
+            _playerDamageDealtMultiplier = Config.Bind(
+                "Preset Values",
+                "PlayerDamageDealtMultiplier",
+                0.90f,
+                ConfigUi("Multiply player-owned health damage. Does not change incoming damage. Changing this value manually selects Custom.", "Preset - Player Pressure and Recovery", "Outgoing Player Damage Multiplier", 12, 10, new AcceptableValueRange<float>(0.25f, 2.0f)));
+            _playerDamageTakenMultiplier = Config.Bind(
+                "Preset Values",
+                "PlayerDamageTakenMultiplier",
+                1.10f,
+                ConfigUi("Multiply health damage received by the hero through the existing damage route. Changing this value manually selects Custom.", "Preset - Player Pressure and Recovery", "Incoming Player Damage Multiplier", 12, 11, new AcceptableValueRange<float>(0.25f, 3.0f)));
+            _staminaUsageMultiplier = Config.Bind(
+                "Preset Values",
+                "StaminaUsageMultiplier",
+                1.05f,
+                ConfigUi("Multiply the general stamina-use stat; native difficulty and other stat tweaks still apply. Changing this value manually selects Custom.", "Preset - Player Pressure and Recovery", "Stamina Usage Multiplier", 12, 20, new AcceptableValueRange<float>(0.25f, 3.0f)));
+            _manaUsageMultiplier = Config.Bind(
+                "Preset Values",
+                "ManaUsageMultiplier",
+                1.05f,
+                ConfigUi("Multiply the spell mana-use stat; direct drains and summon reservation are separate. Changing this value manually selects Custom.", "Preset - Player Pressure and Recovery", "Mana Usage Multiplier", 12, 21, new AcceptableValueRange<float>(0.25f, 3.0f)));
+            _armorWeightPenaltyMultiplier = Config.Bind(
+                "Preset Values",
+                "ArmorWeightPenaltyMultiplier",
+                1.05f,
+                ConfigUi("Multiply native armor-weight penalties without changing armor points. Changing this value manually selects Custom.", "Preset - Player Pressure and Recovery", "Armor Weight Penalty Multiplier", 12, 22, new AcceptableValueRange<float>(0.25f, 3.0f)));
+            _playerPoiseDamageMultiplier = Config.Bind(
+                "Preset Values",
+                "PlayerPoiseDamageMultiplier",
+                0.95f,
+                ConfigUi("Multiply player-owned poise damage before material and Tenacity effects. Changing this value manually selects Custom.", "Preset - Player Pressure and Recovery", "Player Poise Damage Multiplier", 12, 23, new AcceptableValueRange<float>(0.25f, 2.0f)));
+            _enemyAttackRecoveryMultiplier = Config.Bind(
+                "Preset Values",
+                "EnemyAttackRecoveryMultiplier",
+                0.95f,
+                ConfigUi("Multiply eligible enemy attack recovery time. Lower values mean faster recovery. Changing this value manually selects Custom.", "Preset - Player Pressure and Recovery", "Enemy Attack Recovery Multiplier", 12, 24, new AcceptableValueRange<float>(0.25f, 2.0f)));
+            _lightArmorMovementMultiplier = Config.Bind(
+                "Preset Values",
+                "LightArmorMovementMultiplier",
+                1.025f,
+                ConfigUi("Multiply hero movement while the resolved native armor load tier is Light. Changing this value manually selects Custom.", "Preset - Player Pressure and Recovery", "Light Armor Movement Multiplier", 12, 25, new AcceptableValueRange<float>(0.5f, 1.5f)));
             _passiveShieldProtectionShare = Config.Bind(
                 "Preset Values",
                 "PassiveShieldProtectionShare",
-                0.10f,
+                0.08f,
                 ConfigUi("Share of a readied shield's effective Block used for passive frontal physical protection. Changing this value manually selects Custom.", "Preset - Player Pressure and Recovery", "Passive Shield Protection Share", 12, 60, new AcceptableValueRange<float>(0.0f, 0.50f)));
             _potionPoisoningWindowSeconds = Config.Bind(
                 "Preset Values",
                 "PotionPoisoningWindowSeconds",
-                10.0f,
+                12.0f,
                 ConfigUi("Approximate first-to-third same-class potion window that can trigger Potion Poisoning. Changing this value manually selects Custom.", "Preset - Player Pressure and Recovery", "Third-Potion Window (Seconds)", 12, 70, new AcceptableValueRange<float>(1.0f, 60.0f)));
             _foodHealthRateMultiplier = Config.Bind(
                 "Preset Values",
@@ -436,11 +552,16 @@ namespace SteelAndBone
                 "FoodStaminaPerSecond",
                 1.0f,
                 ConfigUi("Discrete stamina restored per second by standard food outside Stamina Depleted. Changing this value manually selects Custom.", "Preset - Player Pressure and Recovery", "Food Stamina Per Second", 12, 100, new AcceptableValueRange<float>(0.0f, 10.0f)));
-            _arrowVelocityMultiplier = Config.Bind(
+            _playerArrowVelocityMultiplier = Config.Bind(
                 "Preset Values",
-                "ArrowVelocityMultiplier",
+                "PlayerArrowVelocityMultiplier",
+                1.10f,
+                ConfigUi("Multiply player arrow velocity without changing damage or gravity. Changing this value manually selects Custom.", "Preset - Enemies and Progression", "Player Arrow Velocity Multiplier", 13, 10, new AcceptableValueRange<float>(1.0f, 3.0f)));
+            _hostileArrowVelocityMultiplier = Config.Bind(
+                "Preset Values",
+                "HostileArrowVelocityMultiplier",
                 1.30f,
-                ConfigUi("Shared velocity multiplier for enabled player and hostile arrow-speed rules. Changing this value manually selects Custom.", "Preset - Enemies and Progression", "Arrow Velocity Multiplier", 13, 10, new AcceptableValueRange<float>(1.0f, 3.0f)));
+                ConfigUi("Multiply hostile NPC arrow velocity independently of player arrows. Changing this value manually selects Custom.", "Preset - Enemies and Progression", "Hostile Arrow Velocity Multiplier", 13, 11, new AcceptableValueRange<float>(1.0f, 3.0f)));
             _enemyAwarenessMultiplier = Config.Bind(
                 "Preset Values",
                 "EnemyAwarenessMultiplier",
@@ -513,11 +634,11 @@ namespace SteelAndBone
                 "Difficulty - Player",
                 "ModifyPlayerDamageDealt",
                 true,
-                ConfigUi("Reduce health damage dealt by the player using the current Player Damage Pressure when Difficulty Modifiers is enabled.", "Difficulty - Player", "Outgoing Player Damage", 60, 0));
+                ConfigUi("Reduce health damage dealt by the player using its independent damage multiplier when Difficulty Modifiers is enabled.", "Difficulty - Player", "Outgoing Player Damage", 60, 0));
             _weakSpotDamageBonus = Config.Bind(
                 "Difficulty - Player",
                 "WeakSpotDamageBonus",
-                0.20f,
+                0.15f,
                 ConfigUi(
                     "Added base damage for confirmed weak-spot hits. This is applied beside the game's native critical, weak-spot, sneak, and backstab bonuses before outgoing and material multipliers. Changing this value manually selects Custom.",
                     "Preset - Combat and Materials",
@@ -545,7 +666,7 @@ namespace SteelAndBone
                 "Difficulty - Player",
                 "ModifyPlayerDamageTaken",
                 true,
-                ConfigUi("Increase health damage taken from all routed damage sources using the current Player Damage Pressure when Difficulty Modifiers is enabled.", "Difficulty - Player", "Incoming Player Damage", 60, 10));
+                ConfigUi("Increase health damage taken from all routed damage sources using its independent damage multiplier when Difficulty Modifiers is enabled.", "Difficulty - Player", "Incoming Player Damage", 60, 10));
             _passiveShieldProtectionEnabled = Config.Bind(
                 "Difficulty - Player",
                 "PassiveShieldProtectionEnabled",
@@ -555,7 +676,7 @@ namespace SteelAndBone
                 "Difficulty - Player",
                 "ModifyStaminaUsage",
                 true,
-                ConfigUi("Increase player stamina usage using the current Supporting Pressure when Difficulty Modifiers is enabled.", "Difficulty - Player", "Stamina Usage", 60, 30));
+                ConfigUi("Increase player stamina usage using its independent multiplier when Difficulty Modifiers is enabled.", "Difficulty - Player", "Stamina Usage", 60, 30));
             _modifyDashStaminaCost = Config.Bind(
                 "Difficulty - Player",
                 "ModifyDashStaminaCost",
@@ -576,16 +697,16 @@ namespace SteelAndBone
                 "Difficulty - Player",
                 "ModifyManaUsage",
                 true,
-                ConfigUi("Increase player mana usage using the current Supporting Pressure when Difficulty Modifiers is enabled.", "Difficulty - Player", "Mana Usage", 60, 40));
+                ConfigUi("Increase player mana usage using its independent multiplier when Difficulty Modifiers is enabled.", "Difficulty - Player", "Mana Usage", 60, 40));
             _modifyCombatManaRegeneration = Config.Bind(
                 "Difficulty - Player",
                 "ModifyCombatManaRegeneration",
                 true,
-                ConfigUi("Apply Combat Mana Regeneration Multiplier only while the hero is in combat and regenerating positive mana. Mana Shield proportionally relieves this added penalty while its native combat-regeneration reduction and post-hit regeneration lock remain in control.", "Difficulty - Player", "Combat Mana Regeneration", 60, 45));
+                ConfigUi("Apply Combat Mana Regeneration Multiplier only while the hero is in combat and regenerating positive mana. Mana Shield does not relieve this multiplier. Native combat-regeneration reduction and post-hit regeneration locks still apply.", "Difficulty - Player", "Combat Mana Regeneration", 60, 45));
             _combatManaRegenerationMultiplier = Config.Bind(
                 "Difficulty - Player",
                 "CombatManaRegenerationMultiplier",
-                0.75f,
+                0.85f,
                 ConfigUi(
                     "Multiplier for positive mana regeneration during combat when Combat Mana Regeneration and Difficulty Modifiers are enabled. Changing this value manually selects Custom. Out-of-combat regeneration is unchanged.",
                     "Preset - Player Pressure and Recovery",
@@ -613,12 +734,12 @@ namespace SteelAndBone
                 "Difficulty - Player",
                 "ModifyPlayerPoiseDamageDealt",
                 true,
-                ConfigUi("Reduce poise damage dealt by the player using the current Supporting Pressure when Difficulty Modifiers is enabled, making enemies slightly harder to stagger-lock.", "Difficulty - Player", "Player Poise Damage Dealt", 60, 50));
+                ConfigUi("Reduce poise damage dealt by the player using its independent multiplier when Difficulty Modifiers is enabled, making enemies slightly harder to stagger-lock.", "Difficulty - Player", "Player Poise Damage Dealt", 60, 50));
             _modifyPlayerArrowVelocity = Config.Bind(
                 "Difficulty - Player",
                 "ModifyPlayerArrowVelocity",
                 true,
-                ConfigUi("Multiply player-fired arrow speed by the current Arrow Velocity Multiplier when Difficulty Modifiers is enabled. This setting does not alter damage; Arrow Material Rules controls the separate material matchup.", "Difficulty - Player", "Player Arrow Speed", 60, 60));
+                ConfigUi("Multiply player-fired arrow speed by the Player Arrow Velocity Multiplier when Difficulty Modifiers is enabled. This setting does not alter damage; Arrow Material Rules controls the separate material matchup.", "Difficulty - Player", "Player Arrow Speed", 60, 60));
             _modifyPlayerArrowDrop = Config.Bind(
                 "Difficulty - Player",
                 "ModifyPlayerArrowDrop",
@@ -639,22 +760,27 @@ namespace SteelAndBone
                 "Difficulty - Player",
                 "ModifyPlayerArmorCurve",
                 true,
-                ConfigUi("Use diminishing returns for player armor: protection is armor / (armor + 50), capped at 95%, after native armor penetration. Improves armor below 50 points and reduces high-armor stacking. Equipment and attribute values remain armor points; the inventory percentage shows armor protection before penetration and other defenses. Disable to restore native armor. Independent from presets; requires Difficulty Modifiers.", "Difficulty - Player", "Player Armor Diminishing Returns", 60, 85));
+                ConfigUi("Use diminishing returns for player armor: protection is armor / (armor + 50), capped at 95%, after native armor penetration. Improves armor below 50 points and reduces high-armor stacking. Equipment and attribute values remain armor points; the inventory percentage shows base protection before the physical-only tier bonus, penetration, and other defenses. Disable to restore native armor and disable tier bonuses. Independent from presets; requires Difficulty Modifiers.", "Difficulty - Player", "Player Armor Diminishing Returns", 60, 85));
+            _modifyArmorTierProtection = Config.Bind(
+                "Difficulty - Player",
+                "ModifyArmorTierProtection",
+                true,
+                ConfigUi("Multiply physical armor points by 1.00 in Light, 1.05 in Medium, and 1.10 in Heavy or Overload before native penetration and the armor curve. No bonus against magic. Requires Player Armor Diminishing Returns and Difficulty Modifiers; fixed across presets.", "Difficulty - Player", "Armor Tier Protection", 60, 87));
             _modifyArmorWeightPenalties = Config.Bind(
                 "Difficulty - Player",
                 "ModifyArmorWeightPenalties",
                 true,
-                ConfigUi("Multiply the game's native armor-weight penalties using the current Supporting Pressure when Difficulty Modifiers is enabled. Existing armor proficiency still softens eligible penalties.", "Difficulty - Player", "Armor Weight Penalties", 60, 90));
+                ConfigUi("Multiply the game's native armor-weight penalties using its independent multiplier when Difficulty Modifiers is enabled. Existing armor proficiency still softens eligible penalties.", "Difficulty - Player", "Armor Weight Penalties", 60, 90));
             _modifyLightArmorMobility = Config.Bind(
                 "Difficulty - Player",
                 "ModifyLightArmorMobility",
                 true,
-                ConfigUi("Increase movement speed while in the game's Light armor tier by half of the current Supporting Pressure when Difficulty Modifiers is enabled.", "Difficulty - Player", "Light Armor Mobility", 60, 100));
+                ConfigUi("Multiply movement speed while in the game's Light armor tier by the Light Armor Movement Multiplier when Difficulty Modifiers is enabled.", "Difficulty - Player", "Light Armor Mobility", 60, 100));
             _modifyPotionOverdrinking = Config.Bind(
                 "Difficulty - Player",
                 "ModifyPotionOverdrinking",
                 true,
-                ConfigUi("Track Potion Poisoning separately for Health, Mana, Stamina, and Utility potions when Difficulty Modifiers is enabled. Two same-class potions are safe; a third triggers poisoning within the current Third-Potion Window. A Health, Mana, or Stamina trigger drains 30% of that resource over the native status; Utility drains 15% of all three. Mixing classes does not combine their buildup.", "Difficulty - Player", "Potion Overdrinking", 60, 120));
+                ConfigUi("Track Potion Poisoning separately for Health, Mana, Stamina, and Utility potions when Difficulty Modifiers is enabled. Two same-class potions are safe; a third triggers poisoning within the current Third-Potion Window. Resource and Utility Potion Poisoning Drain settings determine the authored drain budgets over the native status; stamina usage modifiers can increase actual stamina loss. Mixing classes does not combine their buildup.", "Difficulty - Player", "Potion Overdrinking", 60, 120));
             _modifyFoodRecovery = Config.Bind(
                 "Difficulty - Player",
                 "ModifyFoodRecovery",
@@ -675,7 +801,7 @@ namespace SteelAndBone
                 "Difficulty - Enemies",
                 "TenacityEnabled",
                 true,
-                ConfigUi("From hero level 1 through 35, Tenacity reduces direct health, poise, force, stamina, parry stamina damage, and harmful status buildup against hostile enemies. Tempered uses 75% strength, Hardened 100%, and Crucible 125%. Nearby hero-owned summons strengthen every eligible enemy's Tenacity after the first summon, reaching x1.25 for common enemies, x1.50 for MiniBosses, and x1.75 for Bosses. Material advantages progressively reduce direct-hit Tenacity, up to half at a 20% advantage. Weak spots guarantee half Tenacity; the two forms of relief do not stack. This layer remains independently toggleable.", "Difficulty - Enemies", "Tenacity", 70, 5));
+                ConfigUi("From hero level 1 through 35, Tenacity reduces direct health, poise, force, stamina, parry stamina damage, and harmful status buildup against hostile enemies. Health damage, parry stamina damage, and harmful status buildup use half Tenacity strength. Tempered uses 75% strength, Hardened 100%, Crucible 125%, Inferno 135%, and Damnation 145%. Nearby hero-owned summons strengthen every eligible enemy's Tenacity after the first summon, reaching maximum factors of x1.25 for common enemies, x1.50 for MiniBosses, and x1.75 for Bosses against a lone enemy. Each additional eligible enemy fighting you or your summons nearby reduces only this summon bonus by 10%, up to 50%, with gradual transitions. Material advantages progressively reduce direct-hit Tenacity, up to half at a 20% advantage. Weak spots guarantee half Tenacity; the two forms of relief do not stack. This layer remains independently toggleable.", "Difficulty - Enemies", "Tenacity", 70, 5));
             _enemyAttackSlotBonus = Config.Bind(
                 "Difficulty - Enemies",
                 "EnemyAttackSlotBonus",
@@ -691,7 +817,7 @@ namespace SteelAndBone
                 "Difficulty - Enemies",
                 "ModifyEnemyAttackRecovery",
                 true,
-                ConfigUi("Shorten the delay before enemies release attack slots using the current Supporting Pressure when Difficulty Modifiers is enabled.", "Difficulty - Enemies", "Enemy Attack Recovery Time", 70, 20));
+                ConfigUi("Shorten the delay before enemies release attack slots using its independent multiplier when Difficulty Modifiers is enabled.", "Difficulty - Enemies", "Enemy Attack Recovery Time", 70, 20));
             _modifyEnemyMovementSpeed = Config.Bind(
                 "Difficulty - Enemies",
                 "ModifyEnemyMovementSpeed",
@@ -712,7 +838,7 @@ namespace SteelAndBone
                 "Difficulty - Enemies",
                 "ModifyHostileArrowVelocity",
                 true,
-                ConfigUi("Multiply hostile NPC arrow speed by the current Arrow Velocity Multiplier when Difficulty Modifiers is enabled while preserving the game's ballistic aim calculation. Hostile arrow damage is unchanged.", "Difficulty - Enemies", "Hostile Arrow Speed", 70, 40));
+                ConfigUi("Multiply hostile NPC arrow speed by the Hostile Arrow Velocity Multiplier when Difficulty Modifiers is enabled while preserving the game's ballistic aim calculation. Hostile arrow damage is unchanged.", "Difficulty - Enemies", "Hostile Arrow Speed", 70, 40));
             _hostileArcherAimScatter = Config.Bind(
                 "Difficulty - Enemies",
                 "HostileArcherAimScatter",
@@ -770,12 +896,17 @@ namespace SteelAndBone
         {
             Config.SettingChanged += OnDifficultySettingChanged;
             ReapplyDifficultyStatTweaks();
+            Hero.Current?.CharacterStats?.ManaShield.RecalculateTweaks();
+            RefreshPlayerArmorDisplay(true);
+            RefreshCampaignLogistics();
             RefreshEnemyRuntimeTweaks();
             EvaluateCompatibilityOverlaps();
         }
 
         private void ShutdownDifficultyOverhaul()
         {
+            ShutdownEquipmentBalance();
+            ResetHostResolveState();
             _playerFreezes.Clear();
             _freezeRecovery.Clear();
             ShutdownPlayerArmor();
@@ -791,8 +922,10 @@ namespace SteelAndBone
         {
             RefreshFoaModManagerIfPending();
             Grailwright.Shared.BorrowedHeroContext.Update(_enabled != null && _enabled.Value);
+            UpdateHostResolveLifecycle();
             UpdateFreezeRecovery();
             RefreshEquipmentBalance();
+            RefreshCampaignLogistics();
             UpdateStaminaVignetteFade();
             if (Time.unscaledTime < _nextDifficultyRefreshAt)
             {
@@ -849,6 +982,9 @@ namespace SteelAndBone
             }
 
             ReapplyDifficultyStatTweaks();
+            Hero.Current?.CharacterStats?.ManaShield.RecalculateTweaks();
+            RefreshPlayerArmorDisplay(true);
+            RefreshCampaignLogistics();
             RefreshEnemyRuntimeTweaks();
             EvaluateCompatibilityOverlaps();
         }
@@ -857,13 +993,35 @@ namespace SteelAndBone
         {
             return new ConfigEntryBase[]
             {
+                _combatStaminaRegenerationMultiplier,
+                _manaShieldEffectiveness,
+                _resourcePotionDrainFraction,
+                _utilityPotionDrainFraction,
+                _playerArmorCurveConstant,
+                _playerArmorProtectionCap,
+                _buyPriceMultiplier,
+                _sellPriceMultiplier,
+                _foodWeightMultiplier,
+                _potionWeightMultiplier,
+                _arrowWeightMultiplier,
+                _equipmentRequirementMultiplier,
+                _disableBonfireStashAccess,
+                _ownedSummonIncomingMultiplier,
+                _ownedSummonOutgoingMultiplier,
+                _enemyStaminaRegenerationMultiplier,
                 _materialRuleIntensity,
                 _vanillaAmplificationStrength,
                 _weakSpotDamageBonus,
                 _positiveCriticalDamageBonusMultiplier,
                 _effectivenessFeedbackSensitivity,
-                _playerDamagePressure,
-                _supportingPressure,
+                _playerDamageDealtMultiplier,
+                _playerDamageTakenMultiplier,
+                _staminaUsageMultiplier,
+                _manaUsageMultiplier,
+                _armorWeightPenaltyMultiplier,
+                _playerPoiseDamageMultiplier,
+                _enemyAttackRecoveryMultiplier,
+                _lightArmorMovementMultiplier,
                 _dashStaminaCostMultiplier,
                 _combatManaRegenerationMultiplier,
                 _positiveParryWindowBonusMultiplier,
@@ -873,7 +1031,8 @@ namespace SteelAndBone
                 _foodHealthDurationMultiplier,
                 _foodStaminaPerSecond,
                 _preventFoodUseInCombat,
-                _arrowVelocityMultiplier,
+                _playerArrowVelocityMultiplier,
+                _hostileArrowVelocityMultiplier,
                 _hostileArcherAimScatter,
                 _enemyAwarenessMultiplier,
                 _enemyAttackSlotBonus,
@@ -908,49 +1067,85 @@ namespace SteelAndBone
             {
                 return;
             }
+            if (!Enum.IsDefined(typeof(Preset), _preset.Value))
+            {
+                _applyingPreset = true;
+                try { _preset.Value = Preset.Custom; }
+                finally { _applyingPreset = false; }
+                return;
+            }
             ApplyPreset(_preset.Value);
+        }
+
+        private IDictionary<ConfigEntryBase, object> GetAppliedPresetValues(object selected)
+        {
+            AppliedPresetTuning tuning;
+            if (!(selected is Preset) || !TryGetAppliedPresetTuning((Preset)selected, out tuning)) return null;
+            return new Dictionary<ConfigEntryBase, object>
+            {
+                { _playerDamageDealtMultiplier, tuning.PlayerDamageDealtMultiplier },
+                { _playerDamageTakenMultiplier, tuning.PlayerDamageTakenMultiplier },
+                { _staminaUsageMultiplier, tuning.StaminaUsageMultiplier },
+                { _manaUsageMultiplier, tuning.ManaUsageMultiplier },
+                { _combatStaminaRegenerationMultiplier, tuning.CombatStaminaRegenerationMultiplier },
+                { _combatManaRegenerationMultiplier, tuning.CombatManaRegenerationMultiplier },
+                { _manaShieldEffectiveness, tuning.ManaShieldEffectiveness },
+                { _playerArmorCurveConstant, tuning.PlayerArmorCurveConstant },
+                { _playerArmorProtectionCap, tuning.PlayerArmorProtectionCap },
+                { _armorWeightPenaltyMultiplier, tuning.ArmorWeightPenaltyMultiplier },
+                { _dashStaminaCostMultiplier, tuning.DashStaminaCostMultiplier },
+                { _lightArmorMovementMultiplier, tuning.LightArmorMovementMultiplier },
+                { _passiveShieldProtectionShare, tuning.PassiveShieldProtectionShare },
+                { _weakSpotDamageBonus, tuning.WeakSpotDamageBonus },
+                { _positiveCriticalDamageBonusMultiplier, tuning.PositiveCriticalDamageBonusMultiplier },
+                { _positiveParryWindowBonusMultiplier, tuning.PositiveParryWindowBonusMultiplier },
+                { _playerPoiseDamageMultiplier, tuning.PlayerPoiseDamageMultiplier },
+                { _materialRuleIntensity, tuning.MaterialRuleIntensity },
+                { _vanillaAmplificationStrength, tuning.VanillaAmplificationStrength },
+                { _tenacityFactor, tuning.TenacityFactor },
+                { _enemyAttackSlotBonus, tuning.EnemyAttackSlotBonus },
+                { _enemyAttackRecoveryMultiplier, tuning.EnemyAttackRecoveryMultiplier },
+                { _enemyStaminaRegenerationMultiplier, tuning.EnemyStaminaRegenerationMultiplier },
+                { _enemyMovementSpeedMultiplier, tuning.EnemyMovementSpeedMultiplier },
+                { _enemyAwarenessMultiplier, tuning.EnemyAwarenessMultiplier },
+                { _playerArrowVelocityMultiplier, tuning.PlayerArrowVelocityMultiplier },
+                { _hostileArrowVelocityMultiplier, tuning.HostileArrowVelocityMultiplier },
+                { _hostileArcherAimScatter, tuning.HostileArcherAimScatter },
+                { _ownedSummonIncomingMultiplier, tuning.OwnedSummonIncomingMultiplier },
+                { _ownedSummonOutgoingMultiplier, tuning.OwnedSummonOutgoingMultiplier },
+                { _potionPoisoningWindowSeconds, tuning.PotionPoisoningWindowSeconds },
+                { _resourcePotionDrainFraction, tuning.ResourcePotionDrainFraction },
+                { _utilityPotionDrainFraction, tuning.UtilityPotionDrainFraction },
+                { _foodHealthRateMultiplier, tuning.FoodHealthRateMultiplier },
+                { _foodHealthDurationMultiplier, tuning.FoodHealthDurationMultiplier },
+                { _foodStaminaPerSecond, tuning.FoodStaminaPerSecond },
+                { _preventFoodUseInCombat, tuning.PreventFoodUseInCombat },
+                { _killExperienceMultiplier, tuning.KillExperienceMultiplier },
+                { _questExperienceMultiplier, tuning.QuestExperienceMultiplier },
+                { _explorationExperienceMultiplier, tuning.ExplorationExperienceMultiplier },
+                { _proficiencyLevelExperienceMultiplier, tuning.ProficiencyLevelExperienceMultiplier },
+                { _proficiencyExperienceMultiplier, tuning.ProficiencyExperienceMultiplier },
+                { _buyPriceMultiplier, tuning.BuyPriceMultiplier },
+                { _sellPriceMultiplier, tuning.SellPriceMultiplier },
+                { _foodWeightMultiplier, tuning.FoodWeightMultiplier },
+                { _potionWeightMultiplier, tuning.PotionWeightMultiplier },
+                { _arrowWeightMultiplier, tuning.ArrowWeightMultiplier },
+                { _equipmentRequirementMultiplier, tuning.EquipmentRequirementMultiplier },
+                { _disableBonfireStashAccess, tuning.DisableBonfireStashAccess },
+                { _violentCrimeFineMultiplier, tuning.ViolentCrimeFineMultiplier },
+                { _nonviolentCrimeFineMultiplier, tuning.NonviolentCrimeFineMultiplier },
+                { _effectivenessFeedbackSensitivity, tuning.EffectivenessFeedbackSensitivity },
+            };
         }
 
         private void ApplyPreset(Preset preset)
         {
-            AppliedPresetTuning tuning;
-            if (!TryGetAppliedPresetTuning(preset, out tuning))
-            {
-                return;
-            }
-
+            IDictionary<ConfigEntryBase, object> values = GetAppliedPresetValues(preset);
+            if (values == null) return;
             _applyingPreset = true;
             try
             {
-                _materialRuleIntensity.Value = tuning.MaterialRuleIntensity;
-                _vanillaAmplificationStrength.Value = tuning.VanillaAmplificationStrength;
-                _weakSpotDamageBonus.Value = tuning.WeakSpotDamageBonus;
-                _positiveCriticalDamageBonusMultiplier.Value = tuning.PositiveBonusMultiplier;
-                _effectivenessFeedbackSensitivity.Value = tuning.EffectivenessFeedbackSensitivity;
-                _playerDamagePressure.Value = tuning.PlayerDamagePressure;
-                _supportingPressure.Value = tuning.SupportingPressure;
-                _dashStaminaCostMultiplier.Value = tuning.DashStaminaCostMultiplier;
-                _combatManaRegenerationMultiplier.Value = tuning.PositiveBonusMultiplier;
-                _positiveParryWindowBonusMultiplier.Value = tuning.PositiveBonusMultiplier;
-                _passiveShieldProtectionShare.Value = tuning.PassiveShieldProtectionShare;
-                _potionPoisoningWindowSeconds.Value = tuning.PotionPoisoningWindowSeconds;
-                _foodHealthRateMultiplier.Value = tuning.FoodHealthRateMultiplier;
-                _foodHealthDurationMultiplier.Value = tuning.FoodHealthDurationMultiplier;
-                _foodStaminaPerSecond.Value = tuning.FoodStaminaPerSecond;
-                _preventFoodUseInCombat.Value = tuning.PreventFoodUseInCombat;
-                _arrowVelocityMultiplier.Value = tuning.ArrowVelocityMultiplier;
-                _hostileArcherAimScatter.Value = tuning.HostileArcherAimScatter;
-                _enemyAwarenessMultiplier.Value = tuning.EnemyAwarenessMultiplier;
-                _enemyAttackSlotBonus.Value = tuning.EnemyAttackSlotBonus;
-                _enemyMovementSpeedMultiplier.Value = tuning.EnemyMovementSpeedMultiplier;
-                _tenacityFactor.Value = tuning.TenacityFactor;
-                _killExperienceMultiplier.Value = tuning.KillExperienceMultiplier;
-                _questExperienceMultiplier.Value = tuning.QuestExperienceMultiplier;
-                _explorationExperienceMultiplier.Value = tuning.ExplorationExperienceMultiplier;
-                _proficiencyLevelExperienceMultiplier.Value = tuning.ProficiencyLevelExperienceMultiplier;
-                _proficiencyExperienceMultiplier.Value = tuning.ProficiencyExperienceMultiplier;
-                _violentCrimeFineMultiplier.Value = tuning.ViolentCrimeFineMultiplier;
-                _nonviolentCrimeFineMultiplier.Value = tuning.NonviolentCrimeFineMultiplier;
+                foreach (var pair in values) pair.Key.BoxedValue = pair.Value;
             }
             finally
             {
@@ -967,97 +1162,286 @@ namespace SteelAndBone
                 case Preset.Tempered:
                     tuning = new AppliedPresetTuning
                     {
-                        MaterialRuleIntensity = 0.55f,
-                        VanillaAmplificationStrength = 0.0f,
-                        WeakSpotDamageBonus = 0.10f,
-                        PositiveBonusMultiplier = 1.0f,
-                        EffectivenessFeedbackSensitivity = 1.20f,
-                        PlayerDamagePressure = 0.05f,
-                        SupportingPressure = 0.0f,
-                        DashStaminaCostMultiplier = 1.0f,
+                        PlayerDamageDealtMultiplier = 0.95f,
+                        PlayerDamageTakenMultiplier = 1.00f,
+                        StaminaUsageMultiplier = 1.00f,
+                        ManaUsageMultiplier = 1.00f,
+                        CombatStaminaRegenerationMultiplier = 1.00f,
+                        CombatManaRegenerationMultiplier = 1.00f,
+                        ManaShieldEffectiveness = 1.00f,
+                        PlayerArmorCurveConstant = 50.0f,
+                        PlayerArmorProtectionCap = 0.95f,
+                        ArmorWeightPenaltyMultiplier = 1.00f,
+                        DashStaminaCostMultiplier = 1.00f,
+                        LightArmorMovementMultiplier = 1.00f,
                         PassiveShieldProtectionShare = 0.08f,
+                        WeakSpotDamageBonus = 0.10f,
+                        PositiveCriticalDamageBonusMultiplier = 1.00f,
+                        PositiveParryWindowBonusMultiplier = 1.00f,
+                        PlayerPoiseDamageMultiplier = 1.00f,
+                        MaterialRuleIntensity = 0.55f,
+                        VanillaAmplificationStrength = 0.00f,
+                        TenacityFactor = 0.75f,
+                        EnemyAttackSlotBonus = 0,
+                        EnemyAttackRecoveryMultiplier = 1.00f,
+                        EnemyStaminaRegenerationMultiplier = 1.00f,
+                        EnemyMovementSpeedMultiplier = 1.00f,
+                        EnemyAwarenessMultiplier = 1.20f,
+                        PlayerArrowVelocityMultiplier = 1.10f,
+                        HostileArrowVelocityMultiplier = 1.10f,
+                        HostileArcherAimScatter = 1.50f,
+                        OwnedSummonIncomingMultiplier = 1.00f,
+                        OwnedSummonOutgoingMultiplier = 1.00f,
                         PotionPoisoningWindowSeconds = 5.0f,
+                        ResourcePotionDrainFraction = 0.30f,
+                        UtilityPotionDrainFraction = 0.15f,
                         FoodHealthRateMultiplier = 0.50f,
                         FoodHealthDurationMultiplier = 4.0f,
                         FoodStaminaPerSecond = 1.0f,
                         PreventFoodUseInCombat = false,
-                        ArrowVelocityMultiplier = 1.10f,
-                        HostileArcherAimScatter = 1.50f,
-                        EnemyAwarenessMultiplier = 1.20f,
-                        EnemyAttackSlotBonus = 0,
-                        EnemyMovementSpeedMultiplier = 1.0f,
-                        TenacityFactor = 0.75f,
                         KillExperienceMultiplier = 0.90f,
                         QuestExperienceMultiplier = 0.90f,
                         ExplorationExperienceMultiplier = 0.90f,
                         ProficiencyLevelExperienceMultiplier = 0.90f,
-                        ProficiencyExperienceMultiplier = 1.0f,
-                        ViolentCrimeFineMultiplier = 1.5f,
-                        NonviolentCrimeFineMultiplier = 1.25f
-                    };
-                    return true;
-                case Preset.Crucible:
-                    tuning = new AppliedPresetTuning
-                    {
-                        MaterialRuleIntensity = 1.35f,
-                        VanillaAmplificationStrength = 0.70f,
-                        WeakSpotDamageBonus = 0.30f,
-                        PositiveBonusMultiplier = 0.50f,
-                        EffectivenessFeedbackSensitivity = 1.0f,
-                        PlayerDamagePressure = 0.15f,
-                        SupportingPressure = 0.10f,
-                        DashStaminaCostMultiplier = 1.30f,
-                        PassiveShieldProtectionShare = 0.12f,
-                        PotionPoisoningWindowSeconds = 15.0f,
-                        FoodHealthRateMultiplier = 0.25f,
-                        FoodHealthDurationMultiplier = 4.0f,
-                        FoodStaminaPerSecond = 1.0f,
-                        PreventFoodUseInCombat = true,
-                        ArrowVelocityMultiplier = 1.50f,
-                        HostileArcherAimScatter = 1.0f,
-                        EnemyAwarenessMultiplier = 1.60f,
-                        EnemyAttackSlotBonus = 2,
-                        EnemyMovementSpeedMultiplier = 1.10f,
-                        TenacityFactor = 1.25f,
-                        KillExperienceMultiplier = 0.70f,
-                        QuestExperienceMultiplier = 0.70f,
-                        ExplorationExperienceMultiplier = 0.70f,
-                        ProficiencyLevelExperienceMultiplier = 0.70f,
-                        ProficiencyExperienceMultiplier = 1.0f,
-                        ViolentCrimeFineMultiplier = 2.5f,
-                        NonviolentCrimeFineMultiplier = 1.75f
+                        ProficiencyExperienceMultiplier = 1.00f,
+                        BuyPriceMultiplier = 1.00f,
+                        SellPriceMultiplier = 1.00f,
+                        FoodWeightMultiplier = 1.0f,
+                        PotionWeightMultiplier = 1.0f,
+                        ArrowWeightMultiplier = 1.0f,
+                        EquipmentRequirementMultiplier = 1.00f,
+                        DisableBonfireStashAccess = false,
+                        ViolentCrimeFineMultiplier = 1.50f,
+                        NonviolentCrimeFineMultiplier = 1.25f,
+                        EffectivenessFeedbackSensitivity = 1.20f
                     };
                     return true;
                 case Preset.Hardened:
                     tuning = new AppliedPresetTuning
                     {
-                        MaterialRuleIntensity = 1.0f,
-                        VanillaAmplificationStrength = 0.35f,
-                        WeakSpotDamageBonus = 0.20f,
-                        PositiveBonusMultiplier = 0.75f,
-                        EffectivenessFeedbackSensitivity = 1.10f,
-                        PlayerDamagePressure = 0.10f,
-                        SupportingPressure = 0.05f,
+                        PlayerDamageDealtMultiplier = 0.90f,
+                        PlayerDamageTakenMultiplier = 1.10f,
+                        StaminaUsageMultiplier = 1.05f,
+                        ManaUsageMultiplier = 1.05f,
+                        CombatStaminaRegenerationMultiplier = 1.00f,
+                        CombatManaRegenerationMultiplier = 0.85f,
+                        ManaShieldEffectiveness = 1.00f,
+                        PlayerArmorCurveConstant = 50.0f,
+                        PlayerArmorProtectionCap = 0.95f,
+                        ArmorWeightPenaltyMultiplier = 1.05f,
                         DashStaminaCostMultiplier = 1.15f,
-                        PassiveShieldProtectionShare = 0.10f,
-                        PotionPoisoningWindowSeconds = 10.0f,
+                        LightArmorMovementMultiplier = 1.025f,
+                        PassiveShieldProtectionShare = 0.08f,
+                        WeakSpotDamageBonus = 0.15f,
+                        PositiveCriticalDamageBonusMultiplier = 0.75f,
+                        PositiveParryWindowBonusMultiplier = 0.75f,
+                        PlayerPoiseDamageMultiplier = 0.95f,
+                        MaterialRuleIntensity = 1.00f,
+                        VanillaAmplificationStrength = 0.35f,
+                        TenacityFactor = 1.00f,
+                        EnemyAttackSlotBonus = 1,
+                        EnemyAttackRecoveryMultiplier = 0.95f,
+                        EnemyStaminaRegenerationMultiplier = 1.00f,
+                        EnemyMovementSpeedMultiplier = 1.05f,
+                        EnemyAwarenessMultiplier = 1.40f,
+                        PlayerArrowVelocityMultiplier = 1.10f,
+                        HostileArrowVelocityMultiplier = 1.30f,
+                        HostileArcherAimScatter = 1.25f,
+                        OwnedSummonIncomingMultiplier = 1.00f,
+                        OwnedSummonOutgoingMultiplier = 1.00f,
+                        PotionPoisoningWindowSeconds = 12.0f,
+                        ResourcePotionDrainFraction = 0.30f,
+                        UtilityPotionDrainFraction = 0.15f,
                         FoodHealthRateMultiplier = 0.375f,
                         FoodHealthDurationMultiplier = 4.0f,
                         FoodStaminaPerSecond = 1.0f,
                         PreventFoodUseInCombat = true,
-                        ArrowVelocityMultiplier = 1.30f,
-                        HostileArcherAimScatter = 1.25f,
-                        EnemyAwarenessMultiplier = 1.40f,
-                        EnemyAttackSlotBonus = 1,
-                        EnemyMovementSpeedMultiplier = 1.05f,
-                        TenacityFactor = 1.0f,
                         KillExperienceMultiplier = 0.80f,
                         QuestExperienceMultiplier = 0.80f,
                         ExplorationExperienceMultiplier = 0.80f,
                         ProficiencyLevelExperienceMultiplier = 0.80f,
-                        ProficiencyExperienceMultiplier = 1.0f,
-                        ViolentCrimeFineMultiplier = 2.0f,
-                        NonviolentCrimeFineMultiplier = 1.5f
+                        ProficiencyExperienceMultiplier = 1.00f,
+                        BuyPriceMultiplier = 1.05f,
+                        SellPriceMultiplier = 0.95f,
+                        FoodWeightMultiplier = 1.0f,
+                        PotionWeightMultiplier = 2.0f,
+                        ArrowWeightMultiplier = 1.0f,
+                        EquipmentRequirementMultiplier = 1.00f,
+                        DisableBonfireStashAccess = false,
+                        ViolentCrimeFineMultiplier = 2.00f,
+                        NonviolentCrimeFineMultiplier = 1.50f,
+                        EffectivenessFeedbackSensitivity = 1.10f
+                    };
+                    return true;
+                case Preset.Crucible:
+                    tuning = new AppliedPresetTuning
+                    {
+                        PlayerDamageDealtMultiplier = 0.85f,
+                        PlayerDamageTakenMultiplier = 1.20f,
+                        StaminaUsageMultiplier = 1.10f,
+                        ManaUsageMultiplier = 1.10f,
+                        CombatStaminaRegenerationMultiplier = 0.95f,
+                        CombatManaRegenerationMultiplier = 0.70f,
+                        ManaShieldEffectiveness = 0.90f,
+                        PlayerArmorCurveConstant = 50.0f,
+                        PlayerArmorProtectionCap = 0.95f,
+                        ArmorWeightPenaltyMultiplier = 1.10f,
+                        DashStaminaCostMultiplier = 1.30f,
+                        LightArmorMovementMultiplier = 1.05f,
+                        PassiveShieldProtectionShare = 0.08f,
+                        WeakSpotDamageBonus = 0.20f,
+                        PositiveCriticalDamageBonusMultiplier = 0.50f,
+                        PositiveParryWindowBonusMultiplier = 0.50f,
+                        PlayerPoiseDamageMultiplier = 0.90f,
+                        MaterialRuleIntensity = 1.35f,
+                        VanillaAmplificationStrength = 0.70f,
+                        TenacityFactor = 1.25f,
+                        EnemyAttackSlotBonus = 2,
+                        EnemyAttackRecoveryMultiplier = 0.90f,
+                        EnemyStaminaRegenerationMultiplier = 1.15f,
+                        EnemyMovementSpeedMultiplier = 1.10f,
+                        EnemyAwarenessMultiplier = 1.60f,
+                        PlayerArrowVelocityMultiplier = 1.10f,
+                        HostileArrowVelocityMultiplier = 1.50f,
+                        HostileArcherAimScatter = 1.00f,
+                        OwnedSummonIncomingMultiplier = 1.00f,
+                        OwnedSummonOutgoingMultiplier = 1.00f,
+                        PotionPoisoningWindowSeconds = 20.0f,
+                        ResourcePotionDrainFraction = 0.30f,
+                        UtilityPotionDrainFraction = 0.15f,
+                        FoodHealthRateMultiplier = 0.25f,
+                        FoodHealthDurationMultiplier = 4.0f,
+                        FoodStaminaPerSecond = 1.0f,
+                        PreventFoodUseInCombat = true,
+                        KillExperienceMultiplier = 0.70f,
+                        QuestExperienceMultiplier = 0.70f,
+                        ExplorationExperienceMultiplier = 0.70f,
+                        ProficiencyLevelExperienceMultiplier = 0.70f,
+                        ProficiencyExperienceMultiplier = 1.00f,
+                        BuyPriceMultiplier = 1.10f,
+                        SellPriceMultiplier = 0.90f,
+                        FoodWeightMultiplier = 1.50f,
+                        PotionWeightMultiplier = 3.0f,
+                        ArrowWeightMultiplier = 1.25f,
+                        EquipmentRequirementMultiplier = 1.00f,
+                        DisableBonfireStashAccess = false,
+                        ViolentCrimeFineMultiplier = 2.50f,
+                        NonviolentCrimeFineMultiplier = 1.75f,
+                        EffectivenessFeedbackSensitivity = 1.00f
+                    };
+                    return true;
+                case Preset.Inferno:
+                    tuning = new AppliedPresetTuning
+                    {
+                        PlayerDamageDealtMultiplier = 0.80f,
+                        PlayerDamageTakenMultiplier = 1.30f,
+                        StaminaUsageMultiplier = 1.15f,
+                        ManaUsageMultiplier = 1.15f,
+                        CombatStaminaRegenerationMultiplier = 0.90f,
+                        CombatManaRegenerationMultiplier = 0.70f,
+                        ManaShieldEffectiveness = 0.85f,
+                        PlayerArmorCurveConstant = 50.0f,
+                        PlayerArmorProtectionCap = 0.95f,
+                        ArmorWeightPenaltyMultiplier = 1.10f,
+                        DashStaminaCostMultiplier = 1.30f,
+                        LightArmorMovementMultiplier = 1.05f,
+                        PassiveShieldProtectionShare = 0.08f,
+                        WeakSpotDamageBonus = 0.20f,
+                        PositiveCriticalDamageBonusMultiplier = 0.50f,
+                        PositiveParryWindowBonusMultiplier = 0.50f,
+                        PlayerPoiseDamageMultiplier = 0.90f,
+                        MaterialRuleIntensity = 1.50f,
+                        VanillaAmplificationStrength = 0.70f,
+                        TenacityFactor = 1.35f,
+                        EnemyAttackSlotBonus = 2,
+                        EnemyAttackRecoveryMultiplier = 0.85f,
+                        EnemyStaminaRegenerationMultiplier = 1.25f,
+                        EnemyMovementSpeedMultiplier = 1.10f,
+                        EnemyAwarenessMultiplier = 1.60f,
+                        PlayerArrowVelocityMultiplier = 1.10f,
+                        HostileArrowVelocityMultiplier = 1.50f,
+                        HostileArcherAimScatter = 1.00f,
+                        OwnedSummonIncomingMultiplier = 1.00f,
+                        OwnedSummonOutgoingMultiplier = 0.90f,
+                        PotionPoisoningWindowSeconds = 20.0f,
+                        ResourcePotionDrainFraction = 0.30f,
+                        UtilityPotionDrainFraction = 0.15f,
+                        FoodHealthRateMultiplier = 0.25f,
+                        FoodHealthDurationMultiplier = 4.0f,
+                        FoodStaminaPerSecond = 1.0f,
+                        PreventFoodUseInCombat = true,
+                        KillExperienceMultiplier = 0.60f,
+                        QuestExperienceMultiplier = 0.60f,
+                        ExplorationExperienceMultiplier = 0.60f,
+                        ProficiencyLevelExperienceMultiplier = 0.60f,
+                        ProficiencyExperienceMultiplier = 1.00f,
+                        BuyPriceMultiplier = 1.15f,
+                        SellPriceMultiplier = 0.85f,
+                        FoodWeightMultiplier = 2.0f,
+                        PotionWeightMultiplier = 4.0f,
+                        ArrowWeightMultiplier = 1.50f,
+                        EquipmentRequirementMultiplier = 1.00f,
+                        DisableBonfireStashAccess = false,
+                        ViolentCrimeFineMultiplier = 2.50f,
+                        NonviolentCrimeFineMultiplier = 1.75f,
+                        EffectivenessFeedbackSensitivity = 1.00f
+                    };
+                    return true;
+                case Preset.Damnation:
+                    tuning = new AppliedPresetTuning
+                    {
+                        PlayerDamageDealtMultiplier = 0.70f,
+                        PlayerDamageTakenMultiplier = 1.50f,
+                        StaminaUsageMultiplier = 1.25f,
+                        ManaUsageMultiplier = 1.25f,
+                        CombatStaminaRegenerationMultiplier = 0.80f,
+                        CombatManaRegenerationMultiplier = 0.70f,
+                        ManaShieldEffectiveness = 0.75f,
+                        PlayerArmorCurveConstant = 50.0f,
+                        PlayerArmorProtectionCap = 0.95f,
+                        ArmorWeightPenaltyMultiplier = 1.10f,
+                        DashStaminaCostMultiplier = 1.30f,
+                        LightArmorMovementMultiplier = 1.05f,
+                        PassiveShieldProtectionShare = 0.08f,
+                        WeakSpotDamageBonus = 0.20f,
+                        PositiveCriticalDamageBonusMultiplier = 0.50f,
+                        PositiveParryWindowBonusMultiplier = 0.50f,
+                        PlayerPoiseDamageMultiplier = 0.90f,
+                        MaterialRuleIntensity = 1.65f,
+                        VanillaAmplificationStrength = 0.70f,
+                        TenacityFactor = 1.45f,
+                        EnemyAttackSlotBonus = 3,
+                        EnemyAttackRecoveryMultiplier = 0.75f,
+                        EnemyStaminaRegenerationMultiplier = 1.45f,
+                        EnemyMovementSpeedMultiplier = 1.10f,
+                        EnemyAwarenessMultiplier = 1.60f,
+                        PlayerArrowVelocityMultiplier = 1.10f,
+                        HostileArrowVelocityMultiplier = 1.50f,
+                        HostileArcherAimScatter = 1.00f,
+                        OwnedSummonIncomingMultiplier = 1.00f,
+                        OwnedSummonOutgoingMultiplier = 0.80f,
+                        PotionPoisoningWindowSeconds = 20.0f,
+                        ResourcePotionDrainFraction = 0.30f,
+                        UtilityPotionDrainFraction = 0.15f,
+                        FoodHealthRateMultiplier = 0.25f,
+                        FoodHealthDurationMultiplier = 4.0f,
+                        FoodStaminaPerSecond = 1.0f,
+                        PreventFoodUseInCombat = true,
+                        KillExperienceMultiplier = 0.50f,
+                        QuestExperienceMultiplier = 0.50f,
+                        ExplorationExperienceMultiplier = 0.50f,
+                        ProficiencyLevelExperienceMultiplier = 0.50f,
+                        ProficiencyExperienceMultiplier = 1.00f,
+                        BuyPriceMultiplier = 1.20f,
+                        SellPriceMultiplier = 0.80f,
+                        FoodWeightMultiplier = 2.50f,
+                        PotionWeightMultiplier = 5.0f,
+                        ArrowWeightMultiplier = 1.75f,
+                        EquipmentRequirementMultiplier = 1.00f,
+                        DisableBonfireStashAccess = false,
+                        ViolentCrimeFineMultiplier = 2.50f,
+                        NonviolentCrimeFineMultiplier = 1.75f,
+                        EffectivenessFeedbackSensitivity = 1.00f
                     };
                     return true;
                 case Preset.Custom:
@@ -1069,33 +1453,58 @@ namespace SteelAndBone
 
         private sealed class AppliedPresetTuning
         {
+            internal float PlayerDamageDealtMultiplier;
+            internal float PlayerDamageTakenMultiplier;
+            internal float StaminaUsageMultiplier;
+            internal float ManaUsageMultiplier;
+            internal float CombatStaminaRegenerationMultiplier;
+            internal float CombatManaRegenerationMultiplier;
+            internal float ManaShieldEffectiveness;
+            internal float PlayerArmorCurveConstant;
+            internal float PlayerArmorProtectionCap;
+            internal float ArmorWeightPenaltyMultiplier;
+            internal float DashStaminaCostMultiplier;
+            internal float LightArmorMovementMultiplier;
+            internal float PassiveShieldProtectionShare;
+            internal float WeakSpotDamageBonus;
+            internal float PositiveCriticalDamageBonusMultiplier;
+            internal float PositiveParryWindowBonusMultiplier;
+            internal float PlayerPoiseDamageMultiplier;
             internal float MaterialRuleIntensity;
             internal float VanillaAmplificationStrength;
-            internal float WeakSpotDamageBonus;
-            internal float PositiveBonusMultiplier;
-            internal float EffectivenessFeedbackSensitivity;
-            internal float PlayerDamagePressure;
-            internal float SupportingPressure;
-            internal float DashStaminaCostMultiplier;
-            internal float PassiveShieldProtectionShare;
+            internal float TenacityFactor;
+            internal int EnemyAttackSlotBonus;
+            internal float EnemyAttackRecoveryMultiplier;
+            internal float EnemyStaminaRegenerationMultiplier;
+            internal float EnemyMovementSpeedMultiplier;
+            internal float EnemyAwarenessMultiplier;
+            internal float PlayerArrowVelocityMultiplier;
+            internal float HostileArrowVelocityMultiplier;
+            internal float HostileArcherAimScatter;
+            internal float OwnedSummonIncomingMultiplier;
+            internal float OwnedSummonOutgoingMultiplier;
             internal float PotionPoisoningWindowSeconds;
+            internal float ResourcePotionDrainFraction;
+            internal float UtilityPotionDrainFraction;
             internal float FoodHealthRateMultiplier;
             internal float FoodHealthDurationMultiplier;
             internal float FoodStaminaPerSecond;
             internal bool PreventFoodUseInCombat;
-            internal float ArrowVelocityMultiplier;
-            internal float HostileArcherAimScatter;
-            internal float EnemyAwarenessMultiplier;
-            internal int EnemyAttackSlotBonus;
-            internal float EnemyMovementSpeedMultiplier;
-            internal float TenacityFactor;
             internal float KillExperienceMultiplier;
             internal float QuestExperienceMultiplier;
             internal float ExplorationExperienceMultiplier;
             internal float ProficiencyLevelExperienceMultiplier;
             internal float ProficiencyExperienceMultiplier;
+            internal float BuyPriceMultiplier;
+            internal float SellPriceMultiplier;
+            internal float FoodWeightMultiplier;
+            internal float PotionWeightMultiplier;
+            internal float ArrowWeightMultiplier;
+            internal float EquipmentRequirementMultiplier;
+            internal bool DisableBonfireStashAccess;
             internal float ViolentCrimeFineMultiplier;
             internal float NonviolentCrimeFineMultiplier;
+            internal float EffectivenessFeedbackSensitivity;
         }
 
         private void RefreshFoaModManagerIfPending()
@@ -1129,6 +1538,12 @@ namespace SteelAndBone
         private void PatchDifficultyOverhaul()
         {
             PatchPlayerArmor();
+            PatchCampaignLogistics();
+            PatchCampaignCombatOptions();
+            PatchOptionalPostfix(
+                AccessTools.PropertyGetter(typeof(Stat), nameof(Stat.ModifiedValue)),
+                typeof(CampaignHeroStatPatch), nameof(CampaignHeroStatPatch.Postfix),
+                "Stat.ModifiedValue", "Custom hero shield and combat stamina recovery");
             PatchOptionalPostfix(
                 AccessTools.PropertyGetter(typeof(Hero), nameof(Hero.ManaRegen)),
                 typeof(CombatManaRegenerationPatch),
@@ -1380,6 +1795,28 @@ namespace SteelAndBone
                 Warn("Could not patch ExistingItemDescriptor.ItemDescription; live food and parry-item tooltip tuning is disabled. " + ex.GetBaseException().Message);
             }
 
+            try
+            {
+                MethodInfo durationToken = AccessTools.Method(
+                    typeof(TokenType), "GetVariable",
+                    new[] { typeof(TokenText), typeof(string), typeof(ICharacter), typeof(object) });
+                if (durationToken == null)
+                {
+                    Warn("Could not locate the native food duration formatter; food duration text retains native precision.");
+                }
+                else
+                {
+                    _harmony.Patch(durationToken,
+                        prefix: new HarmonyMethod(typeof(FoodDurationTokenPatch), nameof(FoodDurationTokenPatch.Prefix)),
+                        postfix: new HarmonyMethod(typeof(FoodDurationTokenPatch), nameof(FoodDurationTokenPatch.Postfix)),
+                        finalizer: new HarmonyMethod(typeof(FoodDurationTokenPatch), nameof(FoodDurationTokenPatch.Finalizer)));
+                }
+            }
+            catch (Exception ex)
+            {
+                Warn("Could not patch the native food duration formatter: " + ex.GetBaseException().Message);
+            }
+
             MethodInfo statusDescriptionGetter = AccessTools.PropertyGetter(
                 typeof(Status),
                 nameof(Status.StatusDescription));
@@ -1516,46 +1953,45 @@ namespace SteelAndBone
             }
 
             Type helperType = AccessTools.TypeByName("Better_UI.Patches.ConsumableEffectHelper");
-            MethodInfo original = helperType == null
-                ? null
-                : AccessTools.Method(
-                    helperType,
-                    "GetConsumableEffect",
-                    new[] { typeof(Item), typeof(bool) });
+            BetterUiFoodOverlayAdapter adapter;
+            if (!BetterUiFoodOverlayAdapter.TryCreate(
+                helperType, typeof(Item), typeof(Color), typeof(ValueTuple<string, Color>), out adapter))
+            {
+                Warn("Better UI was detected, but its consumable-effect contract is unsupported; food overlays remain native. Use a supported Better UI release.");
+                return;
+            }
+            Type patchType = adapter.UsesCollector
+                ? typeof(BetterUiEffectCollectorPatch)
+                : typeof(BetterUiConsumableEffectPatch);
             MethodInfo prefix = AccessTools.Method(
-                typeof(BetterUiConsumableEffectPatch),
+                patchType,
                 nameof(BetterUiConsumableEffectPatch.Prefix));
             MethodInfo postfix = AccessTools.Method(
-                typeof(BetterUiConsumableEffectPatch),
+                patchType,
                 nameof(BetterUiConsumableEffectPatch.Postfix));
             MethodInfo finalizer = AccessTools.Method(
-                typeof(BetterUiConsumableEffectPatch),
+                patchType,
                 nameof(BetterUiConsumableEffectPatch.Finalizer));
-            if (original == null || prefix == null || postfix == null || finalizer == null)
+            if (prefix == null || postfix == null || finalizer == null)
             {
                 Warn("Better UI was detected, but its consumable-effect helper was not compatible; food overlays remain native.");
                 return;
             }
 
-            PropertyInfo effectCount = AccessTools.Property(helperType, "LastEffectCount");
-            _betterUiLastEffectCountGetter = effectCount == null
-                ? null
-                : effectCount.GetGetMethod(true);
-            _betterUiLastEffectCountSetter = effectCount == null
-                ? null
-                : effectCount.GetSetMethod(true);
-
             try
             {
+                _betterUiFoodOverlay = adapter;
                 _harmony.Patch(
-                    original,
+                    adapter.Target,
                     prefix: new HarmonyMethod(prefix),
                     postfix: new HarmonyMethod(postfix),
                     finalizer: new HarmonyMethod(finalizer));
-                LogDiagnostic("Patched Better UI consumable overlays for adjusted food health and stamina values.");
+                LogDiagnostic("Patched Better UI " + (adapter.UsesCollector ? "effect collector" : "legacy text helper") + " for adjusted food health and stamina values.");
             }
             catch (Exception ex)
             {
+                _betterUiFoodOverlay = null;
+                _harmony.Unpatch(adapter.Target, HarmonyPatchType.All, _harmony.Id);
                 Warn("Better UI was detected, but food-overlay compatibility could not be applied. " + ex.GetBaseException().Message);
             }
         }
@@ -1850,38 +2286,20 @@ namespace SteelAndBone
             return DifficultyModifiersAreEnabled() && setting != null && setting.Value;
         }
 
-        private float PresetPenaltyAmount()
+        private static class CampaignHeroStatPatch
         {
-            return _supportingPressure == null
-                ? 0.05f
-                : Mathf.Clamp(_supportingPressure.Value, 0.0f, 0.50f);
-        }
-
-        private float PresetCostMultiplier()
-        {
-            return 1.0f + PresetPenaltyAmount();
-        }
-
-        private float PresetReductionMultiplier()
-        {
-            return 1.0f - PresetPenaltyAmount();
-        }
-
-        private float PresetPlayerPressureAmount()
-        {
-            return _playerDamagePressure == null
-                ? 0.10f
-                : Mathf.Clamp(_playerDamagePressure.Value, 0.0f, 0.50f);
-        }
-
-        private float PresetPlayerPressureCostMultiplier()
-        {
-            return 1.0f + PresetPlayerPressureAmount();
-        }
-
-        private float PresetPlayerPressureReductionMultiplier()
-        {
-            return 1.0f - PresetPlayerPressureAmount();
+            public static void Postfix(Stat __instance, ref float __result)
+            {
+                if (__result <= 0.0f || !(__instance.Owner is Hero)
+                    || !ReferenceEquals(__instance.Owner, Hero.Current)) return;
+                SteelAndBonePlugin plugin = Instance;
+                if (plugin == null || !plugin.DifficultyModifiersAreEnabled()) return;
+                if (__instance.Type == CharacterStatType.ManaShield)
+                    __result *= plugin._manaShieldEffectiveness.Value;
+                else if (__instance.Type == CharacterStatType.StaminaRegen
+                    && Hero.Current.HeroCombat != null && Hero.Current.HeroCombat.IsHeroInFight)
+                    __result *= plugin._combatStaminaRegenerationMultiplier.Value;
+            }
         }
 
         private void ApplyCombatManaRegeneration(Hero hero, ref float regeneration)
@@ -1903,11 +2321,7 @@ namespace SteelAndBone
                 return;
             }
 
-            float manaShield = hero.ManaShield == null
-                ? 0.0f
-                : Mathf.Clamp01(hero.ManaShield.ModifiedValue);
-            float effectiveMultiplier = Mathf.Lerp(configuredMultiplier, 1.0f, manaShield);
-            regeneration *= effectiveMultiplier;
+            regeneration *= configuredMultiplier;
         }
 
         private void ApplyPositiveParryWindowBonus(Hero hero, ref IDuration duration)
@@ -2153,13 +2567,6 @@ namespace SteelAndBone
             staminaCost *= Mathf.Clamp(_dashStaminaCostMultiplier.Value, 0.25f, 3.0f);
         }
 
-        private float PresetArrowVelocityMultiplier()
-        {
-            return _arrowVelocityMultiplier == null
-                ? 1.30f
-                : Mathf.Clamp(_arrowVelocityMultiplier.Value, 1.0f, 3.0f);
-        }
-
         private float PresetEnemySightRangeMultiplier()
         {
             return _enemyAwarenessMultiplier == null
@@ -2283,7 +2690,7 @@ namespace SteelAndBone
 
         private float PresetLightArmorMovementMultiplier()
         {
-            return 1.0f + (PresetPenaltyAmount() * 0.5f);
+            return _lightArmorMovementMultiplier.Value;
         }
 
         private int ConfiguredAttackSlotBonus()
@@ -2298,7 +2705,7 @@ namespace SteelAndBone
                 return;
             }
 
-            float multiplier = PresetPlayerPressureReductionMultiplier();
+            float multiplier = _playerDamageDealtMultiplier.Value;
             if (ApproximatelyNeutral(multiplier))
             {
                 return;
@@ -2350,7 +2757,7 @@ namespace SteelAndBone
                 return;
             }
 
-            float multiplier = PresetPlayerPressureCostMultiplier();
+            float multiplier = _playerDamageTakenMultiplier.Value;
             if (ApproximatelyNeutral(multiplier))
             {
                 return;
@@ -2540,7 +2947,7 @@ namespace SteelAndBone
                 return;
             }
 
-            float multiplier = PresetArrowVelocityMultiplier();
+            float multiplier = _playerArrowVelocityMultiplier.Value;
             float before = arrowVelocity.magnitude;
             arrowVelocity *= multiplier;
             LogDifficultyDiagnostic("PlayerArrowVelocity", before, arrowVelocity.magnitude, multiplier);
@@ -2985,17 +3392,33 @@ namespace SteelAndBone
             FoodSkillOverrideState state = new FoodSkillOverrideState
             {
                 Item = item,
-                Hero = hero
+                Hero = hero,
+                PreviousActiveState = _activeFoodSkillOverrideState
             };
             CaptureActiveFoodStatuses(hero, state.ExistingFoodStatuses);
+
+            // A descriptor or another overlay can reenter while this item's values are
+            // already adjusted. Borrow that transaction rather than multiplying again.
+            for (FoodSkillOverrideState active = _activeFoodSkillOverrideState;
+                active != null; active = active.PreviousActiveState)
+            {
+                if (!active.Restored && ReferenceEquals(active.Item, item))
+                {
+                    state.RecoveryDuration = active.RecoveryDuration;
+                    _activeFoodSkillOverrideState = state;
+                    return state;
+                }
+            }
 
             try
             {
                 float rateMultiplier = PresetFoodHealthRateMultiplier();
                 float durationMultiplier = PresetFoodHealthDurationMultiplier();
+                HashSet<Skill> visited = new HashSet<Skill>();
                 foreach (Skill skill in item.ItemEffectsSkills)
                 {
                     if (skill == null
+                        || !visited.Add(skill)
                         || skill.Graph == null
                         || !string.Equals(skill.Graph.GUID, StandardFoodRecoveryGraphGuid, StringComparison.OrdinalIgnoreCase))
                     {
@@ -3007,21 +3430,32 @@ namespace SteelAndBone
                         continue;
                     }
 
+                    bool borrowed = false;
+                    for (FoodSkillOverrideState active = _activeFoodSkillOverrideState;
+                        active != null && !borrowed; active = active.PreviousActiveState)
+                    {
+                        for (int i = 0; i < active.Snapshots.Count; i++)
+                        {
+                            borrowed |= ReferenceEquals(active.Snapshots[i].Skill, skill);
+                        }
+                    }
                     float? authoredDuration = skill.GetVariable("Duration", hero);
                     if (authoredDuration.HasValue)
                     {
                         state.RecoveryDuration = Mathf.Max(
                             state.RecoveryDuration,
-                            authoredDuration.Value * durationMultiplier);
+                            authoredDuration.Value * (borrowed ? 1.0f : durationMultiplier));
                     }
+                    if (borrowed) { continue; }
 
                     List<SkillVariable> currentOverrides =
                         SkillVariableOverridesField.GetValue(skill) as List<SkillVariable>;
                     state.Snapshots.Add(new SkillVariableSnapshot
                     {
                         Skill = skill,
-                        VariableOverrides = CloneSkillVariables(currentOverrides)
+                        VariableOverrides = currentOverrides
                     });
+                    SkillVariableOverridesField.SetValue(skill, CloneSkillVariables(currentOverrides));
 
                     float? addValue = skill.GetVariable("AddValue", hero);
                     float? gain = skill.GetVariable("Gain", hero);
@@ -3045,6 +3479,7 @@ namespace SteelAndBone
                     return null;
                 }
 
+                _activeFoodSkillOverrideState = state;
                 return state;
             }
             catch
@@ -3092,6 +3527,10 @@ namespace SteelAndBone
                 }
             }
             state.Restored = true;
+            if (ReferenceEquals(_activeFoodSkillOverrideState, state))
+            {
+                _activeFoodSkillOverrideState = state.PreviousActiveState;
+            }
         }
 
         private void MarkFoodStatusForStaminaRecovery(FoodSkillOverrideState state)
@@ -3863,8 +4302,9 @@ namespace SteelAndBone
             _activePotionPoisoningDrainHero = hero;
             _activePotionPoisoningDrainBuckets = _pendingPotionPoisoningPenaltyBuckets;
             float drainFraction = (_activePotionPoisoningDrainBuckets & PotionPoisoningBucket.Utility) != 0
-                ? UtilityPotionPoisoningDrainFraction
-                : ResourcePotionPoisoningDrainFraction;
+                ? _utilityPotionDrainFraction.Value
+                : _resourcePotionDrainFraction.Value;
+            _potionPoisoningAuthoredDrainFraction = drainFraction;
             _potionPoisoningHealthDrainRemaining =
                 (_activePotionPoisoningDrainBuckets & (PotionPoisoningBucket.Health | PotionPoisoningBucket.Utility)) != 0
                     ? hero.MaxHealth.ModifiedValue * drainFraction
@@ -3951,7 +4391,8 @@ namespace SteelAndBone
 
             if ((_activePotionPoisoningDrainBuckets & PotionPoisoningBucket.Utility) != 0)
             {
-                return "Drains 15% of maximum HP, MP, and SP over this status.";
+                return "Drain budget: " + (_potionPoisoningAuthoredDrainFraction * 100.0f).ToString("0.#", CultureInfo.InvariantCulture)
+                    + "% of maximum HP, MP, and SP. Stamina usage modifiers apply.";
             }
 
             List<string> resources = new List<string>();
@@ -3976,7 +4417,8 @@ namespace SteelAndBone
                 : resources.Count == 2
                     ? resources[0] + " and " + resources[1]
                     : resources[0] + ", " + resources[1] + ", and " + resources[2];
-            return "Drains 30% of maximum " + resourceText + " over this status.";
+            return "Drain budget: " + (_potionPoisoningAuthoredDrainFraction * 100.0f).ToString("0.#", CultureInfo.InvariantCulture)
+                + "% of maximum " + resourceText + " over this status. Stamina usage modifiers apply.";
         }
 
         private string AppendFoodStaminaDescription(
@@ -4071,6 +4513,7 @@ namespace SteelAndBone
             int staminaTotal = Mathf.RoundToInt(staminaRate * state.RecoveryDuration);
             int duration = Mathf.RoundToInt(state.RecoveryDuration);
             string staminaText = "+" + staminaTotal + "/" + duration + "s";
+            _betterUiFoodOverlay.IncrementLegacyCount();
             if (string.IsNullOrEmpty(result.Item1))
             {
                 return new ValueTuple<string, Color>(staminaText, new Color(0.4f, 1.0f, 0.4f, 1.0f));
@@ -4083,15 +4526,6 @@ namespace SteelAndBone
                 + " <color=#66FF66>"
                 + staminaText
                 + "</color>";
-            if (_betterUiLastEffectCountGetter != null
-                && _betterUiLastEffectCountSetter != null)
-            {
-                object countValue = _betterUiLastEffectCountGetter.Invoke(null, null);
-                int effectCount = countValue is int ? (int)countValue : 1;
-                _betterUiLastEffectCountSetter.Invoke(
-                    null,
-                    new object[] { Math.Max(1, effectCount) + 1 });
-            }
             return new ValueTuple<string, Color>(combined, Color.white);
         }
 
@@ -4103,7 +4537,7 @@ namespace SteelAndBone
                 return 1.0f;
             }
 
-            return PresetArrowVelocityMultiplier();
+            return _hostileArrowVelocityMultiplier.Value;
         }
 
         private void ApplyHostileArcherAimScatter(
@@ -4162,7 +4596,7 @@ namespace SteelAndBone
                 return;
             }
 
-            float multiplier = PresetReductionMultiplier();
+            float multiplier = _enemyAttackRecoveryMultiplier.Value;
             if (ApproximatelyNeutral(multiplier))
             {
                 return;
@@ -4297,7 +4731,7 @@ namespace SteelAndBone
             float multiplier = 1.0f;
             if (DifficultyModifierIsEnabled(_modifyPlayerPoiseDamageDealt))
             {
-                multiplier *= PresetReductionMultiplier();
+                multiplier *= _playerPoiseDamageMultiplier.Value;
             }
 
             float materialImpactMultiplier;
@@ -4696,7 +5130,7 @@ namespace SteelAndBone
             RefreshHostResolveSummonSnapshot(hero);
             float rangeSqr = HostResolveRange * HostResolveRange;
             int nearbySummons = 0;
-            for (int i = 0; i < _hostResolveSummonSnapshot.Length; i++)
+            for (int i = 0; i < _hostResolveSummonSnapshot.Count; i++)
             {
                 NpcElement summon = _hostResolveSummonSnapshot[i];
                 if (!IsHostResolveSummonEligible(summon, hero)
@@ -4757,23 +5191,34 @@ namespace SteelAndBone
             float cappedMaximumTenacity = Mathf.Min(
                 baseTenacity * maximumFactor,
                 TenacityMaximum);
+            float retention = progress > 0.0f && cappedMaximumTenacity > cappedBaseTenacity
+                ? HostResolveCrowdRetention(target, hero) : 1.0f;
             return Mathf.Lerp(
                 cappedBaseTenacity,
                 cappedMaximumTenacity,
-                progress);
+                progress * retention);
         }
 
         private void RefreshHostResolveSummonSnapshot(Hero hero)
         {
-            if (ReferenceEquals(_hostResolveSnapshotHero, hero)
-                && Time.unscaledTime < _hostResolveSnapshotExpiresAt)
+            if (hero == null) return;
+            if (!ReferenceEquals(_hostResolveSnapshotHero, hero)
+                || _hostResolveSnapshotDomain != hero.CurrentDomain)
+            {
+                ResetHostResolveState();
+                _hostResolveSnapshotHero = hero;
+                _hostResolveSnapshotDomain = hero.CurrentDomain;
+            }
+            float now = Time.time;
+            if (_hostResolveSnapshotVersion != 0 && now < _hostResolveSnapshotExpiresAt)
             {
                 return;
             }
 
-            _hostResolveSnapshotHero = hero;
-            _hostResolveSnapshotExpiresAt = Time.unscaledTime + HostResolveSnapshotIntervalSeconds;
+            _hostResolveSnapshotExpiresAt = now + HostResolveSnapshotIntervalSeconds;
+            _hostResolveSnapshotVersion++;
             _hostResolveSummonBuildBuffer.Clear();
+            _hostResolveSummonSnapshot.Clear();
             foreach (NpcHeroSummon summon in World.All<NpcHeroSummon>())
             {
                 if (IsHostResolveSummonEligible(summon.ParentModel, hero))
@@ -4788,8 +5233,99 @@ namespace SteelAndBone
                     _hostResolveSummonBuildBuffer.Add(summon.ParentModel);
                 }
             }
-            _hostResolveSummonSnapshot = new NpcElement[_hostResolveSummonBuildBuffer.Count];
-            _hostResolveSummonBuildBuffer.CopyTo(_hostResolveSummonSnapshot);
+            foreach (NpcElement summon in _hostResolveSummonBuildBuffer)
+                _hostResolveSummonSnapshot.Add(summon);
+
+            _hostResolveEnemySnapshot.Clear();
+            if (_hostResolveSummonSnapshot.Count > 1)
+            {
+                foreach (NpcElement npc in World.All<NpcElement>())
+                    if (IsHostResolveEnemyEligible(npc, hero)) _hostResolveEnemySnapshot.Add(npc);
+            }
+            _hostResolvePruneBuffer.Clear();
+            foreach (KeyValuePair<NpcElement, HostResolveCrowdState> entry in _hostResolveTargets)
+                if (entry.Key.HasBeenDiscarded || !entry.Key.IsAlive
+                    || entry.Key.CurrentDomain != hero.CurrentDomain
+                    || now - entry.Value.LastQueryAt > HostResolveTargetIdleSeconds)
+                    _hostResolvePruneBuffer.Add(entry.Key);
+            for (int i = 0; i < _hostResolvePruneBuffer.Count; i++)
+                _hostResolveTargets.Remove(_hostResolvePruneBuffer[i]);
+            _hostResolvePruneBuffer.Clear();
+        }
+
+        private static bool IsHostResolveEnemyEligible(NpcElement npc, Hero hero)
+        {
+            if (npc == null || npc.HasBeenDiscarded || !npc.IsAlive || npc.IsSummonOrAlly
+                || npc.Template == null || TenacityClassMaximum(npc.Template.NpcType) <= 0.0f
+                || !WithFactionUtils.IsHostileToHero(npc) || npc.NpcAI == null || !npc.NpcAI.InCombat)
+                return false;
+            var opponent = npc.GetCurrentTarget();
+            return ReferenceEquals(opponent, hero) || SummonOwnership.IsHeroOwned(opponent as NpcElement, hero);
+        }
+
+        private float SampleHostResolveCrowdRetention(NpcElement target)
+        {
+            int additionalEnemies = 0;
+            float rangeSqr = HostResolveRange * HostResolveRange;
+            for (int i = 0; i < _hostResolveEnemySnapshot.Count; i++)
+            {
+                NpcElement npc = _hostResolveEnemySnapshot[i];
+                if (ReferenceEquals(npc, target) || npc.HasBeenDiscarded || !npc.IsAlive
+                    || npc.CurrentDomain != target.CurrentDomain
+                    || (npc.Coords - target.Coords).sqrMagnitude > rangeSqr) continue;
+                if (++additionalEnemies >= HostResolveEnemyCountCap) break;
+            }
+            return 1.0f - HostResolveCrowdReliefPerEnemy * additionalEnemies;
+        }
+
+        private float HostResolveCrowdRetention(NpcElement target, Hero hero)
+        {
+            RefreshHostResolveSummonSnapshot(hero);
+            float now = Time.time;
+            HostResolveCrowdState state;
+            if (!_hostResolveTargets.TryGetValue(target, out state))
+            {
+                // Overflow retains ordinary Host Resolve; no eviction or repeated range scans.
+                if (_hostResolveTargets.Count >= HostResolveTargetCapacity) return 1.0f;
+                float initial = SampleHostResolveCrowdRetention(target);
+                state = new HostResolveCrowdState
+                {
+                    Retention = initial, TargetRetention = initial,
+                    UpdatedAt = now, LastQueryAt = now, SnapshotVersion = _hostResolveSnapshotVersion
+                };
+                _hostResolveTargets.Add(target, state);
+            }
+            state.Retention = Mathf.MoveTowards(state.Retention, state.TargetRetention,
+                HostResolveCrowdTransitionPerSecond * Mathf.Max(0.0f, now - state.UpdatedAt));
+            state.UpdatedAt = state.LastQueryAt = now;
+            if (state.SnapshotVersion != _hostResolveSnapshotVersion)
+            {
+                state.TargetRetention = SampleHostResolveCrowdRetention(target);
+                state.SnapshotVersion = _hostResolveSnapshotVersion;
+            }
+            return state.Retention;
+        }
+
+        private void UpdateHostResolveLifecycle()
+        {
+            Hero hero = Hero.Current;
+            if (!TenacityEnabled() || hero == null || hero.HasBeenDiscarded
+                || !ReferenceEquals(hero, _hostResolveSnapshotHero)
+                || hero.CurrentDomain != _hostResolveSnapshotDomain)
+                ResetHostResolveState();
+        }
+
+        private void ResetHostResolveState()
+        {
+            _hostResolveSummonSnapshot.Clear();
+            _hostResolveSummonBuildBuffer.Clear();
+            _hostResolveEnemySnapshot.Clear();
+            _hostResolveTargets.Clear();
+            _hostResolvePruneBuffer.Clear();
+            _hostResolveSnapshotHero = null;
+            _hostResolveSnapshotDomain = default(Domain);
+            _hostResolveSnapshotExpiresAt = 0.0f;
+            _hostResolveSnapshotVersion = 0;
         }
 
         private static bool IsHostResolveSummonEligible(NpcElement summon, Hero hero)
@@ -4815,14 +5351,15 @@ namespace SteelAndBone
                 return;
             }
 
+            float multiplier = 1.0f - (tenacity * 0.50f);
             state = new ParryStaminaPatchState
             {
                 Tweak = new TenacityParryTweak(
                     Hero.Current.HeroStats.ParryStaminaDamageMultiplier,
-                    1.0f - tenacity,
+                    multiplier,
                     Hero.Current)
             };
-            LogDifficultyDiagnostic("TenacityParryStaminaDamage", 1.0f, 1.0f - tenacity, 1.0f - tenacity);
+            LogDifficultyDiagnostic("TenacityParryStaminaDamage", 1.0f, multiplier, multiplier);
         }
 
         private static void RestoreTenacityParry(ParryStaminaPatchState state)
@@ -4874,10 +5411,10 @@ namespace SteelAndBone
             }
 
             float staminaMultiplier = DifficultyModifierIsEnabled(_modifyStaminaUsage)
-                ? PresetCostMultiplier()
+                ? _staminaUsageMultiplier.Value
                 : 1.0f;
             float manaMultiplier = DifficultyModifierIsEnabled(_modifyManaUsage)
-                ? PresetCostMultiplier()
+                ? _manaUsageMultiplier.Value
                 : 1.0f;
             ApplyDifficultyStatTweak(
                 hero,
@@ -4891,7 +5428,7 @@ namespace SteelAndBone
                 manaMultiplier);
 
             float armorPenaltyMultiplier = DifficultyModifierIsEnabled(_modifyArmorWeightPenalties)
-                ? PresetCostMultiplier()
+                ? _armorWeightPenaltyMultiplier.Value
                 : 1.0f;
             ApplyDifficultyStatTweak(
                 hero,
@@ -5369,17 +5906,17 @@ namespace SteelAndBone
                 "TenacityEnabled");
             AddConflictIf(
                 conflicts,
-                PlayerPressureModifierIsEffective(_modifyPlayerDamageTaken)
+                ConfiguredModifierIsEffective(_modifyPlayerDamageTaken, _playerDamageTakenMultiplier)
                     && ExternalFloatIsNonNeutral(plugin, "DamageTakenMultipliers", "PlayerDamageTakenMultiplier", 1.0f),
                 "ModifyPlayerDamageTaken");
             AddConflictIf(
                 conflicts,
-                PresetModifierIsEffective(_modifyStaminaUsage)
+                ConfiguredModifierIsEffective(_modifyStaminaUsage, _staminaUsageMultiplier)
                     && ExternalFloatIsNonNeutral(plugin, "DifficultyMultipliers", "StaminaUsageMultiplier", 1.0f),
                 "ModifyStaminaUsage");
             AddConflictIf(
                 conflicts,
-                PresetModifierIsEffective(_modifyManaUsage)
+                ConfiguredModifierIsEffective(_modifyManaUsage, _manaUsageMultiplier)
                     && ExternalFloatIsNonNeutral(plugin, "DifficultyMultipliers", "ManaUsageMultiplier", 1.0f),
                 "ModifyManaUsage");
             AddConflictIf(
@@ -5482,9 +6019,9 @@ namespace SteelAndBone
             List<string> conflicts = new List<string>();
             AddConflictIf(conflicts, OutgoingDamageModifierIsEffective() && outgoingOverlap, "ModifyPlayerDamageDealt");
             AddConflictIf(conflicts, TenacityEnabled() && outgoingOverlap, "TenacityEnabled");
-            AddConflictIf(conflicts, PlayerPressureModifierIsEffective(_modifyPlayerDamageTaken) && incomingOverlap, "ModifyPlayerDamageTaken");
-            AddConflictIf(conflicts, PresetModifierIsEffective(_modifyStaminaUsage) && staminaOverlap, "ModifyStaminaUsage");
-            AddConflictIf(conflicts, PresetModifierIsEffective(_modifyManaUsage) && manaOverlap, "ModifyManaUsage");
+            AddConflictIf(conflicts, ConfiguredModifierIsEffective(_modifyPlayerDamageTaken, _playerDamageTakenMultiplier) && incomingOverlap, "ModifyPlayerDamageTaken");
+            AddConflictIf(conflicts, ConfiguredModifierIsEffective(_modifyStaminaUsage, _staminaUsageMultiplier) && staminaOverlap, "ModifyStaminaUsage");
+            AddConflictIf(conflicts, ConfiguredModifierIsEffective(_modifyManaUsage, _manaUsageMultiplier) && manaOverlap, "ModifyManaUsage");
             AddConflictIf(conflicts, EnemySightRangeModifierIsEffective() && sightOverlap, "ModifyEnemySightRange");
             AddConflictIf(conflicts, EnemyHearingRangeModifierIsEffective() && hearingOverlap, "ModifyEnemyHearingRange");
             AddConflictIf(conflicts, EnemyAggroPersistenceModifierIsEffective() && persistenceOverlap, "ModifyEnemyAggroPersistence");
@@ -5557,14 +6094,14 @@ namespace SteelAndBone
             }
 
             List<string> conflicts = new List<string>();
-            AddConflictIf(conflicts, PresetModifierIsEffective(_modifyStaminaUsage) && staminaOverlap, "ModifyStaminaUsage");
+            AddConflictIf(conflicts, ConfiguredModifierIsEffective(_modifyStaminaUsage, _staminaUsageMultiplier) && staminaOverlap, "ModifyStaminaUsage");
             AddConflictIf(conflicts, ParryWindowBonusModifierIsEffective() && parryWindowOverlap, "ModifyParryWindowBonus");
             AddConflictIf(conflicts, AttackSlotsModifierIsEffective() && slotOverlap, "ModifyEnemyAttackSlots");
-            AddConflictIf(conflicts, PresetModifierIsEffective(_modifyEnemyAttackRecovery) && recoveryOverlap, "ModifyEnemyAttackRecovery");
-            AddConflictIf(conflicts, PresetModifierIsEffective(_modifyPlayerPoiseDamageDealt) && poiseOverlap, "ModifyPlayerPoiseDamageDealt");
+            AddConflictIf(conflicts, ConfiguredModifierIsEffective(_modifyEnemyAttackRecovery, _enemyAttackRecoveryMultiplier) && recoveryOverlap, "ModifyEnemyAttackRecovery");
+            AddConflictIf(conflicts, ConfiguredModifierIsEffective(_modifyPlayerPoiseDamageDealt, _playerPoiseDamageMultiplier) && poiseOverlap, "ModifyPlayerPoiseDamageDealt");
             AddConflictIf(conflicts, MaterialImpactRulesEnabled() && poiseOverlap, "MaterialImpactRulesEnabled");
             AddConflictIf(conflicts, TenacityEnabled() && poiseOverlap, "TenacityEnabled");
-            AddConflictIf(conflicts, PresetModifierIsEffective(_modifyArmorWeightPenalties) && armorOverlap, "ModifyArmorWeightPenalties");
+            AddConflictIf(conflicts, ConfiguredModifierIsEffective(_modifyArmorWeightPenalties, _armorWeightPenaltyMultiplier) && armorOverlap, "ModifyArmorWeightPenalties");
             AddConflictIf(
                 conflicts,
                 FoodRecoveryModifierIsEffective() && foodCooldownOverlap,
@@ -5640,9 +6177,9 @@ namespace SteelAndBone
 
             List<string> conflicts = new List<string>();
             AddConflictIf(conflicts, EnemySightRangeModifierIsEffective() && sightOverlap, "ModifyEnemySightRange");
-            AddConflictIf(conflicts, PlayerPressureModifierIsEffective(_modifyPlayerDamageTaken) && damageOverlap, "ModifyPlayerDamageTaken");
+            AddConflictIf(conflicts, ConfiguredModifierIsEffective(_modifyPlayerDamageTaken, _playerDamageTakenMultiplier) && damageOverlap, "ModifyPlayerDamageTaken");
             AddConflictIf(conflicts, AttackSlotsModifierIsEffective() && slotOverlap, "ModifyEnemyAttackSlots");
-            AddConflictIf(conflicts, PresetModifierIsEffective(_modifyEnemyAttackRecovery) && recoveryOverlap, "ModifyEnemyAttackRecovery");
+            AddConflictIf(conflicts, ConfiguredModifierIsEffective(_modifyEnemyAttackRecovery, _enemyAttackRecoveryMultiplier) && recoveryOverlap, "ModifyEnemyAttackRecovery");
             AddConflictIf(conflicts, EnemyAggroPersistenceModifierIsEffective() && pursuitOverlap, "ModifyEnemyAggroPersistence");
             ReportCompatibilityOverlap("Tainted Instincts", conflicts);
         }
@@ -5666,18 +6203,14 @@ namespace SteelAndBone
                 return false;
             }
 
-            float multiplier = PresetPlayerPressureReductionMultiplier();
+            float multiplier = _playerDamageDealtMultiplier.Value;
             return !ApproximatelyNeutral(multiplier);
         }
 
-        private bool PresetModifierIsEffective(ConfigEntry<bool> setting)
+        private bool ConfiguredModifierIsEffective(ConfigEntry<bool> setting, ConfigEntry<float> multiplier)
         {
-            return DifficultyModifierIsEnabled(setting) && PresetPenaltyAmount() > NeutralTolerance;
-        }
-
-        private bool PlayerPressureModifierIsEffective(ConfigEntry<bool> setting)
-        {
-            return DifficultyModifierIsEnabled(setting) && PresetPlayerPressureAmount() > NeutralTolerance;
+            return DifficultyModifierIsEnabled(setting)
+                && multiplier != null && !ApproximatelyNeutral(multiplier.Value);
         }
 
         private bool PlayerArrowDropModifierIsEffective()
@@ -6230,6 +6763,72 @@ namespace SteelAndBone
             }
         }
 
+        private static void RestoreFoodDescriptionScope(ItemDescriptionPatchState state)
+        {
+            if (state == null || state.DescriptionRestored) { return; }
+            state.DescriptionRestored = true;
+            if (ReferenceEquals(_activeFoodDescriptionState, state))
+            {
+                _activeFoodDescriptionState = state.PreviousFoodDescription;
+            }
+        }
+
+        private static void RestoreFoodDurationToken(FoodDurationTokenState state)
+        {
+            if (state == null || state.Restored) { return; }
+            state.Restored = true;
+            state.Token.FormatSpecifier = state.OriginalFormat;
+        }
+
+        private static class FoodDurationTokenPatch
+        {
+            public static void Prefix(
+                TokenText token, string input, object payload,
+                ref FoodDurationTokenState __state)
+            {
+                __state = null;
+                ItemDescriptionPatchState description = _activeFoodDescriptionState;
+                Item item = payload as Item;
+                if (description == null || description.DescriptionRestored
+                    || description.Food == null || description.Food.Restored
+                    || item == null || !ReferenceEquals(item, description.Food.Item)
+                    || token == null || token.Type != TokenType.SkillVariable
+                    || input != "DurationCalculated"
+                    || !string.IsNullOrEmpty(token.FormatSpecifier))
+                {
+                    return;
+                }
+
+                // Resolve the indexed owner, so another effect on a mixed food keeps
+                // its authored precision. Only presentation changes; no skill value does.
+                Skill skill = item.SkillForVariable(input, token.AdditionalInt);
+                if (skill == null || skill.Graph == null
+                    || !string.Equals(skill.Graph.GUID, StandardFoodRecoveryGraphGuid, StringComparison.OrdinalIgnoreCase)
+                    || skill.GetRichEnum("StatEnum") != AliveStatType.HealthRegen)
+                {
+                    return;
+                }
+
+                __state = new FoodDurationTokenState
+                {
+                    Token = token,
+                    OriginalFormat = token.FormatSpecifier
+                };
+                token.FormatSpecifier = "0.###";
+            }
+
+            public static void Postfix(FoodDurationTokenState __state)
+            {
+                RestoreFoodDurationToken(__state);
+            }
+
+            public static Exception Finalizer(Exception __exception, FoodDurationTokenState __state)
+            {
+                RestoreFoodDurationToken(__state);
+                return __exception;
+            }
+        }
+
         private static class ItemDescriptionPatch
         {
             public static void Prefix(
@@ -6264,6 +6863,11 @@ namespace SteelAndBone
                             Food = foodState,
                             ParryItem = parryItemState
                         };
+                        if (foodState != null)
+                        {
+                            __state.PreviousFoodDescription = _activeFoodDescriptionState;
+                            _activeFoodDescriptionState = __state;
+                        }
                     }
                 }
                 catch (Exception ex)
@@ -6287,6 +6891,7 @@ namespace SteelAndBone
 
                 try
                 {
+                    RestoreFoodDescriptionScope(__state);
                     RestoreFoodSkillOverrides(__state.Food);
                     RestoreParryItemDescriptionValue(__state.ParryItem);
                     if (plugin != null && __state.Food != null)
@@ -6310,6 +6915,7 @@ namespace SteelAndBone
             {
                 try
                 {
+                    RestoreFoodDescriptionScope(__state);
                     RestoreFoodSkillOverrides(__state == null ? null : __state.Food);
                     RestoreParryItemDescriptionValue(__state == null ? null : __state.ParryItem);
                 }
@@ -6567,6 +7173,46 @@ namespace SteelAndBone
             }
         }
 
+        private void ReportBetterUiFoodOverlayFailure(Exception exception)
+        {
+            if (_betterUiFoodOverlayFailed) { return; }
+            _betterUiFoodOverlayFailed = true;
+            Warn("Better UI food-overlay integration is inactive for this session after an unsupported operation. "
+                + exception.GetBaseException().Message);
+        }
+
+        private static class BetterUiEffectCollectorPatch
+        {
+            public static void Prefix(Item __0, ref FoodSkillOverrideState __state)
+            {
+                BetterUiConsumableEffectPatch.Prefix(__0, ref __state);
+            }
+
+            public static void Postfix(object __result, FoodSkillOverrideState __state)
+            {
+                SteelAndBonePlugin plugin = Instance;
+                try
+                {
+                    RestoreFoodSkillOverrides(__state);
+                    if (plugin == null || __state == null || plugin._betterUiFoodOverlayFailed) { return; }
+                    float staminaRate = plugin.PresetFoodStaminaRate();
+                    if (staminaRate <= NeutralTolerance) { return; }
+                    string text = "+" + Mathf.RoundToInt(staminaRate * __state.RecoveryDuration)
+                        + "/" + Mathf.RoundToInt(__state.RecoveryDuration) + "s";
+                    _betterUiFoodOverlay.AppendStamina(__result, text, new Color(0.4f, 1.0f, 0.4f, 1.0f));
+                }
+                catch (Exception ex)
+                {
+                    if (plugin != null) { plugin.ReportBetterUiFoodOverlayFailure(ex); }
+                }
+            }
+
+            public static Exception Finalizer(Exception __exception, FoodSkillOverrideState __state)
+            {
+                return BetterUiConsumableEffectPatch.Finalizer(__exception, __state);
+            }
+        }
+
         private static class BetterUiConsumableEffectPatch
         {
             public static void Prefix(Item __0, ref FoodSkillOverrideState __state)
@@ -6574,6 +7220,7 @@ namespace SteelAndBone
                 SteelAndBonePlugin plugin = Instance;
                 Hero hero = Hero.Current;
                 if (plugin == null
+                    || plugin._betterUiFoodOverlayFailed
                     || __0 == null
                     || __0.Template == null
                     || hero == null
@@ -6591,7 +7238,7 @@ namespace SteelAndBone
                 {
                     RestoreFoodSkillOverrides(__state);
                     __state = null;
-                    plugin.Warn("Could not prepare Better UI food-overlay values: " + ex.GetBaseException().Message);
+                    plugin.ReportBetterUiFoodOverlayFailure(ex);
                 }
             }
 
@@ -6612,7 +7259,7 @@ namespace SteelAndBone
                 }
                 catch (Exception ex)
                 {
-                    plugin.Warn("Could not finish Better UI food-overlay values: " + ex.GetBaseException().Message);
+                    plugin.ReportBetterUiFoodOverlayFailure(ex);
                 }
             }
 
@@ -6629,7 +7276,7 @@ namespace SteelAndBone
                     SteelAndBonePlugin plugin = Instance;
                     if (plugin != null)
                     {
-                        plugin.Warn("Could not restore temporary Better UI food values: " + ex.GetBaseException().Message);
+                        plugin.ReportBetterUiFoodOverlayFailure(ex);
                     }
                 }
                 return __exception;

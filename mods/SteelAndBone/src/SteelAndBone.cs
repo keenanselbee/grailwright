@@ -32,9 +32,9 @@ using UnityEngine.TextCore.Text;
 [assembly: AssemblyDescription("Lightweight but impactful difficulty mod for Tainted Grail: The Fall of Avalon")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Steel and Bone")]
-[assembly: AssemblyVersion("4.5.4.0")]
-[assembly: AssemblyFileVersion("4.5.4.0")]
-[assembly: AssemblyInformationalVersion("4.5.4")]
+[assembly: AssemblyVersion("4.8.5.0")]
+[assembly: AssemblyFileVersion("4.8.5.0")]
+[assembly: AssemblyInformationalVersion("4.8.5")]
 
 namespace SteelAndBone
 {
@@ -145,7 +145,7 @@ namespace SteelAndBone
     {
         public const string PluginGuid = "ks.tgfoa.steel-and-bone";
         public const string PluginName = "Steel and Bone";
-        public const string PluginVersion = "4.5.4";
+        public const string PluginVersion = "4.8.5";
 
         private const string VersatileWeaponsPluginGuid =
             "ks.tgfoa.versatile-weapons";
@@ -157,7 +157,7 @@ namespace SteelAndBone
             "ks.tgfoa.blood-magic-expansion";
         private const string BloodMagicApiTypeName =
             "BloodMagicExpansion.BloodMagicApi";
-        private const int ConfigSchemaVersion = 33;
+        private const int ConfigSchemaVersion = 36;
         private const DamageTag PhysicalDamageTags = DamageTag.GenericPhysical
             | DamageTag.Slashing | DamageTag.Piercing | DamageTag.Bludgeoning;
         private const int ConfigRecoveryBaselineSchema = 14;
@@ -194,7 +194,12 @@ namespace SteelAndBone
                         31,
                         "General",
                         "Preset",
-                        "Preset changed from a hybrid runtime profile into a durable applied template over visible settings.")
+                        "Preset changed from a hybrid runtime profile into a durable applied template over visible settings."),
+                    new Grailwright.Shared.ConfigRecoveryKeepCurrentDefaultRule(
+                        34,
+                        "Difficulty - Player",
+                        "CombatManaRegenerationMultiplier",
+                        "Combat mana regeneration no longer receives Mana Shield relief; use the revised caster baseline.")
                 };
         private static readonly ConfigDefinition[] ConfigRecoveryPermanentExclusions =
             new[] { new ConfigDefinition("Feedback", "ResetCombatLessons") };
@@ -433,6 +438,9 @@ namespace SteelAndBone
         private ConfigEntry<bool> _enabled;
         private ConfigEntry<Preset> _preset;
         private ConfigEntry<float> _materialRuleIntensity;
+        private ConfigEntry<bool> _fixedMatchupsEnabled;
+        private ConfigEntry<float> _fixedResistanceMultiplier;
+        private ConfigEntry<float> _fixedWeaknessMultiplier;
         private ConfigEntry<float> _vanillaAmplificationStrength;
         private ConfigEntry<bool> _respectVanillaMultipliers;
         private ConfigEntry<bool> _arrowMaterialRulesEnabled;
@@ -513,6 +521,7 @@ namespace SteelAndBone
         private FontAsset _imguiDefaultFontAsset;
         private Grailwright.Shared.ConfigRecoveryCustomizationProfile _pendingConfigRecoveryProfile;
         private Preset _pendingConfigRecoveryPreset = Preset.Hardened;
+        private bool _invalidStoredPreset;
         private bool _applyingPreset;
         private bool _foaModManagerRefreshPending;
 
@@ -607,7 +616,8 @@ namespace SteelAndBone
                     "Configuration layout version. It changes only when an update requires fresh defaults.",
                     null,
                     new System.ComponentModel.BrowsableAttribute(false)));
-            _preset = Config.Bind("General", "Preset", Preset.Hardened, ConfigUi("Apply every visible value in the four adjacent preset sections. Tempered stays closest to vanilla, Hardened is the intended default, Crucible applies the strongest pressure, and Custom preserves the current values.", "Difficulty Preset", "Difficulty Preset", 10, 0));
+            _preset = Config.Bind("General", "Preset", Preset.Hardened, ConfigUi("Apply every governed value in the adjacent preset sections, including Advanced Combat and Advanced Logistics. Tempered stays closest to vanilla, Hardened is the intended default, Crucible raises the challenge, Inferno adds severe combat pressure, Damnation extends it with relentless group pressure and half-rate character XP, and Custom preserves the current values. Every preset keeps normal skill practice, native equipment requirements, and storage access.", "Difficulty Preset", "Difficulty Preset", 10, 0, new PresetAcceptableValues()));
+            if (_invalidStoredPreset) _preset.Value = Preset.Custom;
             _materialRuleIntensity = Config.Bind("Preset Values", "MaterialRuleIntensity", 1.0f, ConfigUi("Scales the distance of custom material weaknesses and resistances from neutral. Changing this value manually selects Custom.", "Preset - Combat and Materials", "Material Rule Intensity", 11, 10, new AcceptableValueRange<float>(0.0f, 2.0f)));
             _vanillaAmplificationStrength = Config.Bind("Vanilla Multipliers", "VanillaAmplificationStrength", 0.35f, ConfigUi("Current extra distance from neutral applied to native magical weakness and resistance multipliers when Amplify Native Multipliers is enabled. Changing this value manually selects Custom.", "Preset - Combat and Materials", "Native Multiplier Amplification", 11, 20, new AcceptableValueRange<float>(0.0f, 2.0f)));
             _respectVanillaMultipliers = Config.Bind("General", "RespectVanillaMultipliers", true, ConfigUi("Skip Steel and Bone subtype overlays when the target already has a non-neutral vanilla multiplier for the same damage subtype.", "Combat Rules", "Respect Native Multipliers", 20, 0));
@@ -702,6 +712,15 @@ namespace SteelAndBone
             _logPatchWarnings = Config.Bind("Diagnostics", "LogPatchWarnings", true, ConfigUi("Log warnings when required game methods cannot be patched.", "Diagnostics", "Patch Failure Warnings", 90, 10));
 
             BindDifficultyConfig();
+            BindWyrdspawnBalance();
+            _fixedMatchupsEnabled = Config.Bind("Fixed Matchups", "Enabled", false,
+                ConfigUi("Replace each resolved non-neutral damage-type matchup with the fixed resistance or weakness value. Neutral reactions and true immunities remain intact. Applies after native/material rules and elite limits; armor and general difficulty still apply separately. Presets do not change these settings.", "Fixed Matchups", "Fixed Matchups", 22, 0));
+            _fixedResistanceMultiplier = Config.Bind("Fixed Matchups", "ResistanceMultiplier", 0.50f,
+                ConfigUi("Damage multiplier for each resisted component when Fixed Matchups is enabled. 0.50 means half damage from that matchup.", "Fixed Matchups", "Resistance Multiplier", 22, 10, new AcceptableValueRange<float>(0.05f, 0.95f)));
+            _fixedWeaknessMultiplier = Config.Bind("Fixed Matchups", "WeaknessMultiplier", 1.25f,
+                ConfigUi("Damage multiplier for each weakness component when Fixed Matchups is enabled. 1.25 means 25% more damage from that matchup.", "Fixed Matchups", "Weakness Multiplier", 22, 20, new AcceptableValueRange<float>(1.05f, 2.0f)));
+            _enableItemTweaks = Config.Bind("Item Tweaks", "EnableItemTweaks", true,
+                ConfigUi("Apply targeted item adjustments and archery balance: individually tune powerful bows, smooth advanced arrow damage, reduce standout equipment bonuses, give Deadeye a +50% weak-spot bonus growing by two percentage points per internal item level up to +100%, and halve Unending Volley's stamina refund. Normal weapon damage upgrades remain. Requires Difficulty Modifiers and suspends in borrowed-hero encounters. Presets do not change this setting; independent tooltip corrections remain available.", "Item Tweaks", "Enable Item Tweaks", 35, 0));
             BindCombatLessons();
             PrepareAppliedPresetRecovery();
             RestorePreservedConfigSettings();
@@ -714,9 +733,43 @@ namespace SteelAndBone
                 ConfigSchemaVersion,
                 ConfigRecoveryBaselineSchema,
                 ConfigRecoveryKeepCurrentDefaultRules,
-                ConfigRecoveryPermanentExclusions);
+                ConfigRecoveryPermanentExclusions,
+                CreateAppliedPresetRecoveryPolicy());
             ApplySelectedPreset();
             Config.Save();
+        }
+
+        private static bool TryParsePreset(string value, out Preset preset)
+        {
+            return Enum.TryParse(value, true, out preset)
+                && Enum.IsDefined(typeof(Preset), preset);
+        }
+
+        private static object ResolveStoredPreset(string value, int schema)
+        {
+            // Before schema 31 this was a runtime profile, not a durable applied
+            // template. Recover its individual edits as Custom, including on repeat imports.
+            if (schema >= ConfigRecoveryBaselineSchema && schema < 31) return Preset.Custom;
+            string name = (value ?? string.Empty).Trim();
+            // Names are stable across schemas. Only exact single names are accepted;
+            // Enum.TryParse also accepts comma combinations for non-flags enums.
+            foreach (string candidate in Enum.GetNames(typeof(Preset)))
+            {
+                if (string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase))
+                    return (Preset)Enum.Parse(typeof(Preset), candidate);
+            }
+
+            int numeric;
+            if (schema < ConfigRecoveryBaselineSchema || schema > ConfigSchemaVersion
+                || !int.TryParse(name, NumberStyles.Integer, CultureInfo.InvariantCulture, out numeric))
+                return Preset.Custom;
+            if (schema < 36)
+            {
+                if (numeric >= 0 && numeric <= 2) return (Preset)numeric;
+                if (numeric == 4 && schema == 35) return Preset.Inferno;
+                return Preset.Custom;
+            }
+            return Enum.IsDefined(typeof(Preset), numeric) ? (Preset)numeric : Preset.Custom;
         }
 
         private void ResetConfigIfSchemaChanged()
@@ -728,7 +781,7 @@ namespace SteelAndBone
             }
 
             int storedSchemaVersion = 0;
-            _pendingConfigRecoveryPreset = Preset.Hardened;
+            string storedPreset = null;
             string currentSection = string.Empty;
             foreach (string rawLine in File.ReadLines(configPath))
             {
@@ -741,30 +794,34 @@ namespace SteelAndBone
 
                 bool coreSection = string.Equals(currentSection, "1. Core", StringComparison.Ordinal)
                     || string.Equals(currentSection, "General", StringComparison.Ordinal);
-                const string schemaPrefix = "ConfigSchemaVersion =";
-                if (coreSection && line.StartsWith(schemaPrefix, StringComparison.Ordinal))
+                int separator = line.IndexOf('=');
+                if (!coreSection || separator < 0) continue;
+                string key = line.Substring(0, separator).Trim();
+                string value = line.Substring(separator + 1).Trim();
+                if (string.Equals(key, "ConfigSchemaVersion", StringComparison.Ordinal))
                 {
                     int.TryParse(
-                        line.Substring(schemaPrefix.Length).Trim(),
+                        value,
                         NumberStyles.Integer,
                         CultureInfo.InvariantCulture,
                         out storedSchemaVersion);
                     continue;
                 }
 
-                const string presetPrefix = "Preset =";
-                Preset parsedPreset;
-                if (coreSection
-                    && line.StartsWith(presetPrefix, StringComparison.Ordinal)
-                    && Enum.TryParse(
-                        line.Substring(presetPrefix.Length).Trim(),
-                        true,
-                        out parsedPreset)
-                    && parsedPreset != Preset.Custom)
+                if (string.Equals(key, "Preset", StringComparison.Ordinal))
                 {
-                    _pendingConfigRecoveryPreset = parsedPreset;
+                    storedPreset = value;
                 }
             }
+
+            // Do not rewrite a configuration owned by a newer plugin version.
+            if (storedSchemaVersion > ConfigSchemaVersion)
+                throw new InvalidOperationException("Steel and Bone config was written by a newer version. Update the mod or restore a compatible config; the file has not been changed.");
+
+            _pendingConfigRecoveryPreset = (Preset)ResolveStoredPreset(storedPreset, storedSchemaVersion);
+            Preset parsedPreset;
+            _invalidStoredPreset = !TryParsePreset(storedPreset, out parsedPreset)
+                || parsedPreset != _pendingConfigRecoveryPreset;
 
             if (storedSchemaVersion == ConfigSchemaVersion)
             {
@@ -838,6 +895,10 @@ namespace SteelAndBone
             int restoredCount = 0;
             int clampedCount = 0;
             RestorePreservedSetting(profile, _enabled, ref restoredCount, ref clampedCount);
+            RestoreWyrdspawnSettings(profile, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _fixedMatchupsEnabled, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _fixedResistanceMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _fixedWeaknessMultiplier, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _preset, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _materialRuleIntensity, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _vanillaAmplificationStrength, ref restoredCount, ref clampedCount);
@@ -886,10 +947,33 @@ namespace SteelAndBone
             RestorePreservedSetting(profile, _showGrailFloatingTextDiagnostics, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _logPatchWarnings, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _difficultyModifiersEnabled, ref restoredCount, ref clampedCount);
-            RestorePreservedSetting(profile, _playerDamagePressure, ref restoredCount, ref clampedCount);
-            RestorePreservedSetting(profile, _supportingPressure, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _ownedSummonIncomingMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _ownedSummonOutgoingMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _enemyStaminaRegenerationMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _buyPriceMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _sellPriceMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _foodWeightMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _potionWeightMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _arrowWeightMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _equipmentRequirementMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _disableBonfireStashAccess, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _combatStaminaRegenerationMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _manaShieldEffectiveness, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _resourcePotionDrainFraction, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _utilityPotionDrainFraction, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _playerArmorCurveConstant, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _playerArmorProtectionCap, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _playerDamageDealtMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _playerDamageTakenMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _staminaUsageMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _manaUsageMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _armorWeightPenaltyMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _playerPoiseDamageMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _enemyAttackRecoveryMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _lightArmorMovementMultiplier, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _passiveShieldProtectionShare, ref restoredCount, ref clampedCount);
-            RestorePreservedSetting(profile, _arrowVelocityMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _playerArrowVelocityMultiplier, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _hostileArrowVelocityMultiplier, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _enemyAwarenessMultiplier, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _potionPoisoningWindowSeconds, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _foodHealthRateMultiplier, ref restoredCount, ref clampedCount);
@@ -921,10 +1005,12 @@ namespace SteelAndBone
             RestorePreservedSetting(profile, _positiveParryWindowBonusMultiplier, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _modifyPlayerPoiseDamageDealt, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _tenacityEnabled, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _enableItemTweaks, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _modifyPlayerArrowVelocity, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _modifyPlayerArrowDrop, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _playerArrowGravityMultiplier, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _modifyPlayerArmorCurve, ref restoredCount, ref clampedCount);
+            RestorePreservedSetting(profile, _modifyArmorTierProtection, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _modifyArmorWeightPenalties, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _modifyLightArmorMobility, ref restoredCount, ref clampedCount);
             RestorePreservedSetting(profile, _modifyPotionOverdrinking, ref restoredCount, ref clampedCount);
@@ -954,6 +1040,23 @@ namespace SteelAndBone
                 + ".");
         }
 
+        private Grailwright.Shared.ConfigRecoveryAppliedPresetPolicy CreateAppliedPresetRecoveryPolicy()
+        {
+            return new Grailwright.Shared.ConfigRecoveryAppliedPresetPolicy(
+                _preset, 31, GetAppliedPresetValues, SetPresetRecoveryImporting, ResolveStoredPreset);
+        }
+
+        private void SetPresetRecoveryImporting(bool importing)
+        {
+            // Pre-template backups recover individual edits. Do not overwrite those
+            // edits by applying a named selector when the guarded import completes.
+            if (!importing && _preset.Value != Preset.Custom && !AppliedPresetValuesMatch(_preset.Value))
+                _preset.Value = Preset.Custom;
+            _applyingPreset = importing;
+            if (!importing)
+                OnDifficultySettingChanged(this, new SettingChangedEventArgs(_preset));
+        }
+
         private void PrepareAppliedPresetRecovery()
         {
             Grailwright.Shared.ConfigRecoveryCustomizationProfile profile =
@@ -963,6 +1066,12 @@ namespace SteelAndBone
                 return;
             }
 
+            profile.ApplyPresetPolicy(CreateAppliedPresetRecoveryPolicy());
+            // Use the validated policy result before applying anything. The raw startup
+            // scan resolves IDs but cannot authorize a template from malformed metadata.
+            Preset recoveredPreset;
+            _pendingConfigRecoveryPreset = profile.TryGetCustomizedValue(
+                "General", "Preset", out recoveredPreset) ? recoveredPreset : Preset.Custom;
             ApplyPreset(_pendingConfigRecoveryPreset);
 
             string oldAmplificationKey = _pendingConfigRecoveryPreset == Preset.Tempered
@@ -987,11 +1096,7 @@ namespace SteelAndBone
                 return;
             }
 
-            AppliedPresetTuning tuning;
-            bool matchesNamedPreset = TryGetAppliedPresetTuning(
-                    _pendingConfigRecoveryPreset,
-                    out tuning)
-                && AppliedPresetValuesMatch(tuning);
+            bool matchesNamedPreset = AppliedPresetValuesMatch(_pendingConfigRecoveryPreset);
 
             _applyingPreset = true;
             try
@@ -1008,38 +1113,19 @@ namespace SteelAndBone
             _pendingConfigRecoveryProfile = null;
         }
 
-        private bool AppliedPresetValuesMatch(AppliedPresetTuning tuning)
+        private bool AppliedPresetValuesMatch(Preset preset)
         {
-            return tuning != null
-                && Approximately(_materialRuleIntensity.Value, tuning.MaterialRuleIntensity)
-                && Approximately(_vanillaAmplificationStrength.Value, tuning.VanillaAmplificationStrength)
-                && Approximately(_weakSpotDamageBonus.Value, tuning.WeakSpotDamageBonus)
-                && Approximately(_positiveCriticalDamageBonusMultiplier.Value, tuning.PositiveBonusMultiplier)
-                && Approximately(_effectivenessFeedbackSensitivity.Value, tuning.EffectivenessFeedbackSensitivity)
-                && Approximately(_playerDamagePressure.Value, tuning.PlayerDamagePressure)
-                && Approximately(_supportingPressure.Value, tuning.SupportingPressure)
-                && Approximately(_dashStaminaCostMultiplier.Value, tuning.DashStaminaCostMultiplier)
-                && Approximately(_combatManaRegenerationMultiplier.Value, tuning.PositiveBonusMultiplier)
-                && Approximately(_positiveParryWindowBonusMultiplier.Value, tuning.PositiveBonusMultiplier)
-                && Approximately(_passiveShieldProtectionShare.Value, tuning.PassiveShieldProtectionShare)
-                && Approximately(_potionPoisoningWindowSeconds.Value, tuning.PotionPoisoningWindowSeconds)
-                && Approximately(_foodHealthRateMultiplier.Value, tuning.FoodHealthRateMultiplier)
-                && Approximately(_foodHealthDurationMultiplier.Value, tuning.FoodHealthDurationMultiplier)
-                && Approximately(_foodStaminaPerSecond.Value, tuning.FoodStaminaPerSecond)
-                && _preventFoodUseInCombat.Value == tuning.PreventFoodUseInCombat
-                && Approximately(_arrowVelocityMultiplier.Value, tuning.ArrowVelocityMultiplier)
-                && Approximately(_hostileArcherAimScatter.Value, tuning.HostileArcherAimScatter)
-                && Approximately(_enemyAwarenessMultiplier.Value, tuning.EnemyAwarenessMultiplier)
-                && _enemyAttackSlotBonus.Value == tuning.EnemyAttackSlotBonus
-                && Approximately(_enemyMovementSpeedMultiplier.Value, tuning.EnemyMovementSpeedMultiplier)
-                && Approximately(_tenacityFactor.Value, tuning.TenacityFactor)
-                && Approximately(_killExperienceMultiplier.Value, tuning.KillExperienceMultiplier)
-                && Approximately(_questExperienceMultiplier.Value, tuning.QuestExperienceMultiplier)
-                && Approximately(_explorationExperienceMultiplier.Value, tuning.ExplorationExperienceMultiplier)
-                && Approximately(_proficiencyLevelExperienceMultiplier.Value, tuning.ProficiencyLevelExperienceMultiplier)
-                && Approximately(_proficiencyExperienceMultiplier.Value, tuning.ProficiencyExperienceMultiplier)
-                && Approximately(_violentCrimeFineMultiplier.Value, tuning.ViolentCrimeFineMultiplier)
-                && Approximately(_nonviolentCrimeFineMultiplier.Value, tuning.NonviolentCrimeFineMultiplier);
+            IDictionary<ConfigEntryBase, object> values = GetAppliedPresetValues(preset);
+            if (values == null) return false;
+            foreach (var pair in values)
+            {
+                if (pair.Value is float)
+                {
+                    if (!Approximately((float)pair.Key.BoxedValue, (float)pair.Value)) return false;
+                }
+                else if (!Equals(pair.Key.BoxedValue, pair.Value)) return false;
+            }
+            return true;
         }
 
         private static bool Approximately(float left, float right)
@@ -1168,6 +1254,7 @@ namespace SteelAndBone
 
             object heroHealthElement = GetOptionalPropertyValue(hero, "HealthElement");
             object target = ResolveDamageTargetOwner(healthElement, damage);
+            ApplyWyrdspawnDamageOptions(typedDamage, ref damageModifier);
             bool targetIsHero = ReferenceEquals(healthElement, heroHealthElement)
                 || (target != null && IsSameModelOrOwner(target, hero));
             if (targetIsHero)
@@ -1176,6 +1263,8 @@ namespace SteelAndBone
                 ApplyPassiveShieldProtection(hero as Hero, damage as Damage, ref damageModifier);
                 return;
             }
+
+            ApplyOwnedSummonDamageOptions(typedDamage, ref damageModifier);
 
             if (!IsHeroDamageSource(damage, hero))
             {
@@ -3102,6 +3191,19 @@ namespace SteelAndBone
                 : Clamp(_materialRuleIntensity.Value, 0.0f, 2.0f);
             float scaled = 1.0f + ((baseMultiplier - 1.0f) * strength);
             return Clamp(scaled, 0.05f, 2.0f);
+        }
+
+        private float ResolveFixedMatchup(float multiplier)
+        {
+            if (_fixedMatchupsEnabled == null || !_fixedMatchupsEnabled.Value
+                || float.IsNaN(multiplier) || float.IsInfinity(multiplier)
+                || multiplier <= 0.0001f || !HasMeaningfulEffect(multiplier))
+            {
+                return multiplier;
+            }
+            return multiplier < 1.0f
+                ? Clamp(_fixedResistanceMultiplier.Value, 0.05f, 0.95f)
+                : Clamp(_fixedWeaknessMultiplier.Value, 1.05f, 2.0f);
         }
 
         private bool HasMeaningfulEffect(float multiplier)
@@ -6021,12 +6123,34 @@ namespace SteelAndBone
             }
         }
 
+        private sealed class PresetAcceptableValues : AcceptableValueBase
+        {
+            internal PresetAcceptableValues() : base(typeof(Preset)) { }
+
+            public override bool IsValid(object value)
+            {
+                return value is Preset && Enum.IsDefined(typeof(Preset), value);
+            }
+
+            public override object Clamp(object value)
+            {
+                return IsValid(value) ? value : Preset.Custom;
+            }
+
+            public override string ToDescriptionString()
+            {
+                return "# Acceptable values: Tempered, Hardened, Crucible, Inferno, Damnation, Custom";
+            }
+        }
+
         private enum Preset
         {
-            Tempered,
-            Hardened,
-            Crucible,
-            Custom
+            Tempered = 0,
+            Hardened = 1,
+            Crucible = 2,
+            Inferno = 3,
+            Damnation = 4,
+            Custom = 5
         }
 
         private enum DamageNumberFontMode
@@ -6940,6 +7064,14 @@ namespace SteelAndBone
                         ? Clamp(partMatch.Multiplier, 0.05f, 2.0f)
                         : 1.0f;
                     float partAdjustment = amplificationRatio * customMultiplier;
+                    float effectiveMultiplier = ResolveFixedMatchup(amplifiedMultiplier * customMultiplier);
+                    if (_fixedMatchupsEnabled != null && _fixedMatchupsEnabled.Value
+                        && nativeMultiplier > 0.0001f)
+                    {
+                        // Native damage already includes its reaction. Replace it by
+                        // ratio once, rather than multiplying the fixed value again.
+                        partAdjustment = effectiveMultiplier / nativeMultiplier;
+                    }
                     _damagePartAdjustments[partIndex++] = partAdjustment;
                     weightedAdjustment += postVanillaShare * partAdjustment;
                     compositionChanged |= Math.Abs(partAdjustment - 1.0f) > 0.001f;
@@ -6948,8 +7080,8 @@ namespace SteelAndBone
                     float originalWeight = Math.Max(0.0f, part.PercentageAsFloat);
                     if (originalWeight >= 0.25f)
                         CollectPartLessons(lessons, targetClass, _partDamageClassification, partMatch,
-                            matchedPartRule, amplifiedMultiplier * customMultiplier);
-                    weightedFeedback += originalWeight * amplifiedMultiplier * customMultiplier;
+                            matchedPartRule, effectiveMultiplier);
+                    weightedFeedback += originalWeight * effectiveMultiplier;
                     feedbackWeight += originalWeight;
 
                     float customScore = matchedPartRule
@@ -6979,6 +7111,8 @@ namespace SteelAndBone
                             + amplifiedMultiplier.ToString("0.###", CultureInfo.InvariantCulture)
                             + ", customMultiplier="
                             + customMultiplier.ToString("0.###", CultureInfo.InvariantCulture)
+                            + ", effectiveMultiplier="
+                            + effectiveMultiplier.ToString("0.###", CultureInfo.InvariantCulture)
                             + ", adjustment="
                             + partAdjustment.ToString("0.###", CultureInfo.InvariantCulture)
                             + ".");

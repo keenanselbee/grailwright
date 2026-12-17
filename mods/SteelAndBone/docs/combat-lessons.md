@@ -6,6 +6,14 @@ and is independent of diagnostics and damage-number modes. Older or absent GFT
 leaves this feature inactive. Disabling lessons or Steel and Bone cancels its
 pending messages without forgetting learned lessons.
 
+Version 4.5.9 resolves GFT only through its registered plugin assembly and caches
+unsupported providers. A late or replaced provider can still become available;
+transient delivery failures retain the existing retry cooldown. Combat does not
+scan loaded assemblies for this optional integration. Status-immunity teaching
+rejects positive, successful, non-player, and friendly-target applications before
+checking the provider. The reported first-hit hitch still needs in-game comparison;
+these changes remove a known expensive lookup without establishing its cause.
+
 ## Presentation and history
 
 Each lesson uses Discovery style, the Combat category, Low priority, the configured
@@ -99,3 +107,8 @@ and suppression. Build both mods through the root
 `tools/Build-Mod.ps1`. Provider rendering, optional-dependency behavior, readable
 timing, and gameplay balance require the authored in-game test matrices; isolated
 tests are not proof of gameplay acceptance.
+
+`mods/SteelAndBone/tools/Test-CombatLessonProviderExecutable.ps1` executes the
+production provider binding and status-immunity hook against isolated doubles.
+It covers absent, missing-API, unsupported, late, replaced, and removed providers,
+delegate reuse, delivery failure recovery, and eligible versus irrelevant statuses.

@@ -1,3 +1,89 @@
+Version 4.8.5
+Added independent Damage From Wyrdspawn and Damage To Wyrdspawn controls for ordinary Wyrdspawn, including combat with player-owned summons. Both default to x1 and leave other enemies unchanged.
+Added optional Fixed Matchups with configurable resistance and weakness multipliers, defaulting to x0.50 and x1.25. Resolved damage components, feedback, and Tenacity relief use the selected values while neutral matchups and native immunity remain intact.
+Halved Tenacity resistance to parry stamina damage so successful parries retain more of their native stamina damage and perk bonuses.
+Fixed floating-point decimals in standard food health-recovery duration tooltips without changing actual duration or healing.
+
+Version 4.8.4
+Fixed Better UI icon and text food overlays to share adjusted health, duration, and one matching stamina effect, with an accurate effect count.
+Added guarded support for Better UI's new effect collector while retaining its older text-helper integration. Nested refreshes and exceptions restore temporary food values safely.
+
+Version 4.8.3
+Doubled the Inferno-to-Damnation combat step: Damnation now uses x0.70 outgoing damage, x1.50 incoming damage, x1.25 stamina/mana costs, x0.80 combat stamina regeneration, and x0.75 Mana Shield effectiveness.
+Damnation enemies now use x0.75 attack-slot recovery delay and x1.45 stamina regeneration for more sustained combat pressure.
+Existing named Damnation selections receive the revised template on startup; Custom preserves individual values.
+
+Version 4.8.2
+Fixed automatic config upgrades and Import Previous Settings applying an entire named preset when its backup type/default metadata was missing or invalid. Such backups now recover compatible individual settings as Custom, retaining schema-aware handling of older numeric preset IDs.
+
+Version 4.8.1
+Added Damnation above Inferno: stronger group pressure, tighter stamina and Mana Shield recovery, heavier supplies, and 50% character XP across all four reward sources. Skill practice remains native.
+Ordered the preset menu as Tempered, Hardened, Crucible, Inferno, Damnation, and Custom. Config schema 36 regenerates older configs because numeric preset identities changed; schema-aware recovery preserves old Custom and Inferno selections through upgrades and Import Previous Settings, and saves readable preset names.
+Guarded Custom and older backup imports so recovered edits cannot be overwritten by a named preset. Configurations from newer unsupported schemas are left intact.
+Corrected The Best Offense tooltip and documentation to describe its retained native armor coefficient and normalization before target defenses and subsequent modifiers.
+Excluded retained development scratch and source/build files from release packages, with final archive checks against accidental inclusion.
+Damnation is an initial tuning candidate; live multi-build campaign and NG+ calibration remains outstanding.
+
+Version 4.8.0
+Added Inferno above Crucible, inspired by Alexandrious1's suggestion, detailed feedback, and in-game configuration testing. Inferno adds stronger material and enemy pressure, tighter stamina management, and 60% character XP from kills, quests, discoveries, and skill milestones; skill practice remains at its native rate.
+Hardened now uses buying/selling multipliers of 1.05/0.95 and double potion weight. Crucible adds modest stamina and Mana Shield pressure, faster hostile stamina regeneration, and moderate supply/economy adjustments. Inferno extends these settings while retaining native equipment requirements, bonfire storage, K50 armor, and summon durability.
+The Best Offense now adds its 20/40/60% armor contribution to eligible primary melee damage before normal defenses and damage modifiers, excluding secondary proc packets and suppressing the original late contribution.
+Respite in Cruelty restores 25% of maximum stamina per successful proc instead of a full refill, retaining its 20/30/40% proc chances. Crow's Garb and Fledgeling's Garb retain their 15%/10% return rates but use actual health removed rather than overkill damage.
+The new talent and equipment corrections follow Item Tweaks and borrowed-hero suspension, with matching descriptions and native restoration when disabled.
+Config schema 35 backs up and regenerates defaults because Hardened buying prices, selling prices, and potion weight defaults changed. Named presets apply all 52 current values; compatible Custom edits and independent settings retain normal typed recovery.
+Preserved existing saved preset identities while adding Inferno. Full multi-build campaign and NG+ balance testing remains outstanding.
+
+Version 4.7.1
+Fixed automatic upgrades and Import Previous Settings treating older named presets as Custom. Schema-31-and-newer Tempered, Hardened and Crucible backups now apply their complete current values while recovering independent settings; genuine Custom settings retain compatible edits.
+If 4.7.0 already switched your named preset to Custom, reselect your intended preset once. Existing schema-34 configs are preserved without another reset.
+Fixed Custom food, potion and arrow weight multipliers missing from container totals, including unspawned loot. Open containers refresh when weight settings or their gates change; native weightless items and container filtering remain intact.
+Corrected preset-section, Light Armor Mobility and separate player/hostile arrow-speed help text.
+
+Version 4.7.0
+First-pass campaign rebalance of the three presets, with Survival as the calibration target. Incoming damage is now x1.00/x1.10/x1.20, added weak-spot damage is 10/15/20%, passive shields use an 8% share on every preset, and player arrows stay at x1.10 while hostile arrows retain x1.10/x1.30/x1.50.
+Halved the Perceval set's combined Mana Shield to 50% and halved its dual-wield melee upgrade gains, retaining its 60% combined base and native conditions. Existing gear and tooltips use the same values.
+Combat mana regeneration now uses x1.00/x0.85/x0.70 without Mana Shield relieving the added multiplier. Native shield reduction and regeneration locks still apply. Hardened and Crucible potion-poisoning windows rise to 12 and 20 seconds; potion drain descriptions distinguish authored budgets from stamina-use modifiers.
+Split incoming/outgoing damage, stamina/mana costs, armor-weight penalties, light movement, poise, enemy recovery, and player/hostile arrow speeds into independent live settings. Named presets now apply 52 values; editing any governed value selects Custom.
+Added neutral-by-default Custom controls for owned-summon incoming/outgoing damage, hostile stamina regeneration, player combat stamina regeneration, total Mana Shield effectiveness, armor curve/cap, potion drain budgets, prices, food/potion/arrow weights, equipment requirements, and bonfire stash access. Inventory, shop previews and native equipment eligibility refresh with changes.
+Config schema 34 backs up and regenerates older configs because coupled settings were replaced, defaults changed, and combat mana regeneration changed meaning. Compatible customizations recover; removed keys are skipped and combat mana regeneration keeps its new default. The fixed recovery baseline and manual previous-settings import remain available.
+
+Version 4.6.2
+Deadeye Bow's weak-spot bonus now starts at +50%, gains two percentage points per internal item level, and caps at +100% at level 25. Its native accuracy condition and normal weapon damage upgrades remain intact. The tooltip and equipped bonus follow the same curve, and disabling Item Tweaks restores native scaling.
+
+Version 4.6.1
+Replaced the broad bow base-damage reduction with individual tuning for sixteen powerful player bows. Early premium light bows sit closer to campaign progression, ordinary heavy bows recover native damage, and stronger heavy bows and late rewards retain higher bases. Normal weapon damage upgrades and NPC weapon damage remain intact.
+Fixed Deadeye's weak-spot bonus at its starting +100%, removing its additional ten percentage points per internal item level while preserving its native accuracy condition. Existing gear, advanced-arrow and weak-spot stamina adjustments remain; scripted ammunition is now excluded from arrow tuning.
+Host Resolve now gives a smaller summon-added Tenacity bonus when other eligible enemies are fighting the hero or owned summons within 50 meters. Each additional enemy reduces only that bonus by 10%, up to 50%; the target's campaign baseline remains intact. Changes settle gradually, with shared snapshots and bounded target caching. Lone-enemy summon scaling, dependent-creature ownership, caps and weakness relief retain their rules.
+Existing settings are preserved; no new controls or config reset. Bow and equipment tuning still follows Item Tweaks, and Host Resolve follows Tenacity.
+
+Version 4.6.0
+Smoothed high bow base damage by retaining the first 40 points and half the excess, and advanced arrow base damage by retaining the first 10 points and half the excess. Normal weapon upgrade increments, special effects, recipes, and NPC weapon damage remain intact.
+Reduced Corpsebinder chest ranged damage and stamina-cost reduction to 15%; helm ranged damage to 10% and ranged critical chance to 5%; and gauntlet draw speed to 25%. Affected ranged-damage and draw-speed upgrade gains are halved, including retained older variants. Legacy gauntlets retain 10% ranged critical chance.
+Reduced Fleetshot boots' ranged damage to 10%, vambraces' three-second draw-speed bonus to 40%, and Strong Arrow's ranged damage to 15%. Affected ranged-damage upgrade gains are halved. Legacy Marksman's Treasure now matches the current item's 10% ranged critical chance.
+Reduced Unending Volley's stamina restoration from 10/20 to 5/10 per arrow weak-spot hit. The complete archery pass follows Enable Item Tweaks, uses the same tuning on every preset, and suspends during borrowed-hero encounters.
+
+Version 4.5.9
+Removed broad assembly searches from combat-lesson integration lookup and cached unsupported Grail Floating Text providers, addressing a potential source of combat hitches when GFT is absent or outdated.
+Skip combat-lesson provider checks for positive, successfully applied, non-player, and friendly-target statuses.
+
+Version 4.5.8
+Restored modest physical armor bonuses with the diminishing-returns curve: Light x1.00, Medium x1.05, and Heavy/Overload x1.10 on every preset. Bonuses multiply armor points before penetration and conversion, not final damage reduction; magical armor receives no tier bonus.
+Added Armor Tier Protection as an independent default-on control requiring Player Armor Diminishing Returns and Difficulty Modifiers. Disabling the curve also disables these bonuses, and borrowed-hero encounters retain native rules. Existing config settings are preserved.
+Clarified that the inventory armor percentage shows base protection before the physical-only tier bonus, penetration, and separate defenses.
+
+Version 4.5.7
+Added Enable Item Tweaks, a default-on control for the seven targeted item adjustments. It requires Difficulty Modifiers and suspends during borrowed-hero encounters; preset selection leaves the toggle alone. Existing config choices are preserved.
+Capped Undertow Bloom Vest's sneak-to-critical contribution at +200 percentage points before other stat multipliers, using a fixed 50% conversion on current and older copies.
+Reduced Anchor's intrinsic critical damage bonus from +200% to +100%.
+Removed The Lightning's item-level growth from its lightning multiplier, fixing it at 120% weapon damage. Upgrades still increase the underlying weapon damage.
+Added an Item Tweaks description section listing all seven adjustments, plus tooltip notes for Undertow and Anchor. Catalyst Mantle's tooltip correction remains available with Item Tweaks disabled.
+
+Version 4.5.6
+Restored Stormbringer's native lightning trigger behavior, removing the per-heavy-attack roll and burst limits and the added tooltip restriction. Its native damage, upgrade scaling, chance per qualifying hit, and area now remain untouched by equipment balance.
+
+Version 4.5.5
+Restored Stormbringer's native lightning damage and upgrade scaling: 500% rolled weapon damage plus 30 percentage points per upgrade, reaching 650% at +5. It retains one 20% chance per heavy attack, at most one burst, and its native 8 m area.
+
 Version 4.5.4
 Added independently adjustable character XP rates for kills, quests/objectives, exploration, and proficiency-level rewards, plus a separate proficiency practice rate. Character XP defaults to x0.90/x0.80/x0.70 on Tempered/Hardened/Crucible, while proficiency practice stays at the native x1.00 on every preset. Discovery notifications match the adjusted reward.
 Enabled stronger crime fines by default: assault/murder use x1.5/x2/x2.5 and theft, pickpocketing, trespassing, and lockpicking use x1.25/x1.5/x1.75. Existing stored and scripted/custom bounties stay unchanged; higher new bounties can reach native crime escalation thresholds sooner.

@@ -6,7 +6,9 @@ This folder contains living design documents, supporting reviews, and background
 
 | Question | Read |
 |---|---|
-| How does the 3.0 global difficulty layer work? | [steel-and-bone-3.0-difficulty.md](steel-and-bone-3.0-difficulty.md) |
+| How should Inferno and the other presets develop from the player feedback? | [inferno-balance-plan.md](inferno-balance-plan.md) (4.8.0 four-preset rationale, complete values, investigation, and outstanding gameplay acceptance gates) |
+| What established the 4.7 campaign rebalance and its remaining gates? | [campaign-balance-plan.md](campaign-balance-plan.md) (historical first pass, native research, and unfinished gameplay qualification) |
+| How do the five presets and safe upgrades work now? | [steel-and-bone-3.0-difficulty.md](steel-and-bone-3.0-difficulty.md) (4.8.5 Wyrdspawn controls, fixed matchups, parry tuning, and food formatting) |
 | What should Steel and Bone implement next? | [steel-and-bone-design.md](steel-and-bone-design.md) |
 | What drove the physical weapon balance changes? | [physical-balance-review.md](physical-balance-review.md) (accepted design and validation rationale) |
 | How do contextual combat lessons work? | [combat-lessons.md](combat-lessons.md) |

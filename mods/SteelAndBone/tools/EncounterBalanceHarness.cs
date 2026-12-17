@@ -38,6 +38,7 @@ namespace SteelAndBone
         private object _showLesson;
         private BepInEx.Configuration.ConfigEntry<bool> _enabled = new BepInEx.Configuration.ConfigEntry<bool>(true);
         private BepInEx.Configuration.ConfigEntry<bool> _difficultyModifiersEnabled = new BepInEx.Configuration.ConfigEntry<bool>(true);
+        private BepInEx.Configuration.ConfigEntry<bool> _enableItemTweaks = new BepInEx.Configuration.ConfigEntry<bool>(true);
         private BepInEx.Configuration.ConfigEntry<bool> _tenacityEnabled = new BepInEx.Configuration.ConfigEntry<bool>(true);
 
         private enum PotionPoisoningBucket { None }
@@ -48,6 +49,8 @@ namespace SteelAndBone
         private void ClearPotionPoisoningBuckets(Hero hero) { _events.Add("clear-poison"); }
         private bool TryBindLessonProvider() { _events.Add("bind-lessons"); return true; }
         private void RefreshPlayerArmorDisplay() { _events.Add("refresh-armor"); }
+        private void RefreshCampaignLogistics() { _events.Add("refresh-logistics"); }
+        private void RefreshEquipmentBalance() { _events.Add("refresh-equipment"); }
         private void ReapplyDifficultyStatTweaks() { _events.Add("reapply-stats"); }
         private void RefreshEnemyRuntimeTweaks() { _events.Add("refresh-enemies"); }
 
@@ -64,6 +67,8 @@ namespace SteelAndBone
         private static float GetTenacityWeaknessStrength(Damage damage) { return 0.0f; }
         private void LogDifficultyDiagnostic(string name, float before, float after, float multiplier) { }
         private void RememberTenacityLesson(Damage damage, float weakness) { }
+        private bool ItemTweaksAreEnabled() { return DifficultyModifiersAreEnabled() && _enableItemTweaks != null && _enableItemTweaks.Value; }
+        public void SetItemTweaksForTest(bool value) { _enableItemTweaks.Value = value; }
 
         // TENACITY_METHODS
     }
@@ -96,6 +101,10 @@ namespace SteelAndBone
             Equal(1f, InvokePoison(SkillFor("other-item", PoisonGraph), "BonusDamageMultiplier", 1f), "other item retains native multiplier");
             Equal(1f, InvokePoison(SkillFor(PoisonRing, "other-graph"), "BonusDamageMultiplier", 1f), "other graph retains native multiplier");
             Equal(7f, InvokePoison(exact, "Unrelated", 7f), "unrelated ring variable retains native value");
+            plugin.SetItemTweaksForTest(false);
+            Equal(1f, InvokePoison(exact, "BonusDamageMultiplier", 1f), "item-tweaks toggle retains native ring multiplier");
+            Equal(.01f, InvokePoison(exact, "BonusDamageGain", .01f), "item-tweaks toggle retains native ring gain");
+            plugin.SetItemTweaksForTest(true);
             BorrowedHeroContext.Patch(new HarmonyLib.Harmony("ring"), ignoredHero => { }, () => { });
             InvokeBorrowedBeforeStash(new Hero { Name = "borrowed" });
             Equal(1f, InvokePoison(exact, "BonusDamageMultiplier", 1f), "borrowed-context pass-through retains native ring value");
@@ -267,6 +276,8 @@ namespace SteelAndBone
             List<string> events = (List<string>)Get(plugin, "_events");
             True(events.Count > 0 && events[0] == "remove-stats:reused", "cleanup occurs before development capture on the reused hero");
             True(BorrowedHeroContext.IsActive, "before-stash suspends custom encounter rules");
+            Equal(1, Count(events, "refresh-logistics"), "requirements and weight refresh before native capture");
+            Equal(1, Count(events, "refresh-equipment"), "equipment bonuses refresh before native capture");
             int cleanupCount = events.Count;
             World.Cache = new CachedHeroData();
             BorrowedHeroContext.Update(false);
@@ -274,6 +285,8 @@ namespace SteelAndBone
             World.Cache = null;
             BorrowedHeroContext.Update(false);
             True(events.Contains("reapply-stats") && events.Contains("refresh-enemies"), "leave occurs after native cache disappears");
+            Equal(2, Count(events, "refresh-logistics"), "requirements and weight resume after native restoration");
+            Equal(2, Count(events, "refresh-equipment"), "equipment bonuses resume after native restoration");
             int leaveCount = Count(events, "reapply-stats");
             BorrowedHeroContext.Update(false);
             Equal(leaveCount, Count(events, "reapply-stats"), "repeated post-restore updates do not repeat leave cleanup");

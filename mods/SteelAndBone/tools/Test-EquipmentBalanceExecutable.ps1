@@ -4,8 +4,9 @@ $ErrorActionPreference = 'Stop'
 $toolRoot = Split-Path -Parent $PSCommandPath
 $modRoot = Split-Path -Parent $toolRoot
 $source = Join-Path $modRoot 'src\EquipmentBalance.cs'
+$archerySource = Join-Path $modRoot 'src\ArcheryBalance.cs'
 $harness = Join-Path $toolRoot 'EquipmentBalanceHarness.cs'
-if (!(Test-Path -LiteralPath $source) -or !(Test-Path -LiteralPath $harness)) { throw 'Equipment balance source or harness is missing.' }
+if (!(Test-Path -LiteralPath $source) -or !(Test-Path -LiteralPath $archerySource) -or !(Test-Path -LiteralPath $harness)) { throw 'Equipment balance, archery balance source, or harness is missing.' }
 $dotnet = 'C:\Program Files\dotnet\dotnet.exe'
 if (-not (Test-Path -LiteralPath $dotnet)) { throw "The .NET SDK host is missing: $dotnet" }
 $scratchRoot = [IO.Path]::GetFullPath((Join-Path $modRoot '.codex-temp'))
@@ -19,6 +20,7 @@ Assert-OwnedScratch $scratch
 New-Item -ItemType Directory -Path $scratch -Force | Out-Null
 try {
     Copy-Item -LiteralPath $source -Destination (Join-Path $scratch 'EquipmentBalance.cs')
+    Copy-Item -LiteralPath $archerySource -Destination (Join-Path $scratch 'ArcheryBalance.cs')
     Copy-Item -LiteralPath $harness -Destination (Join-Path $scratch 'EquipmentBalanceHarness.cs')
     @'
 using SteelAndBone;

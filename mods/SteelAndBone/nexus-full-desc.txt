@@ -1,4 +1,4 @@
-[center][url=https://www.nexusmods.com/profile/keenanselbee/mods?gameId=5886&sortBy=downloads][img width=400,height=400]https://staticdelivery.nexusmods.com/mods/1704/images/27633/27633-1785657285-397105425.png[/img][/url][/center]
+[center][url=https://keenanselbee.com/grailwright/][img width=400,height=400]https://staticdelivery.nexusmods.com/mods/1704/images/27633/27633-1785657285-397105425.png[/img][/url][/center]
 [center][color=#C94A4A][size=6]Steel and Bone[/size][/color]
 [i]Bone, flesh, stone, and spirit. Know your enemy. Strike with purpose.[/i][/center]
 
@@ -24,7 +24,7 @@ Around that foundation, optional systems improve combat feedback, enemy pressure
 [*][b]Tenacity.[/b] The campaign-wide difficulty anchor absorbs part of growing direct damage, damage over time, control, and harmful buildup, including the considerable power ramps from Blood Magic Expansion and Soul and Service.[/*]
 [*][b]Preparation and Recovery.[/b] Food rewards sustained preparation, while repeated use of the same potion class risks resource-specific Potion Poisoning.[/*]
 [*][b]Borrowed-hero compatibility.[/b] Preset-character encounters such as Sarras Afterimages use their original combat rules automatically, including native food and potion access. Your configured rules resume when you return; ordinary Sarras exploration keeps the mod active.[/*]
-[*][b]Applied presets.[/b] Tempered, Hardened, and Crucible write one coherent set of visible balance values; editing any of them selects Custom, while major systems remain independently toggleable.[/*]
+[*][b]Applied presets.[/b] Tempered, Hardened, Crucible, Inferno, and Damnation write one coherent set of visible balance values; editing any of them selects Custom, while major systems remain independently toggleable.[/*]
 [/list]
 
 [line]
@@ -107,7 +107,7 @@ Focused techniques provide fallback options without replacing material counters:
 
 Built-in damage numbers make matchups easy to read: resisted hits appear smaller and greyer, weaknesses larger and warmer, immunities use distinct styling, and critical or weak-spot hits gain a red tint. Damage-over-time ticks appear higher and smaller to reduce clutter. Optional notice-only modes can replace numbers with RESISTED and IMMUNE text on every qualifying direct hit or only once per enemy.
 
-[b]Effectiveness Feedback Sensitivity[/b] controls visual emphasis without changing damage. Confirmed weak spots add 10-30% base damage depending on the preset. The native x1.45 critical hit remains intact, while only added critical-damage bonuses above that baseline are scaled by preset. Size, color, font, timing, drift, damage-over-time display, and active-number limits are configurable.
+[b]Effectiveness Feedback Sensitivity[/b] controls visual emphasis without changing damage. Confirmed weak spots add 10-20% base damage depending on the preset. The native x1.45 critical hit remains intact, while only added critical-damage bonuses above that baseline are scaled by preset. Size, color, font, timing, drift, damage-over-time display, and active-number limits are configurable.
 
 [b]Learn matchups as you play[/b]
 
@@ -131,36 +131,40 @@ Steel and Bone raises combat pressure without replacing Tainted Grail's native A
 
 Enemies see and hear farther, retain combat attention longer, and coordinate more simultaneous attacks as the preset rises. Attack opportunities also return sooner, making groups less likely to wait passively while one enemy fights alone.
 
-Hardened and Crucible give ordinary agile enemies a modest combat movement bonus. [b]EnemyMovementSpeedMultiplier[/b] defaults to x1.00 / x1.05 / x1.10 by preset and can be tuned as high as x2.00 afterward; restricted enemy tiers still receive less or no bonus. Heavy enemies, bosses, constructs, plants, bears, scripted creatures, and non-pathing actors retain their native speed. Line of sight, walls, chase boundaries, and individual enemy behavior continue to work normally.
+Hardened, Crucible, Inferno, and Damnation give ordinary agile enemies a modest combat movement bonus. [b]EnemyMovementSpeedMultiplier[/b] defaults to x1.00 / x1.05 / x1.10 / x1.10 / x1.10 by preset and can be tuned as high as x2.00 afterward; restricted enemy tiers still receive less or no bonus. Heavy enemies, bosses, constructs, plants, bears, scripted creatures, and non-pathing actors retain their native speed. Line of sight, walls, chase boundaries, and individual enemy behavior continue to work normally.
 
 
 [b]Projectile combat[/b]
 
-Player and hostile arrows travel at x1.10 / x1.30 / x1.50 speed across Tempered, Hardened, and Crucible. Player arrows use x0.75 gravity on every preset and fly flatter; [b]PlayerArrowGravityMultiplier[/b] controls that preset-independent value. Hostile archers retain 1.50 / 1.25 / 1.00 meters of aim scatter; [b]HostileArcherAimScatter[/b] can override it. Archers become more immediate threats without gaining unnatural accuracy.
+Player arrows travel at x1.10 speed on every preset; hostile arrows use x1.10 / x1.30 / x1.50 / x1.50 / x1.50 across Tempered, Hardened, Crucible, Inferno, and Damnation. Both speeds are independently adjustable. Player arrows use x0.75 gravity on every preset and fly flatter; [b]PlayerArrowGravityMultiplier[/b] controls that preset-independent value. Hostile archers retain 1.50 / 1.25 / 1.00 / 1.00 / 1.00 meters of aim scatter; [b]HostileArcherAimScatter[/b] can override it. Archers become more immediate threats without gaining unnatural accuracy.
 
 Native aiming, movement prediction, collision, draw strength, animations, and elemental payloads remain intact. Direct player arrows also receive Steel and Bone's material matchups, but only their physical damage is adjusted.
+
+Archery progression is smoother, with individual tuning for powerful bows and smaller damage jumps on advanced arrows. Early premium light bows sit closer to campaign progression, while heavy bows and late rewards retain stronger base damage. Deadeye keeps its accuracy requirement, with a +50% weak-spot bonus that gains two percentage points per internal item level, up to +100%. Targeted adjustments to standout equipment bonuses and weak-spot stamina recovery make rapid, sustained shooting more demanding. These balance changes follow [b]Enable Item Tweaks[/b].
 
 
 [b]Armor roles[/b]
 
 Armor gives more useful protection at low values and diminishing returns as it builds up. Player protection uses [b]armor / (armor + 50)[/b] after native armor penetration, with the game's 95% armor ceiling retained. The same curve applies on every preset.
 
-For example, 8 armor gives 13.8% protection, 28 gives 35.9%, 64 gives 56.1%, and 90 gives 64.3%. Higher armor still helps, while stacking it no longer approaches immunity as quickly. Existing high-armor characters will take more damage than under the native percentage system.
+Before the physical tier bonus, 8 armor gives 13.8% base protection, 28 gives 35.9%, 64 gives 56.1%, and 90 gives 64.3%. Higher armor still helps, while stacking it no longer approaches immunity as quickly. Existing high-armor characters will take more damage than under the native percentage system.
 
 [list]
 [*][b]Light armor[/b] supports mobility and gains a small movement bonus on higher presets.[/*]
-[*][b]Medium armor[/b] balances protection and burden.[/*]
-[*][b]Heavy armor[/b] provides higher armor at greater movement and resource costs.[/*]
+[*][b]Medium armor[/b] gains 5% more physical armor points, balancing protection and burden.[/*]
+[*][b]Heavy and Overload[/b] gain 10% more physical armor points at greater movement and resource costs.[/*]
 [/list]
 
-Equipment and attribute comparisons remain in [b]armor points[/b]. The inventory armor percentage shows protection before enemy penetration, shield effects, and other damage reductions; Better UI receives that corrected percentage too. Native upgrades, requirements, armor perks, proficiency, weight classes, weight penalties, and New Game Plus armor adjustments still apply. Enemies and summons retain their native armor calculation.
+These physical armor multipliers are [b]x1.00 / x1.05 / x1.10[/b] for Light / Medium / Heavy or Overload on every preset. They multiply armor points before penetration and the curve, not the final protection percentage. For example, 90 armor gives 64.3% base protection; Heavy raises physical armor to 99 for 66.4% protection before penetration. Magical armor receives no tier bonus.
 
-[b]ModifyPlayerArmorCurve[/b] disables this change independently of presets. Turning it off, or disabling Difficulty Modifiers, restores native armor and its display without changing equipment or saves. Armor still applies to the same native damage types, including eligible magic; attacks that ignore armor still bypass it. Shields and other defensive perks remain separate layers. Disable this option when another mod replaces player armor's damage-reduction formula.
+Equipment and attribute comparisons remain in [b]armor points[/b]. The inventory armor percentage shows [b]base protection before the physical-only tier bonus[/b], enemy penetration, shield effects, and other damage reductions; Better UI receives that same percentage. Native upgrades, requirements, armor perks, proficiency, weight classes, weight penalties, and New Game Plus armor adjustments still apply. Enemies and summons retain their native armor calculation.
+
+[b]Armor Tier Protection[/b] ([b]ModifyArmorTierProtection[/b]) controls the physical bonuses independently and requires [b]Player Armor Diminishing Returns[/b] ([b]ModifyPlayerArmorCurve[/b]). Both controls are independent of presets. Turning off the curve, or disabling Difficulty Modifiers, disables the tier bonuses and restores native armor and its display without changing equipment or saves. Armor still applies to the same native damage types, including eligible magic; attacks that ignore armor still bypass it. Shields and other defensive perks remain separate layers. Disable the curve when another mod replaces player armor's damage-reduction formula.
 
 
 [b]Passive shield protection[/b]
 
-A readied shield provides modest protection against direct physical attacks from the front, even when it is not actively raised. Protection scales with the shield's native Block rating and reaches up to 8% / 10% / 12% on Tempered, Hardened, and Crucible.
+A readied shield provides modest protection against direct physical attacks from the front, even when it is not actively raised. Protection scales with the shield's native Block rating using 8% of that rating on every preset.
 
 Active blocking remains fully native and never receives the passive reduction twice. Hidden shields, rear attacks, magic, status effects, damage over time, falls, traps, and environmental damage receive no passive protection.
 
@@ -169,7 +173,7 @@ Active blocking remains fully native and never receives the passive reduction tw
 
 Across the presets, incoming damage rises while outgoing damage falls. Higher presets also increase stamina and mana costs and reduce repeated stagger pressure, making defense and resource management more important.
 
-Positive mana regeneration during combat, added critical-damage bonuses above the native +0.45 baseline, and accumulated positive parry-window bonuses use x1.00 / x0.75 / x0.50 across Tempered, Hardened, and Crucible. Mana Shield proportionally relieves only Steel and Bone's added regeneration penalty, while the game's native Mana Shield reduction and post-hit lock remain active. Critical and parry scaling preserve the native x1.45 critical hit, the native 0.05-second parry base, and every non-positive bonus. Parry King's current- and next-rank tooltips and the Parrying Dagger and Radiant Shield descriptions show their effective live bonuses. Each system has a separate toggle and adjustable multiplier. Dash stamina cost separately uses x1.00 / x1.15 / x1.30 and stacks with the game's resolved dash and general stamina costs.
+Positive mana regeneration during combat uses x1.00 / x0.85 / x0.70 / x0.70 / x0.70 across Tempered, Hardened, Crucible, Inferno, and Damnation. Mana Shield no longer relieves this added multiplier; the game's native shield reduction and post-hit lock remain active. Added critical-damage bonuses and positive parry-window bonuses separately use x1.00 / x0.75 / x0.50 / x0.50 / x0.50, preserving the native x1.45 critical hit, 0.05-second parry base, and non-positive bonuses. Parry tooltips show effective live bonuses. Each system has a separate toggle and adjustable multiplier. Dash stamina cost uses x1.00 / x1.15 / x1.30 / x1.30 / x1.30 and stacks with resolved native and general stamina costs.
 
 Stamina Depleted presentation defaults to one smooth eased fade instead of the native repeating flash and abrupt disappearance. Native and Off modes remain available, and the choice changes presentation only; exhaustion audio, penalties, restrictions, and timing remain intact.
 
@@ -192,18 +196,20 @@ Tenacity begins at 40% strength at hero level 1 and reaches full strength at lev
 [*][b]Boss:[/b] up to 50%.[/*]
 [/list]
 
-Tempered, Hardened, and Crucible scale these values by x0.75, x1.00, and x1.25. The final general value cannot exceed 80%. Critters and player-owned summons do not receive Tenacity.
+Tempered, Hardened, Crucible, Inferno, and Damnation scale these values by x0.75, x1.00, x1.25, x1.35, and x1.45. The final general value cannot exceed 80%. Critters and player-owned summons do not receive Tenacity.
 
 [b]Summons and Host Resolve[/b]
 
-Enemies adapt proportionately to nearby player-owned summons. Your first summon adds no extra Tenacity. Summons two through eight smoothly and evenly strengthen the enemy's existing Tenacity.
+Enemies adapt proportionately to nearby player-owned summons. Your first summon adds no extra Tenacity. Summons two through eight evenly strengthen the enemy's existing Tenacity, with a smaller increase when other enemies are fighting you or your summons nearby.
 
-Vanilla summons, Soul and Service servants, and the creatures they summon each count as one when alive, active, in the same scene as the enemy, and within 50 meters of it. A dryad with two wolves counts as three creatures, independently of its service slot cost. At eight qualifying creatures, this scaling reaches x1.25 against Trash, Normal, and Elite enemies, x1.50 against a MiniBoss, or x1.75 against a Boss; additional creatures do not increase it further.
+Vanilla summons, Soul and Service servants, and the creatures they summon each count as one when alive, active, in the same scene as the enemy, and within 50 meters of it. A dryad with two wolves counts as three creatures, independently of its service slot cost. Against a lone enemy, eight qualifying creatures reach maximum factors of x1.25 for Trash, Normal, and Elite enemies, x1.50 for a MiniBoss, or x1.75 for a Boss, subject to the overall Tenacity cap; additional creatures do not increase it further.
+
+Each additional eligible enemy fighting you or your summons within that same range reduces the summon-added Tenacity by 10%, up to 50%. This adjustment changes gradually as enemies join or leave the fight. The enemy's normal campaign Tenacity remains intact.
 
 [b]What Tenacity resists[/b]
 
 [list]
-[*][b]Control pressure:[/b] poise, force, enemy stamina, and parry stamina damage use full Tenacity.[/*]
+[*][b]Control pressure:[/b] poise, force, and direct enemy stamina damage use full Tenacity. Parry stamina damage uses half Tenacity, retaining native parry and perk scaling.[/*]
 [*][b]Health damage:[/b] direct hits and player-owned damage over time use half Tenacity.[/*]
 [*][b]Harmful status buildup:[/b] uses half Tenacity and always retains at least 70% of its normal strength.[/*]
 [/list]
@@ -220,19 +226,6 @@ Soul and Service servants participate naturally through their attacks, status bu
 
 With Difficulty Modifiers enabled, elites, minibosses, and bosses cannot have an active player-caused freeze repeatedly refreshed and receive a short recovery window after thawing. Cold damage and Chill remain useful during recovery.
 
-[b]Equipment balance[/b]
-
-A few powerful status combinations receive targeted adjustments while keeping their defining effects:
-[list]
-[*][b]Poison Ring and Hefty Spear:[/b] Poison Ring grants a fixed +50% damage against poisoned enemies. The Bleed-applying Hefty Spear grants a fixed +50% against bleeding enemies.[/*]
-[*][b]Witchglass:[/b] Outgoing status strength is a fixed +25%, with its native wearer penalties preserved.[/*]
-[*][b]Tainted Greataxe of the Four Afflictions:[/b] Heavy attacks detonate each consumed status for up to 150% rolled weapon damage in the native 1 m area. Each contribution is bounded by that status's full duration or buildup.[/*]
-[*][b]Stormbringer:[/b] Each heavy attack has one 20% lightning chance, dealing 400% rolled weapon damage in the native 8 m area. Hitting several enemies grants no extra rolls, and an attack can produce at most one burst.[/*]
-[*][b]Catalyst Mantle:[/b] Its tooltip shows the effective buildup bonus.[/*]
-[/list]
-These fixed effect bonuses do not grow with item level; weapon upgrades still improve weapon damage. Equipment balance follows Difficulty Modifiers, uses the same values across presets, and suspends during borrowed-hero encounters. Catalyst Mantle retains its native level scaling.
-
-
 [line]
 
 [heading][color=#C94A4A][size=5]Preparation and Recovery[/size][/color][/heading]
@@ -246,10 +239,10 @@ Food becomes sustained preparation instead of a rapid combat heal. Its native he
 
 [list]
 [*]Every preset extends standard food to four times its original duration.[/*]
-[*]Tempered restores health at x0.50 rate for 200% total healing, Hardened at x0.375 for 150%, and Crucible at x0.25 for the original total.[/*]
+[*]Tempered restores health at x0.50 rate for 200% total healing, Hardened at x0.375 for 150%, and Crucible/Inferno/Damnation at x0.25 for the original total.[/*]
 [*]Qualifying food also restores exactly 1 stamina each second for the same duration, including during ordinary regeneration lockouts from actions.[/*]
 [*]If you run out of stamina while food is active, its stamina recovery pauses, but Overexertion and Stamina Depleted last only half as long. Food stamina recovery resumes immediately when Overexertion ends, while health recovery and the food timer continue throughout.[/*]
-[*]Selecting Tempered allows combat food use, while Hardened and Crucible prevent it. The setting remains freely customizable afterward, and noncombat food use is always unrestricted. Blocked attempts are silent unless Grail Floating Text is installed, which shows a brief food-styled explanation.[/*]
+[*]Selecting Tempered allows combat food use, while Hardened, Crucible, Inferno, and Damnation prevent it. The setting remains freely customizable afterward, and noncombat food use is always unrestricted. Blocked attempts are silent unless Grail Floating Text is installed, which shows a brief food-styled explanation.[/*]
 [*]Food effects cannot stack. Eating again keeps whichever active meal offers the greatest remaining health recovery, with remaining duration breaking a tie.[/*]
 [*]Health and stamina recovery appear as one coherent food effect. Item and active-effect descriptions show the live stamina rate and note that recovery pauses while depleted, without adding mod or preset labels.[/*]
 [/list]
@@ -260,9 +253,9 @@ Food becomes sustained preparation instead of a rapid combat heal. Its native he
 Repeatedly drinking the same class of potion builds toward Potion Poisoning. Health, Mana, Stamina, and Utility potions each use their own buildup, so mixing different classes is safer than repeatedly relying on one resource.
 
 [list]
-[*]Two potions from the same class are safe. A third triggers poisoning when the first-to-third span is within 5 seconds on Tempered, 10 seconds on Hardened, or 15 seconds on Crucible.[/*]
-[*]Health, Mana, and Stamina poisoning drain 30% of the corresponding maximum resource over the status duration.[/*]
-[*]Utility poisoning drains 15% of maximum Health, Mana, and Stamina together. Buffs, cures, locks, regeneration potions, resets, and miscellaneous consumables share this class.[/*]
+[*]Two potions from the same class are safe. A third triggers poisoning when the first-to-third span is within 5 seconds on Tempered, 12 seconds on Hardened, or 20 seconds on Crucible, Inferno, and Damnation.[/*]
+[*]Health, Mana, and Stamina poisoning assigns a drain budget of 30% of the corresponding maximum resource over the status duration. Stamina-use modifiers also affect actual stamina loss.[/*]
+[*]Utility poisoning assigns a 15% drain budget to maximum Health, Mana, and Stamina together. Buffs, cures, locks, regeneration potions, resets, and miscellaneous consumables share this class.[/*]
 [*]A potion that restores more than one resource counts toward each matching class but can produce only one poisoning status.[/*]
 [*]Triggering any class clears all four buildup pools. New buildup pauses while Potion Poisoning remains active.[/*]
 [*]Normal healing and regeneration remain active and can offset the drain. Health poisoning is nonlethal and stops at 1 HP; Mana and Stamina can fall to zero.[/*]
@@ -275,51 +268,53 @@ Potion Poisoning uses the game's native status icon and duration. Class buildup 
 
 [heading][color=#C94A4A][size=5]Presets[/size][/color][/heading]
 
-Tempered, Hardened, and Crucible are applied templates for material matchups, combat pressure, recovery, and progression. Selecting one writes its 29 visible balance values into the four adjacent Preset sections. Editing any governed value afterward selects Custom without undoing the edit; choosing a named preset again reapplies its complete template. The table below shows their main differences.
+[b]Start with Hardened[/b] for the intended Steel and Bone experience. Choose Tempered for more breathing room, or climb toward Damnation if you want every fight and supply run to demand more care.
 
 [code]
-| Modifier                        | Tempered | Hardened    | Crucible    |
-|---------------------------------|----------|-------------|-------------|
-| Material-rule intensity         | 55%      | 100%        | 135%        |
-| Outgoing player damage          | x0.95    | x0.90       | x0.85       |
-| Incoming player damage          | x1.05    | x1.10       | x1.15       |
-| Each character XP rate          | x0.90    | x0.80       | x0.70       |
-| Proficiency practice XP         | x1.00    | x1.00       | x1.00       |
-| Assault and murder fines        | x1.50    | x2.00       | x2.50       |
-| Other ordinary crime fines      | x1.25    | x1.50       | x1.75       |
-| Added weak-spot base damage     | +10%     | +20%        | +30%        |
-| Positive added crit damage      | x1.00    | x0.75       | x0.50       |
-| Player and hostile arrow speed  | x1.10    | x1.30       | x1.50       |
-| Player arrow gravity            | x0.75    | x0.75       | x0.75       |
-| Hostile archer aim scatter      | 1.50 m   | 1.25 m      | 1.00 m      |
-| Hostile enemy sight distance    | x1.20    | x1.40       | x1.60       |
-| Hero footstep hearing range     | x1.20    | x1.40       | x1.60       |
-| Native combat aggro persistence | x1.20    | x1.40       | x1.60       |
-| Light/agile enemy movement      | x1.00    | Up to x1.05 | Up to x1.10 |
-| Stamina and mana usage          | x1.00    | x1.05       | x1.10       |
-| Dash stamina cost               | x1.00    | x1.15       | x1.30       |
-| Positive combat mana regen      | x1.00    | x0.75       | x0.50       |
-| Positive parry-window bonus     | x1.00    | x0.75       | x0.50       |
-| Safe same-class potions         | 2        | 2           | 2           |
-| Third-potion poisoning window   | 5 sec    | 10 sec      | 15 sec      |
-| Standard food health rate       | x0.50    | x0.375      | x0.25       |
-| Standard food health duration   | x4.00    | x4.00       | x4.00       |
-| Discrete food stamina / second  | 1        | 1           | 1           |
-| Native armor-weight penalties   | x1.00    | x1.05       | x1.10       |
-| Light armor movement            | x1.00    | x1.025      | x1.05       |
-| Enemy attack slots              | +0       | +1          | +2          |
-| Enemy attack recovery time      | x1.00    | x0.95       | x0.90       |
-| Player poise damage dealt       | x1.00    | x0.95       | x0.90       |[/code]
+| Preset    | Challenge           | Character XP |
+| --------- | ------------------- | ------------ |
+| Tempered  | Lighter pressure    | 90%          |
+| Hardened  | Recommended balance | 80%          |
+| Crucible  | Demanding combat    | 70%          |
+| Inferno   | Punishing survival  | 60%          |
+| Damnation | Relentless pressure | 50%          |
+[/code]
 
-[b]Tempered[/b] stays close to vanilla pressure while retaining lighter material rules and improved projectile speed. [b]Hardened[/b] is the intended default. [b]Crucible[/b] makes enemy knowledge, preparation, and armor roles matter most.
+Higher presets mean harder hits to survive, more dangerous groups, tighter stamina and recovery, and slower leveling. [b]Damnation[/b] makes a larger combat jump beyond Inferno: your hits deal 70% damage, incoming damage rises to 150%, and stamina and mana costs reach 125%. Combat stamina regeneration is 80% and Mana Shield effectiveness is 75%, while enemies recover attack slots in 75% of the normal delay and regenerate stamina at 145%. Three additional attack slots make crowded fights especially demanding.
 
-Character XP from kills, quests/objectives, exploration, and proficiency-level rewards now has four independent multipliers. Proficiency Practice XP separately controls skill advancement. Character XP defaults to x0.90/x0.80/x0.70 on Tempered/Hardened/Crucible. Proficiency practice remains at the native x1.00 on every preset, so skills develop at their normal pace while their character-XP rewards are reduced. All five rates remain independently adjustable. Discovery notifications use the adjusted reward; native XP rounding still applies.
+Character XP is shown as a percentage of the game's normal rewards. [b]Skill training stays at its normal speed.[/b]
 
-Crime Fines is enabled by default. New assault and murder bounties use x1.5/x2/x2.5; theft, pickpocketing, trespassing, and lockpicking use x1.25/x1.5/x1.75. Both multipliers are independently adjustable. Stored bounties and scripted/custom bounties are unchanged. A crime keeps the multiplier from when it occurred, including if witnesses report it later. Native reporting, confiscation, prison, and escalation remain in control, so larger bounties can reach unforgivable-crime thresholds sooner. Setting a multiplier to 1 restores that group's native amounts for future crimes. These rules follow Difficulty Modifiers and borrowed-hero suspension. Coin rewards remain unchanged.
+[b]Custom:[/b] Start with any preset and adjust it to taste. Your edits are kept automatically; selecting a named preset again resets its balance settings.
 
-Each preset supplies coherent live values rather than locking the player into them. Incoming and outgoing damage, weak-spot power, archer accuracy, arrow flight, resource pressure, armor-weight penalties, Light mobility, enemy aggression, recovery, and progression remain independently adjustable. System enable toggles, diagnostics, damage-number styling, player-arrow gravity, native multiplier limits, elite clamps, and target-family terms are not overwritten when a preset is selected. Prevent Food Use In Combat is the preset-governed Boolean rule value. The complete supporting difficulty layer can also be disabled without turning off material combat or damage feedback.
+Designed around the game's [b]Survival[/b] difficulty. Your base-game difficulty still applies alongside the preset.
 
-EnemyAttackSlotBonus can be customized after selecting a preset and adds directly to the value supplied by the game or another mod. That edit changes the selector to Custom like every other governed value.
+[line]
+
+[heading][color=#C94A4A][size=5]Item Tweaks[/size][/color][/heading]
+
+Targeted equipment and talent adjustments keep strong builds worthwhile while reducing exceptional damage and stamina loops:
+
+[list]
+[*][b]The Best Offense:[/b] Armor-derived damage joins eligible primary melee strikes before target defenses and subsequent damage modifiers, instead of being added afterward. The native 20/40/60% armor coefficients and additive normalization remain, so the bonus is not a flat percentage of armor on every hit. Secondary proc packets are excluded.[/*]
+[*][b]Respite in Cruelty:[/b] Successful procs restore 25% of maximum stamina instead of filling the entire bar. Its native 20/30/40% proc chances remain.[/*]
+[*][b]Crow's Garb and Fledgeling's Garb:[/b] Their 15%/10% stamina returns use actual health removed, excluding overkill.[/*]
+[*][b]Perceval set:[/b] Halved its combined Mana Shield from 100% to 50% and halved dual-wield melee upgrade gains. The combined melee bonus keeps its 60% base and reaches 81% at internal item level 7. Existing items and tooltips use the revised values. The separate preset effectiveness multiplier changes an otherwise eligible 50% shield to 50/50/45/42.5/37.5% across the five presets.[/*]
+[*][b]Poison Ring:[/b] Reduced its bonus against poisoned enemies to a fixed +50%, removing item-level growth.[/*]
+[*][b]Hefty Spear (Bleed version):[/b] Reduced its bonus against bleeding enemies to a fixed +50%, removing item-level growth.[/*]
+[*][b]Witchglass:[/b] Reduced outgoing status strength to a fixed +25%, removing item-level growth. Its wearer penalties still apply.[/*]
+[*][b]Tainted Greataxe of the Four Afflictions:[/b] Reduced heavy detonations to at most 150% rolled weapon damage per consumed status, with no item-level growth in that percentage. Each contribution is capped at the status's full duration or buildup.[/*]
+[*][b]Undertow Bloom Vest:[/b] Capped the critical damage bonus supplied by its sneak conversion at +200 percentage points before other stat multipliers. It converts a fixed 50% of your sneak damage bonus, including on older copies that previously increased this percentage with item level.[/*]
+[*][b]Anchor:[/b] Reduced its intrinsic critical damage bonus from +200% to +100%.[/*]
+[*][b]The Lightning:[/b] Removed item-level growth from its lightning multiplier, fixing it at 120% weapon damage. Normal weapon-damage upgrades still apply.[/*]
+[*][b]Bows and ammunition:[/b] Reduced the largest base-damage jumps while preserving weapon effects and normal upgrades.[/*]
+[*][b]Archery equipment:[/b] Reduced exceptional damage, draw-speed, and stamina-efficiency bonuses on Corpsebinder, Fleetshot, and selected jewelry, including affected older item variants. Affected damage and draw-speed bonuses also gain less from upgrades.[/*]
+[/list]
+
+Weapon upgrades still increase the underlying weapon damage. For example, The Lightning's effect rises from 120 to 144 damage when weapon damage rises from 100 to 120; its percentage multiplier remains 120%.
+
+[b]Enable Item Tweaks[/b] is on by default in the [b]Item Tweaks[/b] config section. Turning it off restores native behavior for these equipment and talent adjustments, including Unending Volley. It requires Difficulty Modifiers, uses the same values across presets, and suspends during borrowed-hero encounters. Selecting a preset does not change this toggle.
+
+Separately, Catalyst Mantle's tooltip shows its effective buildup bonus. This display correction follows Difficulty Modifiers and remains available with Item Tweaks disabled.
 
 [line]
 
@@ -343,11 +338,18 @@ The result is broader and more consequential than a resistance-only mod while re
 
 [heading][color=#C94A4A][size=5]Configuration[/size][/color][/heading]
 
+[b]Wyrdspawn[/b] has separate [b]Damage From Wyrdspawn[/b] and [b]Damage To Wyrdspawn[/b] controls. Both default to x1, allow x0.25-x3, require Difficulty Modifiers, and remain independent of presets. Lower Damage From to soften their attacks or raise Damage To to make them less durable without easing regular enemies. They cover ordinary native Wyrdspawn fighting you or your owned summons, excluding Wyrdstalkers, Wyrdspirits, tutorial, challenge, ice, and charred variants.
+
+[b]Fixed Matchups[/b] is off by default. Enable it to replace each resolved nonimmune resistance with [b]Resistance Multiplier[/b] (default x0.50) and each resolved weakness with [b]Weakness Multiplier[/b] (default x1.25; x1.50 is also selectable). Native and material effects, including elite limits, resolve before the fixed values apply. Neutral matchups and native immunity remain intact. Armor, Tenacity, and general damage settings still apply separately. Mixed attacks keep their component weighting, and combat feedback and Tenacity relief use the same values. Heavy attacks do not further soften a resistance held at the fixed value. These settings remain independent of presets.
+
+Standard food health-recovery duration tooltips show up to three decimal places, removing floating-point artifacts without changing actual duration or healing.
+
+
 Start the game once to generate:
 
 [code]BepInEx/config/ks.tgfoa.steel-and-bone.cfg[/code]
 
-FoA Mod Manager places the Difficulty Preset selector immediately before four visible value groups: Combat and Materials, Player Pressure and Recovery, Enemies and Progression, and Progression and Crime. Selecting Tempered, Hardened, or Crucible updates those live values and refreshes the manager display; editing one selects Custom. Hardened is the fresh-config default. Independent system enable toggles and expert sections remain separate, so choosing a preset does not overwrite system enablement, diagnostics, presentation preferences, player-arrow gravity, limits, clamps, or target-family terms. Prevent Food Use In Combat remains part of the preset template.
+FoA Mod Manager places the Difficulty Preset selector before the visible preset-value groups, including combat, recovery, progression, and advanced logistics. Selecting Tempered, Hardened, Crucible, Inferno, or Damnation updates those live values and refreshes the manager display; editing one selects Custom. Hardened is the fresh-config default. Presets appear from Tempered through Damnation, followed by Custom. Upgrades back up older configs and preserve compatible named selections and Custom edits; Import Previous Settings also understands older preset identities. Backups predating applied presets recover individual settings as Custom. New configs save preset names. Independent system enable toggles and expert sections remain separate, so choosing a preset does not overwrite system enablement, diagnostics, presentation preferences, player-arrow gravity, limits, clamps, or target-family terms. Prevent Food Use In Combat remains part of the preset template.
 
 [line]
 
@@ -356,9 +358,9 @@ FoA Mod Manager places the Difficulty Preset selector immediately before four vi
 [b]Grailwright mods[/b]
 
 [list]
-[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223]Dishonored Dynamic Crosshair[/url] 3.7.3+ supports eight-state hit markers, weak-spot and critical overlays, damage-over-time feedback, direct-hero filtering, and the sensitivity controls described under Readable Combat Feedback. Add Killing Blow Mastery 2.0.6+ for corpse-quality killing blows and Execute previews.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223]Dishonored Dynamic Crosshair[/url] supports eight-state hit markers, weak-spot and critical overlays, damage-over-time feedback, direct-hero filtering, and the sensitivity controls described under Readable Combat Feedback. Add Killing Blow Mastery for corpse-quality killing blows and Execute previews.[/*]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247]Grail Floating Text[/url] can show compatibility conflicts, critical load errors, and useful debug info in-game when diagnostics are enabled.[/*]
-[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/290]Soul and Service[/url] lets owned summons inherit 80% of Steel and Bone's added enemy awareness without reaching full enemy range. Its living, active hero-owned servants count toward summon-based Tenacity scaling near a MiniBoss or Boss, and their direct attacks, damage over time, and harmful buildup face the same Tenacity they provoke. Soul Rend gains the Necrotic matchups described above; Soul Claim remains outside that school.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/290]Soul and Service[/url] lets owned summons inherit 80% of Steel and Bone's added enemy awareness without reaching full enemy range. Its living, active hero-owned servants count toward summon-based Tenacity scaling near a Tenacity-eligible enemy, and their direct attacks, damage over time, and harmful buildup face the same Tenacity they provoke. Soul Rend gains the Necrotic matchups described above; Soul Claim remains outside that school.[/*]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/276]Versatile Weapons[/url] suspends passive shield protection while that shield is hidden by a two-handed grip and restores it when the hand becomes active.[/*]
 [/list]
 
@@ -367,7 +369,7 @@ FoA Mod Manager places the Difficulty Preset selector immediately before four vi
 [list]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/284]Avalon AI Overhaul[/url] is conditionally compatible. Disable Steel and Bone's [b]ModifyEnemySightRange[/b], [b]ModifyEnemyHearingRange[/b], and [b]ModifyEnemyAggroPersistence[/b] settings so Avalon AI Overhaul can control enemy perception and pursuit without stacking modifiers. Its camp response, investigation, and alert behavior do not otherwise overlap, and Steel and Bone's remaining combat and difficulty features continue to work normally.[/*]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/102]Better Movement[/url] is compatible. Its movement multipliers stack with the optional Light armor bonus; disable either modifier if the combined speed is not desired.[/*]
-[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/111]Better UI[/url] is softly supported. Its consumable overlays use Steel and Bone's adjusted food health values and append the matching stamina total over the shared duration. Overlay changes follow Better UI's normal inventory or slot refresh timing.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/111]Better UI[/url] is softly supported. Its icon and text consumable overlays use Steel and Bone's adjusted food health values and one matching stamina effect over the shared duration. Overlay changes follow Better UI's normal inventory or slot refresh timing.[/*]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/57]Custom Difficulty[/url] is incompatible because it changes many of the same difficulty systems. Both plugins can load, but overlapping Steel and Bone modifiers must be disabled.[/*]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/105]Flat Arrows[/url] is conditionally compatible. Its bow pull, release, and instant-fire options do not directly overlap, but its arrow modifications stack with Steel and Bone's player velocity and gravity changes. Disable Flat Arrows' [b]EnableArrowModifications[/b] or disable both [b]ModifyPlayerArrowVelocity[/b] and [b]ModifyPlayerArrowDrop[/b] in Steel and Bone.[/*]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/164]HarderLife[/url] is conditionally compatible. Its incoming and outgoing damage, general and action stamina, mana, enemy vision, hearing, aggro persistence, and consumable-effectiveness modifiers can stack with Steel and Bone's matching food or difficulty systems, including Tenacity's direct-health reduction. Steel and Bone's Potion Poisoning buildup tuning is distinct from HarderLife's potion effectiveness. Set matching multipliers to 1.0, or disable the corresponding Steel and Bone setting when an overlap warning appears. Its parry health cost, backstab bonus, extended chase boundary, and debuff duration remain distinct.[/*]
@@ -383,7 +385,7 @@ Install with Vortex as a BepInEx plugin, or place the plugin folder at:
 
 [code]BepInEx/plugins/SteelAndBone/SteelAndBone.dll[/code]
 
-Incompatible config updates create a backup, regenerate safe defaults, and automatically restore compatible values you customized. FoA Mod Manager's final [b]Import Previous Settings[/b] tab remains available for conservative manual recovery. Restart after importing manually.
+Incompatible config updates create a backup and restore saved named presets to their current complete values while recovering compatible independent settings. Genuine Custom configurations retain compatible edits. FoA Mod Manager's final [b]Import Previous Settings[/b] tab uses the same rules; restart after importing manually. If 4.7.0 already switched your named preset to Custom during an upgrade, reselect your intended preset once. Named presets also receive their current balance values on startup; Custom keeps individual settings.
 
 [line]
 

@@ -91,8 +91,14 @@
     <Compile Include="..\..\..\tools\shared\BorrowedHeroContext.cs" />
     <Compile Include="EncounterBalance.cs" />
     <Compile Include="EquipmentBalance.cs" />
+    <Compile Include="TalentBalance.cs" />
+    <Compile Include="ArcheryBalance.cs" />
     <Compile Include="SteelAndBone.cs" />
+    <Compile Include="WyrdspawnBalance.cs" />
     <Compile Include="DifficultyOverhaul.cs" />
+    <Compile Include="BetterUiFoodOverlayAdapter.cs" />
+    <Compile Include="CampaignLogistics.cs" />
+    <Compile Include="CampaignCombatOptions.cs" />
     <Compile Include="SummonOwnership.cs" />
     <Compile Include="PlayerArmor.cs" />
     <Compile Include="CombatLessons.cs" />

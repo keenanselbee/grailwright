@@ -1,3 +1,9 @@
+Version 1.0.5
+Fixed animated hand spell effects, including Blood Transfusion, losing their
+configured visual offset when native effect animations update their position.
+Restore the previous effect adjustment before animation and apply a fresh offset
+afterward, preserving the spell's native movement and render compensation.
+
 Version 1.0.4
 Updated the Killing Blow Mastery finisher guard to require execution-visual API
 v2 and removed compatibility with API v1.

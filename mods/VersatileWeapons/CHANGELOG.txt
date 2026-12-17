@@ -1,3 +1,23 @@
+Version 0.9.8
+Added independent third-person Y alignment for native one-handed swords, maces and other blunt weapons, and axes used with both hands. Defaults match first person: 0.02 meters for swords and -0.35 meters for blunt weapons and axes.
+Alignment settings update independently by perspective, restore the original hand pose when no longer active, and leave externally owned sheathed poses intact.
+
+Version 0.9.7
+Updated sheathing and grip-transition hide calls for the new Hero.HideWeaponData event payload in Steam build 25629220.
+Normal toggles retain native animated hiding; internal instant transitions use the native instant-hide request.
+
+Version 0.9.6
+Allowed PairedGreatweaponAngle values down to -15 degrees to reverse the paired back-weapon tilt and set its default to -3 degrees.
+
+Version 0.9.5
+Added default-on KeepTwoHandedWeaponsOnBack integration with Visible Sheathed Gear so native two-handed swords, axes, hammers, and spears stay on the back in either grip.
+Gave two equipped greatweapons independent back sockets with adjustable spacing and opposing angle, preserving VSG's item offsets, visibility filters, and draw restoration.
+Added live placement refresh after compatibility-setting, equipment, and grip changes, with a fallback to VSG's own placement if its socket API is unavailable.
+
+Version 0.9.4
+Fixed offhand weapons in two-handed grip being pulled back into the hand after Visible Sheathed Gear placed them on the body.
+Kept sheathed poses intact during presentation cleanup and deferred a pending offhand restoration until the next draw, including when Versatile Weapons is disabled while sheathed.
+
 Version 0.9.3
 Fixed melee hits failing when a two-handed weapon retained from a pre-mod save or NG+ loadout occupies both native hand slots.
 Corrected shared-slot weapons to use one main-hand owner for both grips, controller and combat-state selection, paired-hand suppression, and equip audio.

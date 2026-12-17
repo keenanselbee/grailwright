@@ -39,9 +39,9 @@ using UnityEngine;
 [assembly: AssemblyDescription("Strength-scaled one-handed greatweapons and switchable melee grips for Tainted Grail: The Fall of Avalon")]
 [assembly: AssemblyCompany("Keenan")]
 [assembly: AssemblyProduct("Versatile Weapons")]
-[assembly: AssemblyVersion("0.9.3.0")]
-[assembly: AssemblyFileVersion("0.9.3.0")]
-[assembly: AssemblyInformationalVersion("0.9.3")]
+[assembly: AssemblyVersion("0.9.8.0")]
+[assembly: AssemblyFileVersion("0.9.8.0")]
+[assembly: AssemblyInformationalVersion("0.9.8")]
 
 namespace VersatileWeapons
 {
@@ -58,12 +58,13 @@ namespace VersatileWeapons
         BepInDependency.DependencyFlags.SoftDependency)]
     [BepInIncompatibility("jonanoj.DualTwoHanded")]
     [BepInIncompatibility("ks.tgfoa.dual-two-handed-addon")]
-    public sealed class Plugin : BaseUnityPlugin
+    [BepInDependency("com.thatsitsiryoureleaving.vsg", BepInDependency.DependencyFlags.SoftDependency)]
+    public sealed partial class Plugin : BaseUnityPlugin
     {
         public const string PluginGuid =
             "ks.tgfoa.versatile-weapons";
         public const string PluginName = "Versatile Weapons";
-        public const string PluginVersion = "0.9.3";
+        public const string PluginVersion = "0.9.8";
 
         private const int ConfigSchemaVersion = 13;
         private const int ConfigRecoveryBaselineSchema = 1;
@@ -150,6 +151,9 @@ namespace VersatileWeapons
         private ConfigEntry<float> _oneHandedSwordPositionY;
         private ConfigEntry<float> _oneHandedMacePositionY;
         private ConfigEntry<float> _oneHandedAxePositionY;
+        private ConfigEntry<float> _thirdPersonOneHandedSwordPositionY;
+        private ConfigEntry<float> _thirdPersonOneHandedMacePositionY;
+        private ConfigEntry<float> _thirdPersonOneHandedAxePositionY;
         private ConfigEntry<bool> _diagnostics;
         private ConfigEntry<StrengthTestMode> _strengthTestMode;
         private ConfigEntry<bool> _showGrailFloatingTextDiagnostics;
@@ -256,11 +260,14 @@ namespace VersatileWeapons
         private Item _gripEquipInputGuardItem;
         private bool _gripEquipInputGuardSawEquipState;
         private float _gripEquipInputGuardStartedAt;
-        private Transform _adjustedFirstPersonWeaponTransform;
-        private Vector3 _originalFirstPersonWeaponLocalPosition;
-        private Quaternion _originalFirstPersonWeaponLocalRotation;
+        private Transform _adjustedWeaponTransform;
+        private Transform _adjustedWeaponParent;
+        private Vector3 _appliedWeaponLocalPosition;
+        private Vector3 _originalWeaponLocalPosition;
+        private Quaternion _originalWeaponLocalRotation;
         private CharacterHandBase _offHandTwoHandedPresentationWeapon;
         private Transform _offHandTwoHandedPresentationOriginalParent;
+        private Transform _offHandTwoHandedPresentationAppliedParent;
         private Vector3 _offHandTwoHandedPresentationLocalPosition;
         private Quaternion _offHandTwoHandedPresentationLocalRotation;
         private Vector3 _offHandTwoHandedPresentationLocalScale;
@@ -314,6 +321,7 @@ namespace VersatileWeapons
                 _harmony = new Harmony(PluginGuid);
                 _harmony.PatchAll(Assembly.GetExecutingAssembly());
                 PatchGripMemoryPersistenceHooks();
+                PatchVisibleSheathedGear();
                 Config.SettingChanged += OnConfigChanged;
                 Logger.LogInfo(
                     PluginName
@@ -393,8 +401,12 @@ namespace VersatileWeapons
                     return 30;
                 case "Advanced First-Person Alignment":
                     return 40;
+                case "Advanced Third-Person Alignment":
+                    return 45;
                 case "Reverse Hands Compatibility":
                     return 50;
+                case "Visible Sheathed Gear Compatibility":
+                    return 60;
                 case "Diagnostics":
                     return Grailwright.Shared.ConfigUiDescription.DiagnosticsSectionOrder;
                 default:
@@ -491,6 +503,27 @@ namespace VersatileWeapons
                 -0.35f,
                 new ConfigDescription(
                     "Local weapon-space Y offset in meters for native one-handed axes used with both hands in first person. Set to 0 for no correction.",
+                    new AcceptableValueRange<float>(-0.5f, 0.5f)));
+            _thirdPersonOneHandedSwordPositionY = BindOrdered(
+                "Advanced Third-Person Alignment",
+                "OneHandedSwordPositionY",
+                0.02f,
+                new ConfigDescription(
+                    "Local weapon-space Y offset in meters for native one-handed swords used with both hands in third person. Independent of first-person alignment. Set to 0 for no correction.",
+                    new AcceptableValueRange<float>(-0.5f, 0.5f)));
+            _thirdPersonOneHandedMacePositionY = BindOrdered(
+                "Advanced Third-Person Alignment",
+                "OneHandedMacePositionY",
+                -0.35f,
+                new ConfigDescription(
+                    "Local weapon-space Y offset in meters for native one-handed maces and other blunt weapons used with both hands in third person. Independent of first-person alignment. Set to 0 for no correction.",
+                    new AcceptableValueRange<float>(-0.5f, 0.5f)));
+            _thirdPersonOneHandedAxePositionY = BindOrdered(
+                "Advanced Third-Person Alignment",
+                "OneHandedAxePositionY",
+                -0.35f,
+                new ConfigDescription(
+                    "Local weapon-space Y offset in meters for native one-handed axes used with both hands in third person. Independent of first-person alignment. Set to 0 for no correction.",
                     new AcceptableValueRange<float>(-0.5f, 0.5f)));
             _twoHandedOneHandedWeaponDamageMultiplier = BindOrdered(
                 "Native One-Handed Weapon - Two-Handed Grip",
@@ -616,6 +649,7 @@ namespace VersatileWeapons
                 true,
                 "When the game's Reverse Hands setting is enabled, use normal hand input whenever exactly one equipped hand is a spell. Reversed input remains available for two-spell loadouts. Disable this to retain the game's behavior for one-spell loadouts.");
 
+            BindVisibleSheathedGearConfig();
             RestorePreservedConfigValues();
             Grailwright.Shared.ConfigPreviousSettingsRecovery.Bind(
                 Config,
@@ -755,8 +789,11 @@ namespace VersatileWeapons
             CapturePreservedValue<float>(profile, "Native One-Handed Weapon - Two-Handed Grip", "AxeMeleeRangeMultiplier");
             CapturePreservedValue<float>(profile, "Native One-Handed Weapon - Two-Handed Grip", "MaceMeleeRangeMultiplier");
             CapturePreservedValue<float>(profile, "Advanced First-Person Alignment", "OneHandedSwordPositionY");
+            CapturePreservedValue<float>(profile, "Advanced Third-Person Alignment", "OneHandedSwordPositionY");
             CapturePreservedValue<float>(profile, "Advanced First-Person Alignment", "OneHandedMacePositionY");
+            CapturePreservedValue<float>(profile, "Advanced Third-Person Alignment", "OneHandedMacePositionY");
             CapturePreservedValue<float>(profile, "Advanced First-Person Alignment", "OneHandedAxePositionY");
+            CapturePreservedValue<float>(profile, "Advanced Third-Person Alignment", "OneHandedAxePositionY");
             CapturePreservedValue<float>(profile, "Grip Switching", "GripHoldSeconds");
             CapturePreservedValue<bool>(profile, "Grip Switching", "ProficiencyFollowsGrip");
             CapturePreservedValue<bool>(profile, "Grip Switching", "RememberGripPerLoadout");
@@ -765,6 +802,9 @@ namespace VersatileWeapons
             CapturePreservedValue<bool>(profile, "Diagnostics", "ShowGrailFloatingTextDiagnostics");
             CapturePreservedValue<bool>(profile, "Reverse Hands Compatibility", "TwoHandedGripUsesNormalHands");
             CapturePreservedValue<bool>(profile, "Reverse Hands Compatibility", "SingleSpellUsesNormalHands");
+            CapturePreservedValue<bool>(profile, "Visible Sheathed Gear Compatibility", "KeepTwoHandedWeaponsOnBack");
+            CapturePreservedValue<float>(profile, "Visible Sheathed Gear Compatibility", "PairedGreatweaponSpacing");
+            CapturePreservedValue<float>(profile, "Visible Sheathed Gear Compatibility", "PairedGreatweaponAngle");
         }
 
         private void CapturePreservedValue<T>(
@@ -812,8 +852,11 @@ namespace VersatileWeapons
             RestorePreservedValue(_oneHandedTwoHandedWeaponRequirementForceMultiplier, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_oneHandedTwoHandedWeaponFullForceMultiplier, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_oneHandedSwordPositionY, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_thirdPersonOneHandedSwordPositionY, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_oneHandedMacePositionY, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_thirdPersonOneHandedMacePositionY, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_oneHandedAxePositionY, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_thirdPersonOneHandedAxePositionY, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_proficiencyFollowsGrip, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_rememberGripPerLoadout, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_diagnostics, ref restored, ref clamped, ref invalid);
@@ -821,6 +864,9 @@ namespace VersatileWeapons
             RestorePreservedValue(_showGrailFloatingTextDiagnostics, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_twoHandedGripUsesNormalHands, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_singleSpellUsesNormalHands, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_keepTwoHandedWeaponsOnBack, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_pairedGreatweaponSpacing, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_pairedGreatweaponAngle, ref restored, ref clamped, ref invalid);
 
             Logger.LogInfo(
                 "Preserved "
@@ -868,7 +914,8 @@ namespace VersatileWeapons
 
         private void OnConfigChanged(object sender, SettingChangedEventArgs args)
         {
-            RestoreFirstPersonWeaponPosition();
+            _vsgRefreshPending = true;
+            RestoreWeaponPosition();
             ItemEquipEquipmentTypePatch.ClearCache();
             _lastDiagnosticWeaponSignature = null;
 
@@ -2231,7 +2278,7 @@ namespace VersatileWeapons
             if (_enabled == null || !_enabled.Value)
             {
                 CancelGripEquipInputGuard();
-                RestoreFirstPersonWeaponPosition();
+                RestoreWeaponPosition();
                 RestoreOffHandTwoHandedPresentation();
                 RestoreHiddenPairedHand();
                 ClearObservedWeapon();
@@ -2526,10 +2573,11 @@ namespace VersatileWeapons
         private void LateUpdate()
         {
             ProcessWeaponAudioTransition(Hero.Current);
-            UpdateFirstPersonWeaponPosition();
+            UpdateWeaponPosition();
+            RefreshVisibleSheathedGear();
         }
 
-        private void UpdateFirstPersonWeaponPosition()
+        private void UpdateWeaponPosition()
         {
             Hero hero = Hero.Current;
             CharacterHand weapon = FindNativeOneHandedGripWeapon(hero);
@@ -2539,15 +2587,21 @@ namespace VersatileWeapons
             {
                 if (item.Template.IsAxe)
                 {
-                    positionY = _oneHandedAxePositionY.Value;
+                    positionY = Hero.TppActive
+                        ? _thirdPersonOneHandedAxePositionY.Value
+                        : _oneHandedAxePositionY.Value;
                 }
                 else if (item.Template.IsBlunt)
                 {
-                    positionY = _oneHandedMacePositionY.Value;
+                    positionY = Hero.TppActive
+                        ? _thirdPersonOneHandedMacePositionY.Value
+                        : _oneHandedMacePositionY.Value;
                 }
                 else if (item.Template.IsSword)
                 {
-                    positionY = _oneHandedSwordPositionY.Value;
+                    positionY = Hero.TppActive
+                        ? _thirdPersonOneHandedSwordPositionY.Value
+                        : _oneHandedSwordPositionY.Value;
                 }
             }
             bool shouldAdjust = _enabled != null
@@ -2555,7 +2609,6 @@ namespace VersatileWeapons
                 && hero != null
                 && hero.IsAlive
                 && hero.IsWeaponEquipped
-                && !Hero.TppActive
                 && weapon != null
                 && item != null
                 && item.Template != null
@@ -2569,33 +2622,40 @@ namespace VersatileWeapons
 
             if (!shouldAdjust)
             {
-                RestoreFirstPersonWeaponPosition();
+                RestoreWeaponPosition();
                 return;
             }
 
             Transform weaponTransform = weapon.transform;
-            if (weaponTransform == null)
+            if (weaponTransform == null
+                || (!ReferenceEquals(weaponTransform.parent, hero.MainHand)
+                    && !ReferenceEquals(weaponTransform.parent, hero.OffHand)))
             {
-                RestoreFirstPersonWeaponPosition();
+                RestoreWeaponPosition();
                 return;
             }
 
-            if (_adjustedFirstPersonWeaponTransform != weaponTransform)
+            if (_adjustedWeaponTransform != weaponTransform
+                || _adjustedWeaponParent != weaponTransform.parent
+                || weaponTransform.localPosition != _appliedWeaponLocalPosition
+                || weaponTransform.localRotation != _originalWeaponLocalRotation)
             {
-                RestoreFirstPersonWeaponPosition();
-                _adjustedFirstPersonWeaponTransform = weaponTransform;
-                _originalFirstPersonWeaponLocalPosition =
+                RestoreWeaponPosition();
+                _adjustedWeaponTransform = weaponTransform;
+                _adjustedWeaponParent = weaponTransform.parent;
+                _originalWeaponLocalPosition =
                     weaponTransform.localPosition;
-                _originalFirstPersonWeaponLocalRotation =
+                _originalWeaponLocalRotation =
                     weaponTransform.localRotation;
                 LogDiagnostic(
-                    "Captured the first-person weapon transform before applying its optional two-handed-grip Y correction.");
+                    "Captured the weapon transform before applying its optional two-handed-grip Y correction.");
             }
 
-            weaponTransform.localPosition =
-                _originalFirstPersonWeaponLocalPosition
-                + _originalFirstPersonWeaponLocalRotation
+            _appliedWeaponLocalPosition =
+                _originalWeaponLocalPosition
+                + _originalWeaponLocalRotation
                     * new Vector3(0.0f, positionY, 0.0f);
+            weaponTransform.localPosition = _appliedWeaponLocalPosition;
         }
 
         private void UpdateOffHandTwoHandedPresentation(Hero hero)
@@ -2608,9 +2668,23 @@ namespace VersatileWeapons
                 return;
             }
 
+            // VSG keeps a sheathed mesh active with its hand component disabled.
+            // Keep our saved hand pose, but leave both sheathing and its body
+            // socket alone until the weapon is drawn again.
+            if (!hero.IsWeaponEquipped || weapon.IsHidden)
+            {
+                return;
+            }
+
             Transform weaponTransform = weapon.transform;
             Transform mainHandSocket = hero.MainHand;
             if (weaponTransform == null || mainHandSocket == null)
+            {
+                return;
+            }
+
+            if (!ReferenceEquals(weaponTransform.parent, mainHandSocket)
+                && !ReferenceEquals(weaponTransform.parent, hero.OffHand))
             {
                 return;
             }
@@ -2639,6 +2713,7 @@ namespace VersatileWeapons
                     offHandSocket;
             }
 
+            _offHandTwoHandedPresentationAppliedParent = mainHandSocket;
             if (ReferenceEquals(weaponTransform.parent, mainHandSocket))
             {
                 return;
@@ -2668,11 +2743,11 @@ namespace VersatileWeapons
             Vector3 localScale =
                 _offHandTwoHandedPresentationLocalScale;
 
-            _offHandTwoHandedPresentationWeapon = null;
-            _offHandTwoHandedPresentationOriginalParent = null;
-
             if (weapon == null || originalParent == null)
             {
+                _offHandTwoHandedPresentationWeapon = null;
+                _offHandTwoHandedPresentationOriginalParent = null;
+                _offHandTwoHandedPresentationAppliedParent = null;
                 return;
             }
 
@@ -2683,6 +2758,19 @@ namespace VersatileWeapons
             }
 
             Hero hero = Hero.Current;
+            // Do not undo a sheath mod's transform. Retain the pending restore
+            // so its saved draw socket can be corrected on the next draw, even
+            // when VW has been disabled in the meantime.
+            if (hero == null
+                || !hero.IsWeaponEquipped
+                || weapon.IsHidden
+                || !ReferenceEquals(
+                    weaponTransform.parent,
+                    _offHandTwoHandedPresentationAppliedParent))
+            {
+                return;
+            }
+
             if (IsOffHandGripWeapon(hero, weapon)
                 && hero.OffHand != null)
             {
@@ -2693,29 +2781,39 @@ namespace VersatileWeapons
             weaponTransform.localPosition = localPosition;
             weaponTransform.localRotation = localRotation;
             weaponTransform.localScale = localScale;
+            _offHandTwoHandedPresentationWeapon = null;
+            _offHandTwoHandedPresentationOriginalParent = null;
+            _offHandTwoHandedPresentationAppliedParent = null;
             LogDiagnostic(
                 "Restored the offhand weapon view to its offhand socket.");
         }
 
-        private void RestoreFirstPersonWeaponPosition()
+        private void RestoreWeaponPosition()
         {
-            if (_adjustedFirstPersonWeaponTransform == null)
+            if (_adjustedWeaponTransform == null)
             {
-                _adjustedFirstPersonWeaponTransform = null;
+                _adjustedWeaponTransform = null;
                 return;
             }
 
-            _adjustedFirstPersonWeaponTransform.localPosition =
-                _originalFirstPersonWeaponLocalPosition;
-            _adjustedFirstPersonWeaponTransform = null;
+            // A perspective reload or sheath mod may have taken ownership of
+            // the pose. Only undo the correction while our applied pose remains.
+            if (_adjustedWeaponTransform.parent == _adjustedWeaponParent
+                && _adjustedWeaponTransform.localPosition == _appliedWeaponLocalPosition)
+            {
+                _adjustedWeaponTransform.localPosition =
+                    _originalWeaponLocalPosition;
+            }
+            _adjustedWeaponTransform = null;
+            _adjustedWeaponParent = null;
             LogDiagnostic(
-                "Restored the original first-person weapon position.");
+                "Released the weapon alignment correction.");
         }
 
         private void OnDestroy()
         {
             CancelGripEquipInputGuard();
-            RestoreFirstPersonWeaponPosition();
+            RestoreWeaponPosition();
             RestoreOffHandTwoHandedPresentation();
             Hero hero = Hero.Current;
             CharacterHand weapon = FindHandForItem(hero, _gripItem)
@@ -2731,6 +2829,8 @@ namespace VersatileWeapons
                 _harmony.UnpatchSelf();
                 _harmony = null;
             }
+
+            UnpatchVisibleSheathedGear();
 
             if (weapon != null
                 && !weapon.IsHidden
@@ -3800,12 +3900,20 @@ namespace VersatileWeapons
                 return;
             }
 
-            ModelExtensions.Trigger(
-                hero,
-                hero.IsWeaponEquipped
-                    ? Hero.Events.HideWeapons
-                    : Hero.Events.ShowWeapons,
-                false);
+            if (hero.IsWeaponEquipped)
+            {
+                ModelExtensions.Trigger(
+                    hero,
+                    Hero.Events.HideWeapons,
+                    Hero.HideWeaponData.Default);
+            }
+            else
+            {
+                ModelExtensions.Trigger(
+                    hero,
+                    Hero.Events.ShowWeapons,
+                    false);
+            }
         }
 
         private void ResetToggleWeaponHold()
@@ -4157,7 +4265,7 @@ namespace VersatileWeapons
             ClearRememberedGripAnimationRefresh();
             CancelPairedRefresh();
             CancelEquipFsmReset();
-            RestoreFirstPersonWeaponPosition();
+            RestoreWeaponPosition();
             RestoreOffHandTwoHandedPresentation();
             RestoreHiddenPairedHand();
             ResetToggleWeaponHold();
@@ -5050,7 +5158,7 @@ namespace VersatileWeapons
             bool heroDrawn = hero != null && hero.WeaponsVisible;
             if (hidden)
             {
-                pairedHand.HideWeapon(true);
+                pairedHand.HideWeapon(Hero.HideWeaponData.Instant);
             }
             else
             {
@@ -6161,7 +6269,7 @@ namespace VersatileWeapons
                     pairedHand,
                     true);
             }
-            weapon.HideWeapon(true);
+            weapon.HideWeapon(Hero.HideWeaponData.Instant);
             _pairedRefreshStage = PairedRefreshStage.Hidden;
 
             Logger.LogInfo(
@@ -6352,7 +6460,7 @@ namespace VersatileWeapons
 
                 _observedAnimationStateKnown = false;
                 _oneHandedReconciliationPending = desiredState;
-                weapon.HideWeapon(true);
+                weapon.HideWeapon(Hero.HideWeaponData.Instant);
 
                 if (pairedHand != null
                     && !ReferenceEquals(pairedHand, weapon))
@@ -6414,12 +6522,12 @@ namespace VersatileWeapons
                 }
 
                 MarkHandAnimatorLoading(weapon);
-                weapon.HideWeapon(true);
+                weapon.HideWeapon(Hero.HideWeaponData.Instant);
                 if (pairedHand != null
                     && !ReferenceEquals(pairedHand, weapon)
                     && !pairedHand.IsHidden)
                 {
-                    pairedHand.HideWeapon(true);
+                    pairedHand.HideWeapon(Hero.HideWeaponData.Instant);
                 }
 
                 weapon.ShowWeapon();

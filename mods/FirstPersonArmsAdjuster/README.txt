@@ -1,4 +1,4 @@
-First Person Arms Adjuster 1.0.4
+First Person Arms Adjuster 1.0.5
 ================================
 
 Platforms: Windows and Linux through Proton.

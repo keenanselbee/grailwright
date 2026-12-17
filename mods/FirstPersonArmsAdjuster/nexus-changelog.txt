@@ -1,10 +1,4 @@
-TargetVersion=1.0.4
-BaselineVersion=1.0.3
-
-Updated the Killing Blow Mastery finisher guard to require execution-visual API v2 and removed API v1 compatibility.
-
-Added configurable sprint shoulder retraction, defaulting to a 0.12 metre minimum, which fades in over 0.50 seconds and returns over 0.25 seconds after sprinting ends.
-
-Generalized finisher protection to native combat finishers as well as Killing Blow Mastery Executions, with configurable offset correction, up to 1.00 metre of shoulder retraction, and temporary hiding of the matched torso renderer. Torso visibility remains protected through the finisher lifecycle and restores only after the presentation settles.
-
-Reorganized FoA Mod Manager into clearly ordered everyday, finisher, advanced tuning, armor retraction, rendering, effects, and diagnostic sections, with explicit labels for controls overridden by another setting.
+TargetVersion=1.0.5
+BaselineVersion=1.0.4
+Fixed animated hand spell effects, including Blood Transfusion, losing their configured visual offset when native effect animations update their position.
+Restore the previous effect adjustment before animation and apply a fresh offset afterward, preserving the spell's native movement and render compensation.

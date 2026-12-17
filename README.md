@@ -24,7 +24,7 @@ page when one is known; addon rows also include the parent Nexus mod they patch.
 | [Dishonored Dynamic Crosshair](mods/DishonoredDynamicCrosshair) | 3.7.6 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223) |
 | [Enemy Respawn Control](mods/EnemyRespawnControl) | 2.2.2 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/240) |
 | [Eyes in the Dark - Wyrdnight Overhaul](mods/EyesInTheDark) | 1.4.7 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/254) |
-| [First Person Arms Adjuster](mods/FirstPersonArmsAdjuster) | 1.0.4 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/263) |
+| [First Person Arms Adjuster](mods/FirstPersonArmsAdjuster) | 1.0.5 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/263) |
 | [Grail Floating Text](mods/GrailFloatingText) | 2.7.0 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247) |
 | [Killing Blow Mastery](mods/KillingBlowMastery) | 2.0.9 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/234) |
 | [King's Elegy - Main Menu Music](mods/KingsElegyMainMenuMusic) | 2.2.6 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/230) |
@@ -42,7 +42,7 @@ page when one is known; addon rows also include the parent Nexus mod they patch.
 | [Steel and Bone - Expanded Combat and Difficulty](mods/SteelAndBone) | 4.5.4 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/241) |
 | [Torchlight Rekindled](mods/TorchlightRekindled) | 0.4.4 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/272) |
 | [Ultrawide Fixes](mods/UltrawideFixes) | 1.1.1 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/239) |
-| [Versatile Weapons - Dynamic Grip](mods/VersatileWeapons) | 0.9.3 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/276) |
+| [Versatile Weapons - Dynamic Grip](mods/VersatileWeapons) | 0.9.8 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/276) |
 | [Wyrdsoul Reserve](mods/WyrdsoulReserve) | 1.0.6 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/264) |
 
 ## Layout

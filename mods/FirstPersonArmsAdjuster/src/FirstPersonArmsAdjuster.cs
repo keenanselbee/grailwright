@@ -42,8 +42,8 @@ using UnityEngine.VFX;
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("First Person Arms Adjuster")]
 [assembly: AssemblyCopyright("Copyright 2026")]
-[assembly: AssemblyVersion("1.0.4.0")]
-[assembly: AssemblyFileVersion("1.0.4.0")]
+[assembly: AssemblyVersion("1.0.5.0")]
+[assembly: AssemblyFileVersion("1.0.5.0")]
 
 namespace FirstPersonArmsAdjuster
 {
@@ -88,7 +88,7 @@ namespace FirstPersonArmsAdjuster
         public const string PluginGuid =
             "ks.tgfoa.first-person-arms-adjuster";
         public const string PluginName = "First Person Arms Adjuster";
-        public const string PluginVersion = "1.0.4";
+        public const string PluginVersion = "1.0.5";
         public const string TrueThirdPersonPluginGuid =
             "kane.tgfoa.true-third-person";
         public const string KillingBlowMasteryPluginGuid =
@@ -807,6 +807,9 @@ namespace FirstPersonArmsAdjuster
             // body displaced during gameplay or physics updates.
             RestoreHeadBob();
             RestoreRenderOffset();
+            // Native effect animations replace localPosition each frame. Clear
+            // our previous adjustment before they sample the next native pose.
+            RestoreAttachedEffectOffsets();
             UpdateFinisherGuardBlend();
             UpdateSprintShoulderRetractionBlend();
             UpdateTorsoRendererRetractionRig();

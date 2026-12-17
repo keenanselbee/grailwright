@@ -1,5 +1,5 @@
 Versatile Weapons - Dynamic Grip
-Version 0.9.3
+Version 0.9.8
 
 Standalone dynamic weapon-grip mod for Tainted Grail: The Fall of Avalon.
 
@@ -45,6 +45,21 @@ main-hand item; its weapon view moves to the main-hand socket expected by the
 two-handed animations. Returning to one-handed grip moves the view back and
 restores the paired item.
 
+Offhand two-handed presentation leaves sheathed weapon placement to Visible
+Sheathed Gear. Returning the view to its original hand waits until it is drawn
+again when another mod owns its sheathed socket, including after disabling
+Versatile Weapons while sheathed.
+
+With Visible Sheathed Gear installed, KeepTwoHandedWeaponsOnBack defaults to
+true. Native two-handed swords, axes, hammers, and spears use back sockets in
+either grip. Two distinct equipped greatweapons in one-handed grip use separate
+sockets, spaced 0.22 meters apart with a -3 degree opposing-angle setting.
+A single greatweapon retains VSG's normal back position. Adjust the spacing and
+angle to fit your weapons and armor; model clearance needs checking in-game.
+VSG still controls visibility, per-weapon adjustments, and draw restoration.
+Its quick-slot reserve selection rules remain in effect; this does not add
+extra reserve channels or arrange every reserve weapon into a paired layout.
+
 After a grip change, new attacks and blocks wait briefly for the selected
 grip's equip animation to reach its stable idle or movement state. This prevents
 an interrupted equip from leaving a weapon off-screen between attacks. A
@@ -55,11 +70,12 @@ spears or other polearms. Daggers, rods, staves, tools, bows, and other ranged
 weapons retain their normal equipment and animation behavior, but any one-slot
 member of those categories can remain active beside a supported greatweapon.
 
-In first person, native one-handed swords, maces, and axes receive separate
-adjustable Y-position corrections while held with both hands. Swords default to
-0.02 meters, while maces and axes default to -0.35 meters to bring short handles closer
-to the support hand. Setting any value to 0 disables that family's correction.
-The original position returns in every other grip and perspective.
+Native one-handed swords, maces, and axes receive separate adjustable local
+Y-position corrections while held with both hands, with independent first-person
+and third-person settings. Both perspectives default to 0.02 meters for swords
+and -0.35 meters for maces and axes. Setting a value to 0 disables that family's
+correction in that perspective. Other grips retain the original position.
+Third-person defaults are starting values; visual fit depends on the weapon.
 
 Damage and proficiency
 
@@ -126,9 +142,19 @@ OneHandedSwordPositionY = 0.02
 OneHandedMacePositionY = -0.35
 OneHandedAxePositionY = -0.35
 
+Advanced Third-Person Alignment
+OneHandedSwordPositionY = 0.02
+OneHandedMacePositionY = -0.35
+OneHandedAxePositionY = -0.35
+
 Reverse Hands Compatibility
 TwoHandedGripUsesNormalHands = true
 SingleSpellUsesNormalHands = true
+
+Visible Sheathed Gear Compatibility
+KeepTwoHandedWeaponsOnBack = true
+PairedGreatweaponSpacing = 0.22
+PairedGreatweaponAngle = -3 (range: -15 to 45 degrees; negative reverses the tilt)
 
 Diagnostics
 Enabled = false
@@ -137,7 +163,7 @@ ShowGrailFloatingTextDiagnostics = true
 
 Import Previous Settings is always the final FoA Mod Manager section.
 
-These compatibility settings act only when the game's Reverse Hands option is
+The Reverse Hands compatibility settings act only when the game's option is
 enabled. By default, normal hand input is restored when a two-handed grip stows
 its paired spell and whenever exactly one spell is equipped. Two-spell loadouts
 can still use the game's reversed input. Disable either exception to retain the
@@ -154,6 +180,12 @@ Requirements
 - [BepInEx 5](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description) for the Mono build.
 
 Compatibility
+
+Visible Sheathed Gear is optional. The back-placement integration targets VSG
+1.0.0 and requires its socket API. If that API changes, VW logs a warning and
+leaves placement to VSG. Toggle KeepTwoHandedWeaponsOnBack off to use VSG's own
+grip-dependent placement; spacing, angle, and enable changes refresh sheathed
+gear without requiring a redraw. VSG's visibility filters still take priority.
 
 Remove or disable Dual Two-Handed and KS Dual Two-Handed Addon before using
 Versatile Weapons. This standalone mod replaces that pair's equipment and

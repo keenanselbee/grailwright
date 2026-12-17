@@ -1,4 +1,4 @@
-[center][url=https://www.nexusmods.com/profile/keenanselbee/mods?gameId=5886&sortBy=downloads][img width=400,height=400]https://staticdelivery.nexusmods.com/mods/1704/images/27633/27633-1785657285-397105425.png[/img][/url][/center]
+[center][url=https://keenanselbee.com/grailwright/][img width=400,height=400]https://staticdelivery.nexusmods.com/mods/1704/images/27633/27633-1785657285-397105425.png[/img][/url][/center]
 [center][color=#C94A4A][size=6]Versatile Weapons - Dynamic Grip[/size][/color]
 [i]Change your grip. Turn strength into versatility. Adapt to whatever the fight demands.[/i][/center]
 
@@ -138,9 +138,9 @@ BepInEx/config/ks.tgfoa.versatile-weapons.cfg[/code]
 
 [b]RememberGripPerLoadout = true[/b] restores each loadout's last manually selected grip only while its exact weapon, paired item, and owning hand remain unchanged. Native and Glorious UI weapon loadouts are tracked independently.
 
-[b]5. Advanced First-Person Alignment[/b]
+[b]5. Advanced First-Person and Third-Person Alignment[/b]
 
-[b]OneHandedSwordPositionY = 0.02[/b], [b]OneHandedMacePositionY = -0.35[/b], and [b]OneHandedAxePositionY = -0.35[/b] separately adjust those native one-handed weapon families along their local Y axes while used with both hands in first person. Set any value to 0 to disable that family's correction. Third person and every other grip or weapon family remain unchanged.
+[b]OneHandedSwordPositionY = 0.02[/b], [b]OneHandedMacePositionY = -0.35[/b], and [b]OneHandedAxePositionY = -0.35[/b] appear in separate [b]Advanced First-Person Alignment[/b] and [b]Advanced Third-Person Alignment[/b] sections. Each section independently adjusts those native one-handed weapon families along their local Y axes while used with both hands, with the same defaults in both perspectives. Set any value to 0 to disable that family's correction in that perspective. Third-person defaults are starting values; visual fit depends on the weapon. Other grips and weapon families retain their normal alignment.
 
 [b]Diagnostics[/b] contains a separate [b]Enabled[/b] toggle for detailed grip, pairing, visibility, animator, input, and recovery logging. [b]StrengthTestMode = Actual[/b] can temporarily simulate [b]WeaponRequirement[/b] or [b]FullPotency[/b] for native two-handed weapons used in one hand without changing character Strength or save data. [b]ShowGrailFloatingTextDiagnostics = true[/b] is the subordinate switch for every VW System message, including completed grip changes, recognition, blocked-transition, pairing, and recovery summaries. It remains inactive while Diagnostics is disabled.
 
@@ -152,6 +152,12 @@ BepInEx/config/ks.tgfoa.versatile-weapons.cfg[/code]
 [/list]
 
 Both settings are exceptions beneath the game's own [b]Reverse Hands[/b] option. They do nothing when that vanilla option is disabled, and either exception can be disabled independently.
+
+[b]Visible Sheathed Gear Compatibility[/b]
+
+With [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/255]VSG - Visible Sheathed Gear[/url] installed, [b]KeepTwoHandedWeaponsOnBack = true[/b] keeps native two-handed swords, axes, hammers, and spears on the back in either grip. Two equipped greatweapons in one-handed grip use independent sockets with [b]PairedGreatweaponSpacing = 0.22[/b] meters and [b]PairedGreatweaponAngle = -3[/b] degrees per weapon. The angle ranges from -15 to 45 degrees; negative values reverse the tilt. Adjust these to suit your weapons and armor. A single greatweapon keeps VSG's normal back position.
+
+VSG still controls visibility, weapon adjustments, and draw restoration. Its reserve selection rules remain in effect; the paired layout applies to the two equipped greatweapons. Disable the back-placement setting to restore VSG's normal grip-dependent placement.
 
 [line]
 
@@ -201,6 +207,7 @@ This plugin uses the game's managed Mono assemblies. It is not compatible with t
 
 [list]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/59]Dual Two-Handed[/url] is incompatible.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/255]VSG - Visible Sheathed Gear[/url]: Native greatweapons stay on your back in either grip. Dual greatweapons use separate back positions with adjustable spacing and angle, while VSG retains control of visibility and weapon offsets.[/*]
 [/list]
 
 VersatileWeaponsApi v2 exposes suppressed-hand state, current two-handed grip state, and effective One-Handed or Two-Handed proficiency. Compatible mods can follow the active grip without duplicating equipment or animation inference.

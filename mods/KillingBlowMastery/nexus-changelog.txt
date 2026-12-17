@@ -1,12 +1,4 @@
-TargetVersion=2.0.7
-BaselineVersion=2.0.2
-
-Made finisher progress follow the hero's authoritative live animation when duplicate or stale native listeners remain fixed at zero, while retaining bounded target-confirmed completion and cancellation fallbacks.
-
-Added a standalone corpse-quality calculation using the same tier, kill-XP, maximum-health, threat-class, and bounded relative-level inputs as Steel and Bone. Execution-visual API v2 now exposes both execution state and corpse quality as one required contract, allowing presentation mods to preview Meager, Worthy, Potent, and Prime results without Steel and Bone.
-
-Made Killing Blow Mastery the authoritative source for player and hero-owned summon killing blows, including corpse quality and exact target identity. Its included calculation now works identically with or without Steel and Bone, while the focused killing-blow API lets optional presentation mods consume the final result.
-
-Fixed finisher sounds competing for FMOD's SFX-bus lock. They now reuse an available mixer group or safely borrow an existing lock so other Grailwright sounds cannot silence them.
-
-ConfigSchemaVersion 19 remains unchanged.
+TargetVersion=2.0.9
+BaselineVersion=2.0.7
+Fixed silent finisher sounds when the game disables Unity audio by loading and validating reward WAVs directly through FMOD.
+Reward sound loading now waits for the game's initialized audio runtime and listener, pauses while audio is unavailable, and cancels during shutdown. Cached playback also checks readiness.

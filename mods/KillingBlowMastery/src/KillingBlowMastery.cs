@@ -14,13 +14,12 @@ using BepInEx.Logging;
 using FMODUnity;
 using HarmonyLib;
 using UnityEngine;
-using UnityEngine.Networking;
 
 [assembly: AssemblyTitle("Killing Blow Mastery")]
 [assembly: AssemblyProduct("Killing Blow Mastery")]
-[assembly: AssemblyVersion("2.0.7.0")]
-[assembly: AssemblyFileVersion("2.0.7.0")]
-[assembly: AssemblyInformationalVersion("2.0.7")]
+[assembly: AssemblyVersion("2.0.9.0")]
+[assembly: AssemblyFileVersion("2.0.9.0")]
+[assembly: AssemblyInformationalVersion("2.0.9")]
 
 namespace KillingBlowMastery
 {
@@ -147,7 +146,7 @@ namespace KillingBlowMastery
     {
         public const string PluginGuid = "ks.tgfoa.killing-blow-mastery";
         public const string PluginName = "Killing Blow Mastery";
-        public const string PluginVersion = "2.0.7";
+        public const string PluginVersion = "2.0.9";
 
         private const string GrailFloatingTextPluginGuid = "ks.tgfoa.grail-floating-text";
         private const string GrailFloatingTextApiTypeName = "GrailFloatingText.NotificationApi";
@@ -346,6 +345,7 @@ namespace KillingBlowMastery
         private readonly Dictionary<string, Queue<string>> _recentRewardSoundPathsByPool = new Dictionary<string, Queue<string>>(StringComparer.OrdinalIgnoreCase);
         private readonly System.Random _random = new System.Random();
         private bool _rewardSoundLoadStarted;
+        private bool _rewardAudioStopping;
         private bool _grailFloatingTextBridgeResolved;
         private bool _grailFloatingTextSupportsSpecificWeaponIcons;
         private bool _grailFloatingTextUnavailableLogged;
@@ -418,6 +418,7 @@ namespace KillingBlowMastery
 
         private void OnDestroy()
         {
+            _rewardAudioStopping = true;
             _activeExecutionFinisher = null;
             _activeNativeFinisherDiagnostic = null;
             _executionReadyTarget = null;
@@ -5228,14 +5229,12 @@ namespace KillingBlowMastery
         private sealed class RewardSoundClip
         {
             public string Path;
-            public AudioClip Clip;
         }
 
         private sealed class RewardSoundSelection
         {
             public string PoolName;
             public string Path;
-            public AudioClip Clip;
         }
 
         private sealed class KillingBlowDeathState
@@ -5289,6 +5288,11 @@ namespace KillingBlowMastery
                 return;
             }
 
+            if (!IsRewardAudioReady())
+            {
+                return;
+            }
+
             float cooldown = Math.Max(0.0f, _rewardSoundCooldownSeconds.Value);
             if (cooldown > 0.0f && Time.unscaledTime - _lastRewardSoundTime < cooldown)
             {
@@ -5298,7 +5302,7 @@ namespace KillingBlowMastery
             EnsureRewardSoundLoadStarted();
             RewardSoundSelection selection = PickRewardSound(GetRewardSoundPools(soundMode, proficiency, item, damage, target));
 
-            if (selection == null || selection.Clip == null)
+            if (selection == null)
             {
                 LogDiagnostic("No reward sound was loaded for FinisherSoundMode=" + soundMode + ".");
                 return;
@@ -5327,19 +5331,9 @@ namespace KillingBlowMastery
             try
             {
                 FMOD.Sound sound;
-                if (!_fmodSoundsByPath.TryGetValue(selection.Path, out sound))
+                if (!TryGetFmodRewardSound(selection.Path, out sound))
                 {
-                    FMOD.RESULT createResult = RuntimeManager.CoreSystem.createSound(
-                        selection.Path,
-                        FMOD.MODE.DEFAULT | FMOD.MODE._2D | FMOD.MODE.CREATESAMPLE,
-                        out sound);
-                    if (createResult != FMOD.RESULT.OK)
-                    {
-                        Log.LogWarning("FMOD createSound failed for " + selection.Path + ": " + createResult + ".");
-                        return false;
-                    }
-
-                    _fmodSoundsByPath[selection.Path] = sound;
+                    return false;
                 }
 
                 FMOD.ChannelGroup channelGroup;
@@ -5385,6 +5379,62 @@ namespace KillingBlowMastery
             }
         }
 
+        private bool TryGetFmodRewardSound(string path, out FMOD.Sound sound)
+        {
+            sound = default(FMOD.Sound);
+            if (!IsRewardAudioReady())
+            {
+                return false;
+            }
+
+            if (_fmodSoundsByPath.TryGetValue(path, out sound))
+            {
+                return true;
+            }
+
+            sound = default(FMOD.Sound);
+            bool retained = false;
+            try
+            {
+                FMOD.RESULT createResult = RuntimeManager.CoreSystem.createSound(
+                    path,
+                    FMOD.MODE.DEFAULT | FMOD.MODE._2D | FMOD.MODE.CREATESAMPLE,
+                    out sound);
+                if (createResult != FMOD.RESULT.OK || !sound.hasHandle())
+                {
+                    Log.LogWarning("FMOD createSound failed for " + path + ": " + createResult + ".");
+                    return false;
+                }
+
+                // The game disables Unity audio. Validate with the decoder that
+                // actually plays the file, without requiring a Unity AudioClip.
+                uint length;
+                FMOD.RESULT lengthResult = sound.getLength(out length, FMOD.TIMEUNIT.PCM);
+                if (lengthResult != FMOD.RESULT.OK || length == 0)
+                {
+                    Log.LogWarning("FMOD could not read nonempty reward audio from " + path + ": " + lengthResult + ".");
+                    return false;
+                }
+
+                _fmodSoundsByPath[path] = sound;
+                retained = true;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log.LogWarning("Could not load reward sound from " + path + ": " + ex.GetBaseException().Message);
+                return false;
+            }
+            finally
+            {
+                if (!retained && sound.hasHandle())
+                {
+                    sound.release();
+                    sound = default(FMOD.Sound);
+                }
+            }
+        }
+
         private void ReleaseFmodRewardSounds()
         {
             foreach (KeyValuePair<string, FMOD.Sound> pair in _fmodSoundsByPath)
@@ -5399,12 +5449,19 @@ namespace KillingBlowMastery
             }
 
             _fmodSoundsByPath.Clear();
+            _rewardSoundClipsByPool.Clear();
             ReleaseRewardSfxBus();
         }
 
         private bool TryGetRewardSfxChannelGroup(
             out FMOD.ChannelGroup channelGroup)
         {
+            channelGroup = default(FMOD.ChannelGroup);
+            if (!IsRewardAudioReady())
+            {
+                return false;
+            }
+
             if (_rewardSfxChannelGroup.hasHandle())
             {
                 channelGroup = _rewardSfxChannelGroup;
@@ -5614,50 +5671,66 @@ namespace KillingBlowMastery
             return "";
         }
 
+        private bool IsRewardAudioReady()
+        {
+            // These probes do not create RuntimeManager. CoreSystem/StudioSystem
+            // would initialize it before the game has registered its first listener.
+            return !_rewardAudioStopping
+                && RuntimeManager.IsInitialized
+                && StudioListener.ListenerCount > 0;
+        }
+
         private IEnumerator LoadRewardSounds(RewardSoundFile[] files)
         {
             LogDiagnostic("Loading " + files.Length.ToString(CultureInfo.InvariantCulture) + " reward sound file(s).");
 
+            bool reportedWaiting = false;
             for (int i = 0; i < files.Length; i++)
             {
-                yield return StartCoroutine(LoadRewardSound(files[i]));
+                while (!IsRewardAudioReady())
+                {
+                    if (_rewardAudioStopping)
+                    {
+                        yield break;
+                    }
+                    if (!reportedWaiting)
+                    {
+                        LogDiagnostic("Waiting for the game's initialized FMOD runtime and audio listener before loading reward sounds.");
+                        reportedWaiting = true;
+                    }
+                    yield return null;
+                }
+
+                if (reportedWaiting)
+                {
+                    LogDiagnostic("FMOD runtime and audio listener ready; resuming reward sound loading.");
+                    reportedWaiting = false;
+                }
+                LoadRewardSound(files[i]);
+                yield return null;
             }
 
             LogDiagnostic("Loaded " + CountRewardSoundClips().ToString(CultureInfo.InvariantCulture) +
                 " reward sound clip(s) across " + _rewardSoundClipsByPool.Count.ToString(CultureInfo.InvariantCulture) + " pool(s).");
         }
 
-        private IEnumerator LoadRewardSound(RewardSoundFile file)
+        private void LoadRewardSound(RewardSoundFile file)
         {
-            string uri = new Uri(file.Path).AbsoluteUri;
-            using (UnityWebRequest request = UnityWebRequestMultimedia.GetAudioClip(uri, AudioType.WAV))
+            FMOD.Sound sound;
+            if (!TryGetFmodRewardSound(file.Path, out sound))
             {
-                yield return request.SendWebRequest();
-
-                if (request.result != UnityWebRequest.Result.Success)
-                {
-                    Log.LogWarning("Could not load reward sound from " + file.Path + ": " + request.error);
-                    yield break;
-                }
-
-                AudioClip clip = DownloadHandlerAudioClip.GetContent(request);
-                if (clip == null)
-                {
-                    Log.LogWarning("Could not load reward sound from " + file.Path + ": no audio clip was returned.");
-                    yield break;
-                }
-
-                clip.name = Path.GetFileName(file.Path);
-                List<RewardSoundClip> clips;
-                if (!_rewardSoundClipsByPool.TryGetValue(file.PoolName, out clips))
-                {
-                    clips = new List<RewardSoundClip>();
-                    _rewardSoundClipsByPool[file.PoolName] = clips;
-                }
-
-                clips.Add(new RewardSoundClip { Path = file.Path, Clip = clip });
-                LogDiagnostic("Loaded reward sound " + clip.name + " into pool " + file.PoolName + ".");
+                return;
             }
+
+            List<RewardSoundClip> clips;
+            if (!_rewardSoundClipsByPool.TryGetValue(file.PoolName, out clips))
+            {
+                clips = new List<RewardSoundClip>();
+                _rewardSoundClipsByPool[file.PoolName] = clips;
+            }
+
+            clips.Add(new RewardSoundClip { Path = file.Path });
+            LogDiagnostic("Loaded reward sound " + Path.GetFileName(file.Path) + " into pool " + file.PoolName + ".");
         }
 
         private int CountRewardSoundClips()
@@ -5682,8 +5755,7 @@ namespace KillingBlowMastery
                     return new RewardSoundSelection
                     {
                         PoolName = poolNames[i],
-                        Path = selected.Path,
-                        Clip = selected.Clip
+                        Path = selected.Path
                     };
                 }
             }

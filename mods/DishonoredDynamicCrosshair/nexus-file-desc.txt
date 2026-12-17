@@ -1,1 +1,1 @@
-Dynamic, hot-reloading PNG crosshairs for weapon states, target hostility, crouching, and optional Blood Magic or Steel and Bone feedback.
+Dynamic crosshairs that respond to your weapons, targets, stealth, and interactions, with integrated combat and magic feedback.

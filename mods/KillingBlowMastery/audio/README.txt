@@ -11,6 +11,10 @@ non_corporeal1.wav ... non_corporeal5.wav
 magic_blood1.wav ... magic_blood5.wav
 goat.wav for FinisherSoundMode = GoatTest
 
+WAVs are decoded and checked directly by FMOD, so finisher sounds work when
+the game disables Unity audio. Valid sounds are cached until the plugin
+unloads and play through the game's SFX mixer group.
+
 Bloodless target variants append _dry before .wav after the slot number:
 
 one_handed_blade1_dry.wav ... one_handed_blade5_dry.wav

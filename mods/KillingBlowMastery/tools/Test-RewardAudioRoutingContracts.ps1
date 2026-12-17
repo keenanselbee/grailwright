@@ -35,4 +35,8 @@ if ($source.IndexOf('sfxBus.getChannelGroup(', [StringComparison]::Ordinal) -gt
     throw 'Reward audio must reuse an available SFX group before attempting to lock the bus.'
 }
 
-Write-Output 'Killing Blow Mastery reward audio routing contracts passed.'
+if ($source -notmatch '(?s)private void OnDestroy\(\)\s*\{\s*_rewardAudioStopping = true;.*?ReleaseFmodRewardSounds\(\);') {
+    throw 'Shutdown must cancel pending audio work before releasing native sounds.'
+}
+
+Write-Output 'Killing Blow Mastery reward audio routing and shutdown contracts passed.'

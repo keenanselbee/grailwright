@@ -1,7 +1,7 @@
 Dishonored Dynamic Crosshair
 ============================
 
-Version 3.7.4
+Version 3.7.6
 Platforms: Windows and Linux through Proton.
 
 Configurable PNG reticles for Tainted Grail: The Fall of Avalon.
@@ -10,7 +10,7 @@ Plugin identity:
   Name: Dishonored Dynamic Crosshair
   DLL: DishonoredDynamicCrosshair.dll
   GUID: ks.tgfoa.dishonored-dynamic-crosshair
-  Version: 3.7.4
+  Version: 3.7.6
 
 Required game version:
   Tainted Grail: The Fall of Avalon v1.25 / Patch 1.25
@@ -71,8 +71,9 @@ Deployment files:
 Configuration is generated after the game starts:
   BepInEx\config\ks.tgfoa.dishonored-dynamic-crosshair.cfg
 
-Version 3.7.4 uses ConfigSchemaVersion 21 because quality visuals now share
-one size curve and KillingBlowSizeMultiplier defaults to 1x over that curve.
+Version 3.7.5 uses ConfigSchemaVersion 22 because KillingBlowSizeMultiplier
+now defaults to 1.2x over the shared quality curve. Untouched old defaults
+receive the larger size; compatible customized values remain preserved.
 On first launch from an older schema, the previous config is backed up beside
 the active config as a dated .bak file and fresh defaults are generated.
 Reticle PNG paths, sizes, scales, colors, opacities, size mode, Blood Magic
@@ -210,7 +211,9 @@ dot becomes the eye's pupil even when ShowCenterDot is false. The pupil uses
 the same context-independent size and follows the eye's color, opacity, and
 vertical offset. Direct
 nonlethal hitmarker.png feedback covers the ordinary dot, while the complete
-eye and pupil remain underneath every hit-marker layer. Dot and eye assets hot
+eye and pupil remain underneath ordinary hit-marker layers. Killing Blow Mastery
+markers and execution previews temporarily hide the center dot, eye, and pupil.
+They return when the killing-blow presentation ends. Dot and eye assets hot
 reload with the other PNGs.
 
 Interaction Icons
@@ -448,9 +451,10 @@ BowScale, MagicScale, BloodMagicScale, and corpse-quality scaling.
 DamageOverTimeSizeMultiplier replaces that size for Bleed, Poison, Burn, and
 Breath tick markers and defaults to 1.1x ReticleSizePixels.
 KillingBlowSizeMultiplier replaces both normal and damage-over-time sizing for
-the complete killing-blow marker composition and defaults to 1x over the shared
-corpse-quality size. Execution previews use that same size; the impact animation
-stays within the configured maximum quality scale.
+the complete killing-blow marker composition and defaults to 1.2x over the shared
+corpse-quality size. Execution previews use that same size, giving a 96-192px
+range at default settings at the 1440p reference resolution. The impact animation
+stays within that configured size.
 DurationMultiplier defaults to 1x Steel and Bone's reported duration for its
 hits or Dishonored's built-in duration for KBM-only killing blows. The marker
 snaps into place, settles quickly, and fades during its final quarter.

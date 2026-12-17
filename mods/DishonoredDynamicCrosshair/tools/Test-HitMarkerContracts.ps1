@@ -19,7 +19,7 @@ $steelSource = Get-Content -Raw -LiteralPath (Join-Path $repoRoot "mods\SteelAnd
 $bloodMagicSource = Get-Content -Raw -LiteralPath (Join-Path $repoRoot "mods\BloodMagicExpansion\src\BloodMagicExpansion.cs")
 $readme = Get-Content -Raw -LiteralPath (Join-Path $modRoot "README.txt")
 
-Assert-Contract ($source.Contains('ConfigSchemaVersion = 21')) "Config schema is not 21."
+Assert-Contract ($source.Contains('ConfigSchemaVersion = 22')) "Config schema is not 22."
 Assert-Contract ($source.Contains('ConfigRecoveryBaselineSchema = 3')) "Config recovery baseline moved from 3."
 Assert-Contract ($source.Contains('"custom_reticle.png"')) "The shared General and neutral reticle asset is missing."
 Assert-Contract ([regex]::IsMatch($source, 'ReticleContext\.Bow,\s*"Bow",\s*"custom_reticle\.png",\s*0\.9f\);')) "Bow does not default to the shared reticle at 0.9x."
@@ -33,7 +33,7 @@ Assert-Contract ([regex]::IsMatch($source, '"ShowCenterDot",\s*true,')) "The cen
 Assert-Contract ($source.Contains('[BepInDependency("ks.tgfoa.steel-and-bone", BepInDependency.DependencyFlags.SoftDependency)]')) "Steel and Bone is not a soft dependency."
 Assert-Contract ($source.Contains('"SizeMultiplier",') -and $source.Contains('1.15f,')) "The 1.15x default hit-marker size is missing."
 Assert-Contract ($source.Contains('"DamageOverTimeSizeMultiplier",') -and $source.Contains('1.1f,')) "The 1.1x default DoT hit-marker size is missing."
-Assert-Contract ([regex]::IsMatch($source, '"KillingBlowSizeMultiplier",\s*1f,')) "Killing blows do not default to the common quality size."
+Assert-Contract ([regex]::IsMatch($source, '"KillingBlowSizeMultiplier",\s*1\.2f,')) "Killing blows do not default to 1.2x the shared quality size."
 Assert-Contract ($source.Contains('GetQualityVisualScale(_executionPreviewQuality01)') -and $source.Contains('GetQualityVisualScale(_activeKillingBlowQuality01)')) "Execution and kill sizes do not use the quality curve."
 Assert-Contract ($source.Contains('feedback.Quality01 = killingBlow.Quality01;') -and $source.Contains('ReadApiSnapshotFloat(snapshot, "Quality01", 0f)')) "Quality is lost during killing-blow event correlation."
 Assert-Contract ($source.Contains('Color color = _reticleImage == null ? Color.white : _reticleImage.color;')) "The awareness eye does not inherit reticle color."

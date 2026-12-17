@@ -1,6 +1,6 @@
 Killing Blow Mastery
 
-Version 2.0.7
+Version 2.0.9
 
 Platforms: Windows and Linux through Proton.
 
@@ -208,6 +208,12 @@ sound modes. Zero disables distance fade. The default 1 uses the full 0m = 100%,
 FMOD reward sounds are routed through the game's SFX bus, so both the game
 Master and SFX volume or mute controls apply. If that bus is unavailable, the
 mod safely skips the sound and logs the failure when Diagnostics is enabled.
+Reward WAVs are loaded and validated directly by FMOD, allowing them to play
+when the game disables Unity audio.
+Loading waits for the game's FMOD runtime and an audio listener, then processes
+one file per frame. Sounds wait during audio startup and are skipped while the
+audio runtime or listener is unavailable. Diagnostics reports the loading wait
+and when loading resumes.
 
 The mod looks for numbered WAV files beside KillingBlowMastery.dll or inside an
 audio folder beside it. It loads only files that exist, with up to five files per

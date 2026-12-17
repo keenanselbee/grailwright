@@ -1,3 +1,13 @@
+Version 2.0.9
+Deferred reward sound loading until the game's FMOD runtime and audio listener
+are ready, preventing KBM from initializing audio before a listener exists.
+Guarded cached playback during audio unavailability and canceled pending loads
+during shutdown.
+
+Version 2.0.8
+Fixed silent finisher sounds when the game disables Unity audio by loading
+and validating reward WAVs directly through FMOD before adding them to pools.
+
 Version 2.0.7
 Made finisher audio cooperate with every Grailwright custom-audio mod by
 reusing an available SFX channel group before requesting a bus lock and by

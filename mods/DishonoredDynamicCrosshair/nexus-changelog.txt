@@ -1,10 +1,4 @@
-TargetVersion=3.7.4
-BaselineVersion=3.7.3
+TargetVersion=3.7.6
+BaselineVersion=3.7.5
 
-Standardized BME, Soul and Service, Killing Blow, and execution-preview size on the same corpse-quality curve. Default maximum is now 160px at the 1440p reference resolution instead of 176px. The sneak eye and pupil inherit the base reticle color, including enemy red.
-
-Expanded execution feedback around Killing Blow Mastery's authoritative live finisher state and corpse-quality results. The Execute preview now remains visible until the finisher reaches its existing dark-red handoff point, with bounded completion and cancellation fallbacks so stale native callbacks cannot leave it stuck onscreen.
-
-Separated optional combat feedback by ownership: Killing Blow Mastery supplies player and hero-owned summon killing blows, exact target identity, and corpse quality, while Steel and Bone supplies resolved hit effectiveness and precision details. Dishonored combines exact matching results into one marker regardless of event order, including late Steel and Bone results that arrive after the red handoff. KBM-only installs retain a neutral dark-red killing-blow marker, and Steel-and-Bone-only installs retain ordinary hit markers.
-
-Requires Killing Blow Mastery's execution-visual API v2 and killing-blow API v1 plus Steel and Bone hit-feedback API v8. ConfigSchemaVersion 21 resets the Killing Blow size multiplier to 1x because it now multiplies the shared corpse-quality curve.
+The center dot, stealth eye, and pupil now hide during Killing Blow Mastery markers and execution previews, then return when those visuals end.

@@ -1,4 +1,4 @@
-[center][url=https://www.nexusmods.com/profile/keenanselbee/mods?gameId=5886&sortBy=downloads][img width=400,height=400]https://staticdelivery.nexusmods.com/mods/1704/images/27633/27633-1785657285-397105425.png[/img][/url][/center]
+[center][url=https://keenanselbee.com/grailwright/][img width=400,height=400]https://staticdelivery.nexusmods.com/mods/1704/images/27633/27633-1785657285-397105425.png[/img][/url][/center]
 [center][color=#C94A4A][size=6]Dishonored Dynamic Crosshair[/size][/color]
 [i]Reactive PNG reticles for weapons, targets, stealth, interactions, blood magic, necromancy, and contextual hit feedback.[/i][/center]
 
@@ -69,7 +69,7 @@ Start the game once to generate:
 
 [b]Blood Magic[/b] has [b]Mode[/b], [b]RequireRelevantBloodSpell[/b], [b]BloodMagicQualityCrosshairsEnabled[/b], [b]UseCorpseQualityScale[/b], [b]MaximumQualityScale[/b], and [b]UsableCorpseColor[/b].
 
-[b]Hit Markers[/b] has [b]Enabled[/b], [b]KillingBlowOverlaysEnabled[/b], [b]SizeMultiplier[/b], [b]DamageOverTimeSizeMultiplier[/b], [b]KillingBlowSizeMultiplier[/b], [b]DurationMultiplier[/b], and [b]KillingBlowDurationMultiplier[/b]. Direct-hit frames default to 1.15x the general reticle size, damage-over-time frames default to 1.1x, and complete killing-blow compositions use the shared corpse-quality curve with a default 1x multiplier. Duration follows Steel and Bone's reported hit timing or Dishonored's built-in KBM-only timing. Killing blows last another 1.5x by default before their corpse tier applies 1.00x, 1.33x, 1.67x, or 2.00x from Meager through Prime. Ordinary hit markers remain independent of context scales; killing blows share the corpse-quality size curve.
+[b]Hit Markers[/b] has [b]Enabled[/b], [b]KillingBlowOverlaysEnabled[/b], [b]SizeMultiplier[/b], [b]DamageOverTimeSizeMultiplier[/b], [b]KillingBlowSizeMultiplier[/b], [b]DurationMultiplier[/b], and [b]KillingBlowDurationMultiplier[/b]. Direct-hit frames default to 1.15x the general reticle size, damage-over-time frames default to 1.1x, and complete killing-blow compositions and execution previews use the shared corpse-quality curve with a default 1.2x multiplier (96-192px at the 1440p reference resolution). Duration follows Steel and Bone's reported hit timing or Dishonored's built-in KBM-only timing. Killing blows last another 1.5x by default before their corpse tier applies 1.00x, 1.33x, 1.67x, or 2.00x from Meager through Prime. Ordinary hit markers remain independent of context scales; killing blows share the corpse-quality size curve.
 
 [b]Ambush Integrity[/b] has [b]BackstabReadyOverlayEnabled[/b] and [b]BackstabReadyColor[/b]. The overlay defaults to the killing-blow dark red #8C0003FF.
 
@@ -95,7 +95,7 @@ When [b]Enabled = false[/b], the custom reticle and background polling pause, an
 
 While crouched, the custom awareness eye replaces the ordinary dot. Frame 0 is a closed central line with long awareness lines outside the reticle. Frames 1 through 9 progressively open the eye while retracting those lines toward the center. Frame 10 is fully open with no outer lines. The eye stays small enough to fit within the Bow reticle while the complete indicator remains readable around every context.
 
-Frames 0 and 1 remain dotless. From frame 2 through frame 10, the shared dot becomes the eye's pupil even when [b]ShowCenterDot[/b] is disabled. It keeps the same context-independent size and follows the eye's color, opacity, and vertical offset. Direct nonlethal hit feedback covers the ordinary dot, while the complete stealth eye and pupil remain underneath every hit-marker layer so awareness is never replaced by damage feedback.
+Frames 0 and 1 remain dotless. From frame 2 through frame 10, the shared dot becomes the eye's pupil even when [b]ShowCenterDot[/b] is disabled. It keeps the same context-independent size and follows the eye's color, opacity, and vertical offset. Direct nonlethal hit feedback covers the ordinary dot, while the complete stealth eye and pupil remain underneath ordinary hit-marker layers. Killing Blow Mastery markers and execution previews temporarily hide the center dot, eye, and pupil; they return when the killing-blow presentation ends.
 
 The complete awareness indicator inherits the active crosshair's resolved opacity, including targeting, mounting, interaction, and backstab fading. [b]CrouchIndicatorOpacityMultiplier[/b] defaults to 1 for an exact match and can make the indicator proportionally fainter without disconnecting it from those dynamic states. Blood Magic corpse reticles and routine interaction icons hide the eye and pupil while their contextual presentation is active.
 

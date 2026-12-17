@@ -2,7 +2,7 @@
   "id": "KillingBlowMastery",
   "displayName": "Killing Blow Mastery",
   "packageName": "KillingBlowMastery",
-  "version": "2.0.7",
+  "version": "2.0.9",
   "pluginGuid": "ks.tgfoa.killing-blow-mastery",
   "dll": "KillingBlowMastery.dll",
   "sourceFiles": [
@@ -21,9 +21,6 @@
     "%GAME%/Fall of Avalon_Data/Managed/TG.Main.dll",
     "%GAME%/Fall of Avalon_Data/Managed/UnityEngine.CoreModule.dll",
     "%GAME%/Fall of Avalon_Data/Managed/UnityEngine.IMGUIModule.dll",
-    "%GAME%/Fall of Avalon_Data/Managed/UnityEngine.TextRenderingModule.dll",
-    "%GAME%/Fall of Avalon_Data/Managed/UnityEngine.AudioModule.dll",
-    "%GAME%/Fall of Avalon_Data/Managed/UnityEngine.UnityWebRequestModule.dll",
-    "%GAME%/Fall of Avalon_Data/Managed/UnityEngine.UnityWebRequestAudioModule.dll"
+    "%GAME%/Fall of Avalon_Data/Managed/UnityEngine.TextRenderingModule.dll"
   ]
 }

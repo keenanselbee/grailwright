@@ -15,8 +15,8 @@ using UnityEngine.UI;
 [assembly: AssemblyDescription("Context-aware custom reticles for Tainted Grail: The Fall of Avalon")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Dishonored Dynamic Crosshair")]
-[assembly: AssemblyVersion("3.7.4.0")]
-[assembly: AssemblyFileVersion("3.7.4.0")]
+[assembly: AssemblyVersion("3.7.6.0")]
+[assembly: AssemblyFileVersion("3.7.6.0")]
 
 namespace DishonoredDynamicCrosshair
 {
@@ -139,8 +139,8 @@ namespace DishonoredDynamicCrosshair
     {
         public const string PluginGuid = "ks.tgfoa.dishonored-dynamic-crosshair";
         public const string PluginName = "Dishonored Dynamic Crosshair";
-        public const string PluginVersion = "3.7.4";
-        private const int ConfigSchemaVersion = 21;
+        public const string PluginVersion = "3.7.6";
+        private const int ConfigSchemaVersion = 22;
         private const float ReferenceScreenHeight = 1440f;
 
         private const int CoreSectionOrder = 0;
@@ -624,7 +624,7 @@ namespace DishonoredDynamicCrosshair
                 "MaximumQualityScale",
                 2f,
                 ConfigUi(
-                    "Shared maximum quality multiplier for Blood Magic, Soul and Service, and Killing Blow visuals. With default scales and an 80px base, 2x reaches 160px at 1440p. Blocked and spent corpses stay at 1x.",
+                    "Shared maximum quality multiplier for Blood Magic, Soul and Service, and Killing Blow visuals. With an 80px base, 2x reaches 160px at 1440p before the Killing Blow Size Multiplier. Blocked and spent corpses stay at 1x.",
                     "Blood Magic", "Maximum Quality Scale", BloodMagicSectionOrder, 40,
                     new AcceptableValueRange<float>(0.1f, 5f)));
             _bloodMagicUsableCorpseColor = Config.Bind(
@@ -718,9 +718,9 @@ namespace DishonoredDynamicCrosshair
             _killingBlowSizeMultiplier = Config.Bind(
                 "Steel and Bone Hit Markers",
                 "KillingBlowSizeMultiplier",
-                1f,
+                1.2f,
                 ConfigUi(
-                    "Optional multiplier over the shared corpse-quality size for killing blows and execution previews. At 1x they match Blood Magic and Soul and Service at the same quality.",
+                    "Multiplier over the shared corpse-quality size for killing blows and execution previews. Defaults to 1.2x for 20% larger visuals at every quality. At 1x they match Blood Magic and Soul and Service at the same quality.",
                     "Hit Markers", "Killing Blow Size Multiplier", HitMarkersSectionOrder, 50,
                     new AcceptableValueRange<float>(0.5f, 3f)));
             _hitMarkerDurationMultiplier = Config.Bind(
@@ -3067,10 +3067,12 @@ namespace DishonoredDynamicCrosshair
             bool hitMarkerActive,
             bool qualityRitualActive)
         {
+            bool killingBlowPresentationActive = IsKillingBlowPresentationActive();
             bool stealthEyeVisible = ApplyStealthEyeVisual(
                 reticleColor.a,
                 context == ReticleContext.BloodMagic
-                    || _interactionPresentationActive);
+                    || _interactionPresentationActive
+                    || killingBlowPresentationActive);
             if (_dotImage == null
                 || _stealthEyeImage == null
                 || _stealthPupilImage == null)
@@ -3088,6 +3090,7 @@ namespace DishonoredDynamicCrosshair
                 && _showCenterDot.Value
                 && reticleVisible
                 && !qualityRitualActive
+                && !killingBlowPresentationActive
                 && !stealthEyeVisible
                 && !directHitMarkerVisible;
             _dotImage.sprite = dotAsset.Sprite;
@@ -3105,6 +3108,17 @@ namespace DishonoredDynamicCrosshair
             _stealthPupilImage.enabled = dotAsset.Sprite != null
                 && showStealthPupil
                 && _stealthPupilImage.color.a > 0f;
+        }
+
+        private bool IsKillingBlowPresentationActive()
+        {
+            if (_killingBlowOverlaysEnabled == null || !_killingBlowOverlaysEnabled.Value)
+            {
+                return false;
+            }
+
+            return (_executionPreviewActive && !_executionHandoffStarted)
+                || (IsHitMarkerActive() && _activeKillingBlowTier >= 1);
         }
 
         private void ApplySharedDotLayout(
@@ -6875,7 +6889,8 @@ namespace DishonoredDynamicCrosshair
             bool isVisible = ApplyStealthEyeVisual(
                 reticleOpacity,
                 _currentContext == ReticleContext.BloodMagic
-                    || _interactionPresentationActive);
+                    || _interactionPresentationActive
+                    || IsKillingBlowPresentationActive());
             if (wasVisible != isVisible
                 || previousFrame != _currentStealthEyeFrame)
             {

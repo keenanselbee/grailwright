@@ -107,6 +107,74 @@ namespace Grailwright.Shared
         internal string Value { get; private set; }
     }
 
+    // Opt-in owner policy: a saved named applied preset identifies a template,
+    // not a collection of deviations from the config file's fixed Bind defaults.
+    internal sealed class ConfigRecoveryAppliedPresetPolicy
+    {
+        internal ConfigRecoveryAppliedPresetPolicy(ConfigEntryBase selector, int minimumSchema,
+            Func<object, IDictionary<ConfigEntryBase, object>> resolveTemplate,
+            Action<bool> setImporting = null,
+            Func<string, int, object> resolveSelector = null)
+        {
+            Selector = selector;
+            MinimumSchema = minimumSchema;
+            ResolveTemplate = resolveTemplate;
+            SetImporting = setImporting;
+            ResolveSelector = resolveSelector;
+        }
+
+        internal ConfigEntryBase Selector { get; private set; }
+        internal int MinimumSchema { get; private set; }
+        internal Func<object, IDictionary<ConfigEntryBase, object>> ResolveTemplate { get; private set; }
+        internal Action<bool> SetImporting { get; private set; }
+        internal Func<string, int, object> ResolveSelector { get; private set; }
+
+        internal Dictionary<ConfigDefinition, object> Resolve(
+            Dictionary<ConfigDefinition, ConfigRecoveryStoredSetting> settings, int schema)
+        {
+            ConfigRecoveryStoredSetting stored;
+            if (Selector == null || ResolveTemplate == null) return null;
+            settings.TryGetValue(Selector.Definition, out stored);
+            object selected;
+            if (ResolveSelector != null)
+            {
+                // Validate the historical type/default metadata without using the parsed
+                // enum identity: its numeric meaning may have changed in this schema.
+                object ignoredValue;
+                ConfigRecoveryValueStatus status = ConfigPreviousSettingsRecovery.GetValueStatus(
+                    stored, Selector.SettingType, out ignoredValue);
+                bool compatible = status == ConfigRecoveryValueStatus.Customized
+                    || status == ConfigRecoveryValueStatus.UntouchedDefault;
+                // The owner's null-input fallback preserves individual edits as Custom.
+                // Keep its selector override so imports still suppress preset events.
+                selected = ResolveSelector(compatible ? stored.Value : null, schema);
+                if (selected == null || !Selector.SettingType.IsInstanceOfType(selected))
+                    throw new InvalidOperationException("Preset migration returned an invalid typed selector.");
+            }
+            else
+            {
+                if (schema < MinimumSchema || stored == null) return null;
+                ConfigRecoveryValueStatus status = ConfigPreviousSettingsRecovery.GetValueStatus(
+                    stored, Selector.SettingType, out selected);
+                if (status != ConfigRecoveryValueStatus.Customized
+                    && status != ConfigRecoveryValueStatus.UntouchedDefault) return null;
+            }
+            IDictionary<ConfigEntryBase, object> template = schema >= MinimumSchema
+                ? ResolveTemplate(selected) : null;
+            if (template == null && ResolveSelector == null) return null;
+            var values = new Dictionary<ConfigDefinition, object>();
+            if (template != null) foreach (var pair in template)
+            {
+                if (pair.Key == null || pair.Value == null
+                    || !pair.Key.SettingType.IsInstanceOfType(pair.Value))
+                    throw new InvalidOperationException("Applied preset recovery returned an invalid typed value.");
+                values.Add(pair.Key.Definition, pair.Value);
+            }
+            values[Selector.Definition] = selected;
+            return values;
+        }
+    }
+
     internal sealed class ConfigRecoveryCustomizationProfile
     {
         private readonly Dictionary<ConfigDefinition, ConfigRecoveryStoredSetting>
@@ -115,6 +183,12 @@ namespace Grailwright.Shared
         private readonly int _currentSchema;
         private readonly ConfigRecoveryKeepCurrentDefaultRule[] _rules;
         private readonly HashSet<ConfigDefinition> _permanentExclusions;
+        internal Dictionary<ConfigDefinition, object> AppliedPresetValues { get; private set; }
+
+        internal void ApplyPresetPolicy(ConfigRecoveryAppliedPresetPolicy policy)
+        {
+            AppliedPresetValues = policy == null ? null : policy.Resolve(_settings, _backupSchema);
+        }
 
         internal ConfigRecoveryCustomizationProfile(
             IDictionary<ConfigDefinition, ConfigRecoveryStoredSetting> settings,
@@ -151,6 +225,15 @@ namespace Grailwright.Shared
             previousValue = default(T);
             ConfigDefinition definition =
                 new ConfigDefinition(section, key);
+            object templateValue;
+            if (!ConfigPreviousSettingsRecovery.IsAlwaysExcluded(definition, _permanentExclusions)
+                && AppliedPresetValues != null && AppliedPresetValues.TryGetValue(definition, out templateValue))
+            {
+                // These are current authored values, not historical values subject to schema transition rules.
+                if (!(templateValue is T)) return false;
+                previousValue = (T)templateValue;
+                return true;
+            }
             ConfigRecoveryStoredSetting setting;
             object parsedValue;
             if (ConfigPreviousSettingsRecovery.IsAlwaysExcluded(
@@ -194,6 +277,7 @@ namespace Grailwright.Shared
         private ConfigEntry<string> _availableBackupSchemaEntry;
         private ConfigEntry<bool> _importPreviousSettingsNow;
         private bool _resettingAction;
+        private readonly ConfigRecoveryAppliedPresetPolicy _appliedPresetPolicy;
 
         private ConfigPreviousSettingsRecovery(
             ConfigFile config,
@@ -202,8 +286,10 @@ namespace Grailwright.Shared
             int currentSchema,
             int minimumSupportedBackupSchema,
             IEnumerable<ConfigRecoveryKeepCurrentDefaultRule> keepCurrentDefaultRules,
-            IEnumerable<ConfigDefinition> permanentExclusions)
+            IEnumerable<ConfigDefinition> permanentExclusions,
+            ConfigRecoveryAppliedPresetPolicy appliedPresetPolicy)
         {
+            _appliedPresetPolicy = appliedPresetPolicy;
             _config = config;
             _log = log;
             _pluginName = pluginName;
@@ -224,7 +310,8 @@ namespace Grailwright.Shared
             int currentSchema,
             int minimumSupportedBackupSchema,
             IEnumerable<ConfigRecoveryKeepCurrentDefaultRule> keepCurrentDefaultRules = null,
-            IEnumerable<ConfigDefinition> permanentExclusions = null)
+            IEnumerable<ConfigDefinition> permanentExclusions = null,
+            ConfigRecoveryAppliedPresetPolicy appliedPresetPolicy = null)
         {
             if (config == null
                 || log == null
@@ -243,7 +330,8 @@ namespace Grailwright.Shared
                     currentSchema,
                     minimumSupportedBackupSchema,
                     keepCurrentDefaultRules,
-                    permanentExclusions);
+                    permanentExclusions,
+                    appliedPresetPolicy);
             recovery.BindRecoveryTab(recovery.FindLatestSupportedBackup());
             return true;
         }
@@ -456,8 +544,10 @@ namespace Grailwright.Shared
 
             string preImportBackupPath = CreatePreImportBackup();
             List<AppliedChange> applied = new List<AppliedChange>();
+            bool importingPreset = summary.HasAppliedPreset && _appliedPresetPolicy.SetImporting != null;
             try
             {
+                if (importingPreset) _appliedPresetPolicy.SetImporting(true);
                 for (int i = 0; i < summary.Changes.Count; i++)
                 {
                     PendingChange change = summary.Changes[i];
@@ -492,6 +582,10 @@ namespace Grailwright.Shared
 
                 throw;
             }
+            finally
+            {
+                if (importingPreset) _appliedPresetPolicy.SetImporting(false);
+            }
 
             _log.LogInfo(
                 "Imported "
@@ -512,10 +606,16 @@ namespace Grailwright.Shared
         private ImportSummary BuildImportPlan(BackupConfig backup)
         {
             ImportSummary summary = new ImportSummary();
+            var profile = new ConfigRecoveryCustomizationProfile(backup.Settings, backup.Schema,
+                _currentSchema, _keepCurrentDefaultRules, _permanentExclusions);
+            profile.ApplyPresetPolicy(_appliedPresetPolicy);
+            Dictionary<ConfigDefinition, object> presetValues = profile.AppliedPresetValues;
+            summary.HasAppliedPreset = presetValues != null;
             foreach (ConfigRecoveryStoredSetting backupSetting
                 in backup.Settings.Values)
             {
                 ConfigDefinition definition = backupSetting.Definition;
+                if (presetValues != null && presetValues.ContainsKey(definition)) continue;
                 if (IsAlwaysExcluded(definition, _permanentExclusions))
                 {
                     summary.InternalOrAction++;
@@ -603,6 +703,18 @@ namespace Grailwright.Shared
                     new PendingChange(currentEntry, currentValue));
             }
 
+            if (presetValues != null)
+            {
+                foreach (var pair in presetValues)
+                {
+                    if (IsAlwaysExcluded(pair.Key, _permanentExclusions)) continue;
+                    ConfigEntryBase entry = _config[pair.Key];
+                    object value = entry.Description == null || entry.Description.AcceptableValues == null
+                        ? pair.Value : entry.Description.AcceptableValues.Clamp(pair.Value);
+                    if (!SerializedValuesEqual(entry.BoxedValue, value, entry.SettingType))
+                        summary.Changes.Add(new PendingChange(entry, value));
+                }
+            }
             return summary;
         }
 
@@ -996,6 +1108,7 @@ namespace Grailwright.Shared
 
         private sealed class ImportSummary
         {
+            internal bool HasAppliedPreset;
             internal readonly List<PendingChange> Changes =
                 new List<PendingChange>();
             internal int Clamped;

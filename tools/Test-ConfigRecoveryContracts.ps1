@@ -185,6 +185,181 @@ namespace Grailwright.Shared
                 + key + " = " + value + System.Environment.NewLine;
         }
 
+        public enum AppliedPresetFixture { Custom, Tempered, Hardened, Crucible }
+
+        private static void TestAppliedPresetRecovery(string scratchRoot)
+        {
+            foreach (string preset in new[] { "Tempered", "Hardened", "Crucible" })
+            {
+                TestAppliedPresetCase(scratchRoot, preset, 33, true, false);
+                TestAppliedPresetCase(scratchRoot, preset, 33, true, true);
+            }
+            TestAppliedPresetCase(scratchRoot, "Custom", 33, false, true);
+            TestAppliedPresetCase(scratchRoot, "Crucible", 30, false, false);
+            TestAppliedPresetCase(scratchRoot, "NotAPreset", 33, false, false);
+        }
+
+        private static void TestAppliedPresetCase(string scratchRoot, string oldSelector,
+            int oldSchema, bool expectTemplate, bool sameSelector)
+        {
+            string label = oldSelector + "-" + oldSchema + "-" + sameSelector;
+            string directory = System.IO.Path.Combine(scratchRoot, "applied-" + label);
+            System.IO.Directory.CreateDirectory(directory);
+            string path = System.IO.Path.Combine(directory, "preset.cfg");
+            var config = new BepInEx.Configuration.ConfigFile(path, true);
+            config.Bind("Core", "ConfigSchemaVersion", 34, "");
+            var selector = config.Bind("Difficulty", "Preset", AppliedPresetFixture.Hardened, "");
+            var weakspot = config.Bind("Preset Values", "Weakspot", 0.91f, "");
+            var shield = config.Bind("Preset Values", "Shield", 0.92f, "");
+            var potion = config.Bind("Preset Values", "PotionWindow", 91f, "");
+            var mana = config.Bind("Preset Values", "ManaRegen", 0.93f, "");
+            var introduced = config.Bind("Preset Values", "NewSetting", 94f, "");
+            var enabled = config.Bind("Core", "Enabled", true, "");
+            var difficultyEnabled = config.Bind("Difficulty", "Enabled", true, "");
+            var unrelated = config.Bind("Presentation", "Text", "current", "");
+            AppliedPresetFixture parsed;
+            bool validSelector = System.Enum.TryParse<AppliedPresetFixture>(oldSelector, out parsed);
+            selector.Value = sameSelector && validSelector ? parsed : AppliedPresetFixture.Custom;
+            string oldWeakspot = oldSelector == "Hardened" ? "0.20"
+                : oldSelector == "Tempered" ? "0.15" : "0.30";
+            string oldShield = oldSelector == "Hardened" ? "0.10" : "0.12";
+            string oldPotion = oldSelector == "Hardened" ? "10" : "15";
+            if (oldSelector == "Custom") { oldWeakspot = "0.37"; oldShield = "0.17"; oldPotion = "17"; }
+            string backup = path + ".pre-schema-" + oldSchema + "-20261012-000000.bak";
+            System.IO.File.WriteAllText(backup,
+                "[Core]\n" + Entry("Int32", oldSchema.ToString(), "ConfigSchemaVersion", oldSchema.ToString())
+                + Entry("Boolean", "true", "Enabled", "false")
+                + "\n[Difficulty]\n" + Entry("AppliedPresetFixture", "Hardened", "Preset", oldSelector)
+                + Entry("Boolean", "true", "Enabled", "false")
+                + "\n[Preset Values]\n"
+                // All historical files have fixed Hardened Bind comments, even for other named presets.
+                + Entry("Single", "0.20", "Weakspot", oldWeakspot)
+                + Entry("Single", "0.10", "Shield", oldShield)
+                + Entry("Single", "10", "PotionWindow", oldPotion)
+                + Entry("Single", "1", "ManaRegen", "0.73")
+                + "\n[Presentation]\n" + Entry("String", "old", "Text", "mine"));
+            bool importing = false;
+            int importStarts = 0, importEnds = 0, suppressedCallbacks = 0, unsafeCallbacks = 0;
+            var policy = new ConfigRecoveryAppliedPresetPolicy(selector, 31, delegate(object selected)
+            {
+                var value = (AppliedPresetFixture)selected;
+                if (value == AppliedPresetFixture.Custom || !System.Enum.IsDefined(typeof(AppliedPresetFixture), value))
+                    return null;
+                float tier = value == AppliedPresetFixture.Tempered ? 1f : value == AppliedPresetFixture.Hardened ? 2f : 3f;
+                return new System.Collections.Generic.Dictionary<BepInEx.Configuration.ConfigEntryBase, object>
+                {
+                    { weakspot, tier * 0.1f }, { shield, tier * 0.05f },
+                    { potion, tier * 4f }, { mana, 1f - tier * 0.1f },
+                    { introduced, tier * 2f }
+                };
+            }, delegate(bool active)
+            {
+                Assert(importing != active, label + ": repeated import guard transition.");
+                importing = active;
+                if (active) importStarts++; else importEnds++;
+            });
+            var rules = new[] { new ConfigRecoveryKeepCurrentDefaultRule(34,
+                "Preset Values", "ManaRegen", "Historical mana value must not override current semantics") };
+            var profile = ConfigPreviousSettingsRecovery.ReadCustomizationProfile(backup, oldSchema, 34, rules, null);
+            profile.ApplyPresetPolicy(policy);
+            Assert((profile.AppliedPresetValues != null) == expectTemplate, label + ": incorrect template eligibility.");
+            float recovered;
+            bool recoveredToggle;
+            AppliedPresetFixture recoveredSelector;
+            Assert(profile.TryGetCustomizedValue("Core", "Enabled", out recoveredToggle) && !recoveredToggle,
+                label + ": automatic recovery lost independent master disable.");
+            Assert(profile.TryGetCustomizedValue("Difficulty", "Enabled", out recoveredToggle) && !recoveredToggle,
+                label + ": automatic recovery lost independent difficulty disable.");
+            float tierExpected = parsed == AppliedPresetFixture.Tempered ? 1f : parsed == AppliedPresetFixture.Hardened ? 2f : 3f;
+            if (expectTemplate)
+            {
+                Assert(profile.TryGetCustomizedValue("Difficulty", "Preset", out recoveredSelector) && recoveredSelector == parsed,
+                    label + ": automatic recovery lost named selector, including unchanged Hardened default.");
+                Assert(profile.TryGetCustomizedValue("Preset Values", "Weakspot", out recovered) && recovered == tierExpected * 0.1f,
+                    label + ": automatic recovery restored historical weakspot instead of current template.");
+                Assert(profile.TryGetCustomizedValue("Preset Values", "Shield", out recovered) && recovered == tierExpected * 0.05f,
+                    label + ": automatic recovery restored historical passive shield instead of current template.");
+                Assert(profile.TryGetCustomizedValue("Preset Values", "PotionWindow", out recovered) && recovered == tierExpected * 4f,
+                    label + ": automatic recovery restored historical potion window instead of current template.");
+                Assert(profile.TryGetCustomizedValue("Preset Values", "ManaRegen", out recovered) && recovered == 1f - tierExpected * 0.1f,
+                    label + ": schema keep-current-default rule masked current template mana.");
+                Assert(profile.TryGetCustomizedValue("Preset Values", "NewSetting", out recovered) && recovered == tierExpected * 2f,
+                    label + ": current template omitted key absent from old backup.");
+                int wrongType;
+                Assert(!profile.TryGetCustomizedValue("Preset Values", "Weakspot", out wrongType),
+                    label + ": template automatic recovery ignored requested type.");
+                System.EventHandler onSettingChanged = delegate
+                {
+                    if (importing) { suppressedCallbacks++; return; }
+                    unsafeCallbacks++;
+                    selector.Value = AppliedPresetFixture.Custom;
+                };
+                weakspot.SettingChanged += onSettingChanged;
+                shield.SettingChanged += onSettingChanged;
+                potion.SettingChanged += onSettingChanged;
+                mana.SettingChanged += onSettingChanged;
+                introduced.SettingChanged += onSettingChanged;
+                selector.SettingChanged += onSettingChanged;
+            }
+            else
+            {
+                Assert(profile.TryGetCustomizedValue("Preset Values", "Weakspot", out recovered)
+                    && recovered == float.Parse(oldWeakspot, System.Globalization.CultureInfo.InvariantCulture),
+                    label + ": fallback lost genuine typed historical customization.");
+                Assert(!profile.TryGetCustomizedValue("Preset Values", "ManaRegen", out recovered),
+                    label + ": fallback bypassed historical schema safety rule.");
+                Assert(!profile.TryGetCustomizedValue("Preset Values", "NewSetting", out recovered),
+                    label + ": fallback invented absent setting.");
+            }
+            config.Save();
+            Assert(ConfigPreviousSettingsRecovery.Bind(config, new BepInEx.Logging.ManualLogSource(label),
+                label, 34, 14, rules, null, policy), label + ": manual recovery action did not bind.");
+            var action = config[new BepInEx.Configuration.ConfigDefinition(
+                ConfigPreviousSettingsRecovery.RecoverySection, ConfigPreviousSettingsRecovery.RecoveryKey)];
+            action.BoxedValue = true;
+            Assert(!(bool)action.BoxedValue, label + ": action did not reset.");
+            Assert(!enabled.Value && !difficultyEnabled.Value && unrelated.Value == "mine",
+                label + ": manual recovery lost independent disables or unrelated customization.");
+            if (expectTemplate)
+            {
+                Assert(selector.Value == parsed && weakspot.Value == tierExpected * 0.1f
+                    && shield.Value == tierExpected * 0.05f && potion.Value == tierExpected * 4f
+                    && mana.Value == 1f - tierExpected * 0.1f && introduced.Value == tierExpected * 2f,
+                    label + ": manual import did not apply complete current template and selector.");
+                Assert(importStarts == 1 && importEnds == 1 && !importing && suppressedCallbacks >= 5 && unsafeCallbacks == 0,
+                    label + ": manual batch failed to suppress preset callbacks for whole import.");
+            }
+            else
+            {
+                Assert(weakspot.Value == float.Parse(oldWeakspot, System.Globalization.CultureInfo.InvariantCulture)
+                    && shield.Value == float.Parse(oldShield, System.Globalization.CultureInfo.InvariantCulture)
+                    && potion.Value == float.Parse(oldPotion, System.Globalization.CultureInfo.InvariantCulture)
+                    && mana.Value == 0.93f && introduced.Value == 94f,
+                    label + ": manual fallback changed ordinary typed or blocked/absent recovery semantics.");
+                Assert(selector.Value == (validSelector ? parsed : AppliedPresetFixture.Custom),
+                    label + ": manual fallback imported an invalid selector or lost a valid typed selector.");
+                Assert(importStarts == 0 && importEnds == 0, label + ": fallback unexpectedly entered named-preset batch.");
+            }
+            int callbacks = suppressedCallbacks;
+            Assert(System.IO.Directory.GetFiles(directory, "preset.cfg.pre-import-*.bak").Length == 1,
+                label + ": import backup missing.");
+            action.BoxedValue = true;
+            Assert(System.IO.Directory.GetFiles(directory, "preset.cfg.pre-import-*.bak").Length == 1
+                && suppressedCallbacks == callbacks && unsafeCallbacks == 0
+                && importStarts == (expectTemplate ? 1 : 0) && importEnds == importStarts && !importing,
+                label + ": second import was not idempotent or repeated callback suppression.");
+            var saved = new BepInEx.Configuration.ConfigFile(path, false);
+            Assert(saved.Bind("Difficulty", "Preset", AppliedPresetFixture.Hardened, "").Value == selector.Value
+                && saved.Bind("Preset Values", "Weakspot", -1f, "").Value == weakspot.Value
+                && saved.Bind("Preset Values", "Shield", -1f, "").Value == shield.Value
+                && saved.Bind("Preset Values", "PotionWindow", -1f, "").Value == potion.Value
+                && saved.Bind("Preset Values", "ManaRegen", -1f, "").Value == mana.Value
+                && saved.Bind("Preset Values", "NewSetting", -1f, "").Value == introduced.Value
+                && !saved.Bind("Core", "Enabled", true, "").Value
+                && !saved.Bind("Difficulty", "Enabled", true, "").Value,
+                label + ": imported selector, current template or independent toggles were not persisted.");
+        }
+
         public static void Run(string scratchRoot)
         {
             if (System.IO.Directory.Exists(scratchRoot))
@@ -459,6 +634,7 @@ namespace Grailwright.Shared
             Assert(
                 (bool)noBackup[actionDefinition].BoxedValue == false,
                 "The unavailable one-shot action did not reset.");
+            TestAppliedPresetRecovery(scratchRoot);
         }
     }
 }

@@ -1,3 +1,14 @@
+Version 3.3.2
+Added Blood Power > Blood Essence Reward Multiplier in FoA Mod Manager, adjustable from 0.25x to 5x with a default of 1x. It scales future ritual rewards including extraction bonuses, rounded to whole Essence with a minimum of one, independently of ritual presets and without rescaling saved progression.
+
+Version 3.3.1
+Updated the magic-weapon hiding hook for Steam build 25629220 to read instant hiding from the new Hero.HideWeaponData payload, restoring patch binding and blood-spell hide cleanup.
+
+Version 3.3.0
+Existing corpse XP and Blood Essence reward messages now include the current Essence total when a compatible Deeds of Avalon integration is unavailable. XP-only rewards omit the Essence segment, and no extra notifications are added.
+Fixed corpse registration reading the killer's properties as part of its victim, which could prevent draining creatures killed by raised servants or skeletons.
+Corpse eligibility, rewards, blood filtering and targeting now use the victim's data. Raised-servant source recovery also excludes the living servant's altered properties and preserves source restrictions.
+
 Version 3.2.9
 Made corpse-leech ritual audio cooperate with every Grailwright custom-audio
 mod by reusing an available SFX channel group before requesting a bus lock and

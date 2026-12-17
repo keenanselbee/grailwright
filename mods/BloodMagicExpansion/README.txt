@@ -28,7 +28,7 @@ GUID: ks.tgfoa.blood-magic-expansion
 Config: BepInEx\config\ks.tgfoa.blood-magic-expansion.cfg
 Plugin folder: BepInEx\plugins\BloodMagicExpansion
 API: BloodMagicExpansion.BloodMagicApi v10
-Version: 3.2.9
+Version: 3.3.2
 Platforms: Windows and Linux through Proton.
 ```
 
@@ -54,6 +54,15 @@ See a quality-matched blood burst erupt from a successfully drained corpse
 Corpse XP comes from the enemy's vanilla effective kill XP, including the
 lower-level enemy XP falloff. Corpse quality can scale healing and Abhartach
 effects, but character XP is not multiplied again.
+
+Eligible fresh corpses can be drained after servant kills as well as player
+kills. Eligibility and rewards come from the victim, not its killer.
+
+With Grail Floating Text, existing corpse reward messages include your current
+Blood Essence total when a compatible Deeds of Avalon integration is unavailable,
+such as `+40 XP | +12 Blood Essence (148 total)`. With Deeds loaded, the reward
+line stays compact and its statistics panel provides the total. XP-only rewards
+do not add an Essence segment or another notification.
 
 Corpse targeting keeps direct body hits authoritative, but a near miss against
 harmless world geometry can resolve an eligible corpse within 0.4 meters of the
@@ -190,6 +199,12 @@ Tier values are nominal integer rewards. Each point has a small chance to
 extract one extra Essence, with caps of +1/+1/+2/+3 by tier. Blood Power subtly
 raises that chance from 5% to 15%, improving extraction without reversing the
 quality hierarchy or creating fractional UI values.
+
+In FoA Mod Manager, Blood Power > Blood Essence Reward Multiplier adjusts
+future ritual earnings from 0.25x to 5x (default 1x). It multiplies the tier
+reward and extraction bonus together, then rounds to the nearest whole Essence
+with a minimum of one. Ritual presets do not change this setting. Saved Essence,
+XP, healing, and the Blood Power curve are not rescaled.
 
 The established mastery curve retains its moderate early advantage and grants
 Blood Power 100 with the intended full scaling at 1,000 Essence. Overmastery is

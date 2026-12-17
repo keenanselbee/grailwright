@@ -197,7 +197,7 @@ foreach ($required in @(
     'GetBloodEssenceGainForQuality(',
     'bonusChance = 0.05f',
     '(0.0005f * Mathf.Clamp(GetBloodPower(), 0.0f, 200.0f))',
-    'return nominal + bonus;',
+    'Mathf.FloorToInt((nominal + bonus) * Mathf.Clamp(multiplier, 0.25f, 5.0f) + 0.5f)',
     'public static bool IsBloodMagicDamage(object damage)')) {
     if (!$source.Contains($required)) {
         throw "Missing integer Blood Essence or exact damage provenance contract: $required"

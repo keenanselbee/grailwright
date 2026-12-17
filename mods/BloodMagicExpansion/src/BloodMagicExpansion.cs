@@ -36,8 +36,8 @@ using UnityEngine.Rendering.HighDefinition;
 [assembly: AssemblyDescription("Blood Transfusion and Life Transfusion corpse rituals, live drain rewards, and corpse-fed Blood Essence progression for Tainted Grail: The Fall of Avalon")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Blood Magic Expansion")]
-[assembly: AssemblyVersion("3.2.9.0")]
-[assembly: AssemblyFileVersion("3.2.9.0")]
+[assembly: AssemblyVersion("3.3.2.0")]
+[assembly: AssemblyFileVersion("3.3.2.0")]
 
 namespace BloodMagicExpansion
 {
@@ -60,7 +60,7 @@ namespace BloodMagicExpansion
     {
         public const string PluginGuid = "ks.tgfoa.blood-magic-expansion";
         public const string PluginName = "Blood Magic Expansion";
-        public const string PluginVersion = "3.2.9";
+        public const string PluginVersion = "3.3.2";
         private const int ConfigSchemaVersion = 30;
         private const int ConfigRecoveryBaselineSchema = 10;
         private static readonly Grailwright.Shared.ConfigRecoveryKeepCurrentDefaultRule[]
@@ -218,7 +218,6 @@ namespace BloodMagicExpansion
         private const string InventoryExtensionsTypeName = "Awaken.TG.Main.Character.CharacterInventoryExtension";
         private const string EquipmentSlotTypeName = "Awaken.TG.Main.Heroes.Items.EquipmentSlotType";
         private const string NpcElementTypeName = "Awaken.TG.Main.Fights.NPCs.NpcElement";
-        private const string CharacterTypeName = "Awaken.TG.Main.Character.ICharacter";
         private const string CorpseTypeName = "Awaken.TG.Main.Locations.Attachments.Elements.Corpse";
         private const string CharacterStatusesTypeName = "Awaken.TG.Main.Heroes.Statuses.CharacterStatuses";
         private const string BuildupStatusTypeName = "Awaken.TG.Main.Heroes.Statuses.BuildUp.BuildupStatus";
@@ -267,6 +266,7 @@ namespace BloodMagicExpansion
         private ConfigEntry<float> _secondsRequired;
         private ConfigEntry<HandRequirement> _handRequirement;
         private ConfigEntry<float> _singleHandPayoutMultiplier;
+        private ConfigEntry<float> _bloodEssenceRewardMultiplier;
         private ConfigEntry<float> _fallbackKillXp;
         private ConfigEntry<float> _minimumXpToPay;
         private ConfigEntry<float> _maximumXp;
@@ -887,6 +887,15 @@ namespace BloodMagicExpansion
             _liveDrainEnabled = BindOrdered("Main Loop", "LiveDrainXP", true, "Award small capped XP ticks while held Blood/Life Transfusion damages living enemies.");
             _bloodSpellTuningEnabled = BindOrdered("Main Loop", "BloodSpellTuning", true, "Develop Blood Transfusion and Life Transfusion through Blood Essence and Blood Power.");
             _abhartachTuningEnabled = BindOrdered("Main Loop", "AbhartachTuning", true, "Develop Abhartach's Calling corpse effects through Blood Essence and Blood Power.");
+
+            _bloodEssenceRewardMultiplier = BindOrdered(
+                "Blood Power",
+                "BloodEssenceRewardMultiplier",
+                1.0f,
+                new ConfigDescription(
+                    "Multiply Blood Essence earned from future completed rituals, including the extraction bonus. Rewards round to the nearest whole Essence, with a minimum of one. Does not rescale saved Essence or change ritual presets, XP, or healing.",
+                    new AcceptableValueRange<float>(0.25f, 5.0f)),
+                "Blood Essence Reward Multiplier");
 
             _bloodSpellInnerLightEnabled = BindOrdered("Blood Spell Inner Light", "Enabled", true, "Show a red no-shadow light from each raised hand that has Blood Transfusion, Life Transfusion, or Abhartach's Calling equipped.");
             _bloodSpellInnerLightIntensity = BindOrdered("Blood Spell Inner Light", "Intensity", 0.5f, new ConfigDescription("Shared base brightness of each red hand light while its blood spell is readied, before the per-spell and interior multipliers. Actual casting temporarily triples that hand's final value 0.3 seconds after cast start, then drops back quickly when casting performs, ends, or cancels. This is a user-friendly brightness value that BME scales for the game's HDRP renderer. Zero disables visible light without removing the feature.", new AcceptableValueRange<float>(0.0f, 8.0f)));
@@ -3011,7 +3020,8 @@ namespace BloodMagicExpansion
 
         private static bool IsPreservedCalibrationFloat(string settingId)
         {
-            return string.Equals(settingId, "Blood Spell Inner Light\nIntensity", StringComparison.Ordinal)
+            return string.Equals(settingId, "Blood Power\nBloodEssenceRewardMultiplier", StringComparison.Ordinal)
+                || string.Equals(settingId, "Blood Spell Inner Light\nIntensity", StringComparison.Ordinal)
                 || string.Equals(settingId, "Blood Spell Inner Light\nBloodTransfusionIntensityMultiplier", StringComparison.Ordinal)
                 || string.Equals(settingId, "Blood Spell Inner Light\nLifeTransfusionIntensityMultiplier", StringComparison.Ordinal)
                 || string.Equals(settingId, "Blood Spell Inner Light\nAbhartachCallingIntensityMultiplier", StringComparison.Ordinal)
@@ -3056,6 +3066,7 @@ namespace BloodMagicExpansion
             int restoredCount = 0;
             int clampedCount = 0;
             RestorePreservedFloat("Blood Spell Inner Light\nIntensity", _bloodSpellInnerLightIntensity, ref restoredCount, ref clampedCount);
+            RestorePreservedFloat("Blood Power\nBloodEssenceRewardMultiplier", _bloodEssenceRewardMultiplier, ref restoredCount, ref clampedCount);
             RestorePreservedFloat("Blood Spell Inner Light\nBloodTransfusionIntensityMultiplier", _bloodSpellInnerLightBloodTransfusionIntensityMultiplier, ref restoredCount, ref clampedCount);
             RestorePreservedFloat("Blood Spell Inner Light\nLifeTransfusionIntensityMultiplier", _bloodSpellInnerLightLifeTransfusionIntensityMultiplier, ref restoredCount, ref clampedCount);
             RestorePreservedFloat("Blood Spell Inner Light\nAbhartachCallingIntensityMultiplier", _bloodSpellInnerLightAbhartachCallingIntensityMultiplier, ref restoredCount, ref clampedCount);
@@ -3945,25 +3956,15 @@ namespace BloodMagicExpansion
                 return;
             }
 
-            object npc = FindFirstArgumentByTypeName(args, NpcElementTypeName);
-            object character = FindFirstArgumentByTypeName(args, CharacterTypeName);
-            if (npc == null && args != null && args.Length > 0)
-            {
-                npc = args[0];
-            }
-            if (character == null && args != null && args.Length > 1)
-            {
-                character = args[1];
-            }
+            // Corpse(NpcElement npc, ICharacter killer): only the first argument
+            // owns the body. The killer's rewards, blood filter and colliders
+            // must never become properties or targeting aliases of its victim.
+            object npc = args != null && args.Length > 0 ? args[0] : null;
 
             CorpseState state = null;
             if (npc != null)
             {
                 TryGetCorpseState(npc, out state);
-            }
-            if (state == null && character != null)
-            {
-                TryGetCorpseState(character, out state);
             }
             if (!CanReuseStateForCorpse(state, corpse))
             {
@@ -3975,23 +3976,13 @@ namespace BloodMagicExpansion
             }
 
             state.Corpse = corpse;
-            if (args != null)
-            {
-                for (int i = 0; i < args.Length; i++)
-                {
-                    UpdateCorpseStateFromSource(state, args[i], null);
-                    RegisterCorpseAliases(args[i], state);
-                }
-            }
             UpdateCorpseStateFromSource(state, npc, null);
-            UpdateCorpseStateFromSource(state, character, null);
             UpdateCorpseStateFromSource(state, corpse, null);
             object parentModel = GetOptionalPropertyValue(corpse, "ParentModel")
                 ?? GetOptionalPropertyValue(corpse, "GenericParentModel");
             UpdateCorpseStateFromSource(state, parentModel, null);
             RegisterCorpseAliases(corpse, state);
             RegisterCorpseAliases(npc, state);
-            RegisterCorpseAliases(character, state);
             RegisterCorpseAliases(parentModel, state);
 
             if (DiagnosticsEnabled())
@@ -4058,50 +4049,6 @@ namespace BloodMagicExpansion
             }
 
             return ReferenceEquals(state.Corpse, corpse);
-        }
-
-        private object FindFirstArgumentByTypeName(object[] args, string typeName)
-        {
-            if (args == null || string.IsNullOrEmpty(typeName))
-            {
-                return null;
-            }
-
-            for (int i = 0; i < args.Length; i++)
-            {
-                object arg = args[i];
-                if (arg != null && TypeMatchesFullName(arg.GetType(), typeName))
-                {
-                    return arg;
-                }
-            }
-
-            return null;
-        }
-
-        private bool TypeMatchesFullName(Type type, string typeName)
-        {
-            Type current = type;
-            while (current != null)
-            {
-                if (current.FullName == typeName)
-                {
-                    return true;
-                }
-
-                current = current.BaseType;
-            }
-
-            Type[] interfaces = type.GetInterfaces();
-            for (int i = 0; i < interfaces.Length; i++)
-            {
-                if (interfaces[i].FullName == typeName)
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         private void RememberCorpseSource(object target, object healthElement)
@@ -5521,7 +5468,16 @@ namespace BloodMagicExpansion
                     bonus++;
                 }
             }
-            return nominal + bonus;
+            float multiplier = _bloodEssenceRewardMultiplier == null
+                ? 1.0f
+                : _bloodEssenceRewardMultiplier.Value;
+            if (float.IsNaN(multiplier) || float.IsInfinity(multiplier))
+            {
+                multiplier = 1.0f;
+            }
+            return Math.Max(
+                1,
+                Mathf.FloorToInt((nominal + bonus) * Mathf.Clamp(multiplier, 0.25f, 5.0f) + 0.5f));
         }
 
         private float GetBloodPower()
@@ -9229,16 +9185,38 @@ namespace BloodMagicExpansion
 
             float corpseQuality = GetCorpseQuality01(state);
             string qualityLabel = GetCorpseQualityLabel(corpseQuality);
-            string essenceAward = essenceAwardValue
-                .ToString("0", CultureInfo.InvariantCulture);
+            string essenceReward = FormatBloodEssenceGain(essenceAwardValue);
+            string essenceSuffix = essenceReward.Length > 0
+                ? " | " + essenceReward
+                : string.Empty;
             return TryClaimGrailFloatingTextXp(
                 amount,
                 GrailFloatingTextCorpseXpEventId,
                 string.Empty,
-                "+" + amount.ToString("F0", CultureInfo.InvariantCulture) + " XP | +" + essenceAward + " Blood Essence",
-                "+{xp} XP | +" + essenceAward + " Blood Essence",
+                "+" + amount.ToString("F0", CultureInfo.InvariantCulture) + " XP" + essenceSuffix,
+                "+{xp} XP" + essenceSuffix,
                 "corpse_" + qualityLabel.ToLowerInvariant(),
                 false);
+        }
+
+        private string FormatBloodEssenceGain(float award)
+        {
+            if (award <= 0f)
+            {
+                return string.Empty;
+            }
+            string text = "+"
+                + award.ToString("0", CultureInfo.InvariantCulture)
+                + " Blood Essence";
+            ResolveDeedsOfAvalonBridge();
+            if (_deedsOfAvalonRecordBloodMagicProgressionMethod == null
+                && _deedsOfAvalonRecordBloodMagicEssenceMethod == null)
+            {
+                text += " ("
+                    + GetBloodEssence().ToString("0", CultureInfo.InvariantCulture)
+                    + " total)";
+            }
+            return text;
         }
 
         private bool TryClaimGrailFloatingTextLiveDrainXp(float amount)
@@ -9921,7 +9899,7 @@ namespace BloodMagicExpansion
             {
                 HandleCorpseConstructed(
                     corpse,
-                    new[] { sourceLocation, servantNpc });
+                    new[] { sourceLocation });
                 if (TryGetCorpseState(corpse, out state))
                 {
                     RegisterCorpseAliases(sourceLocation, state);
@@ -9933,9 +9911,6 @@ namespace BloodMagicExpansion
             state = CreateCorpseState();
             UpdateCorpseStateFromSource(state, sourceLocation, null);
             UpdateCorpseStateFromSource(state, sourceCorpse, null);
-            UpdateCorpseStateFromSource(state, servantNpc, null);
-            state.Disabled = false;
-            state.LastRejectReason = string.Empty;
             RegisterCorpseAliases(sourceLocation, state);
             RegisterCorpseAliases(sourceCorpse, state);
             RegisterCorpseAliases(servantNpc, state);
@@ -14468,12 +14443,12 @@ namespace BloodMagicExpansion
 
         private static class MagicFsmHideWeaponsPatch
         {
-            public static void Postfix(object __instance, bool instant)
+            public static void Postfix(object __instance, Hero.HideWeaponData data)
             {
                 BloodMagicExpansionPlugin plugin = Instance;
                 if (plugin != null)
                 {
-                    plugin.RegisterBloodSpellWeaponsHidden(__instance, instant);
+                    plugin.RegisterBloodSpellWeaponsHidden(__instance, data.instantHide);
                 }
             }
         }

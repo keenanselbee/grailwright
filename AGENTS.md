@@ -13,22 +13,16 @@ Additional Direct-Action Commands
 - `LOGS`, `NEXUS`, and `TEST` also use the shared direct-action workflow.
 
 
-Sol And Terra Delegation
-------------------------
+Agent Delegation
+----------------
 
-- Sol High is the primary administrator. Sol owns requirements, task decomposition, architectural and product decisions, user-facing writing, integration, final verification, and reporting.
-- Spawned agents should use Terra High unless the user explicitly requests another model.
-- Use at most one Terra agent at a time.
-- When bounded work is deterministic, produces noisy intermediate output, or would otherwise require several routine tool calls, Sol should proactively delegate exactly one self-contained assignment to `terra_routine` and wait for its concise handoff before continuing.
-- For multi-step Nexus validation, package inspection, release dry runs, file uploads, changelog posting, and explicitly authorized full remote updates, Sol should use `terra_nexus_operator` instead of `terra_routine`.
-- Do not delegate a task merely because it is small. Avoid paying for a handoff when Sol can finish it directly with one or two simple actions.
-- Sol may run an approved description-only Nexus save directly when it is one guarded repository command. Do not create an operator handoff solely for `Update-NexusDescription.ps1 -Save`.
-- Sol must give Terra the exact objective, target mod and version when applicable, authorized local or external action, expected result, and only task-specific stopping conditions. Do not repeat standing role instructions already defined in the custom agent file.
-- Terra must return a concise result. Sol should review the result and relevant diff instead of repeating Terra's complete investigation.
-- Suitable Terra work includes targeted searches, inventories, builds, tests, log summaries, metadata validation, package inspection, consistency checks, and fully specified mechanical edits.
-- Keep ambiguous diagnosis, feature design, behavioral implementation, configuration-schema decisions, version decisions, user-facing release writing, changelog consolidation, and final review with Sol.
-- For Nexus work, Sol writes and approves all descriptions and changelog text. Terra may validate, dry-run, operate the existing Nexus tools, and verify the remote result only when the current user request explicitly authorizes that exact remote operation. A full-update assignment should authorize the normal same-version fallback: if the target file is already the active primary version and its changelog exactly matches the approved local payload, retain both and complete only the description save instead of stopping or duplicating remote data.
-- External publishing, commits, pushes, destructive operations, and live-game changes are never implied by delegation.
+- Follow the shared Agent Use And Evidence policy for models, reasoning, helper limits, assignments, and verification. Grailwright adds role and workflow constraints below, without separate model or concurrency defaults.
+- Use `routine_worker` for bounded research, diagnosis, implementation, tests, builds, log analysis, metadata validation, package inspection, and independent review. Helpers may recommend design or schema changes; the main agent owns product, architecture, schema and version decisions, release wording, integration, and final acceptance.
+- For delegated Nexus validation, release dry runs, file uploads, changelog posting, and explicitly authorized remote updates, use `nexus_operator`. The main agent may run an approved description-only save directly when it is one guarded repository command. Do not create an operator handoff solely for `Update-NexusDescription.ps1 -Save`.
+- Role instructions live in `.codex/agents/routine-worker.toml` and `.codex/agents/nexus-operator.toml`. Use the named custom agent when the runtime supports selecting it. Otherwise read the role file and include its `developer_instructions` explicitly in a generic helper's assignment. A task name alone does not load a custom agent or enforce its configuration; roles inherit the parent permission policy.
+- Include the target mod and version when relevant, exact authorized actions, allowed files, and task-specific stopping conditions in each assignment. Preserve disjoint file ownership and serialize operations sharing build outputs, release metadata, or publishing state. Use the documented per-mod build and shared Nexus locks; do not overlap `Build-All.ps1` with builds for its selected mods.
+- For Nexus work, the main agent writes and approves all descriptions and changelog text. The operator may validate, dry-run, operate the existing Nexus tools, and verify the remote result only when the current user request explicitly authorizes that exact remote operation. A full-update assignment should authorize the normal same-version fallback: if the target file is already the active primary version and its changelog exactly matches the approved local payload, retain both and complete only the description save instead of stopping or duplicating remote data.
+- External publishing, commits, pushes, destructive operations, and live-game changes are never implied by delegation. Role scope, authorization, verification, and reporting requirements also apply when the main agent performs the work directly.
 
 
 Local Paths And Tooling
@@ -78,6 +72,7 @@ Grailwright Mod Development And Publishing
 
 - Ordinary `Build-Mod.ps1` and `Build-All.ps1` runs are compile-only iteration. `-StageToVortex` is the finalization path: it queues VDB protocol-3 `profile-finish-v3` work, which stages and finalizes every registered Tainted Grail profile, including disabled selections, by default. Pass `-VortexProfileId` only to limit finalization to one profile. Pass `-StageOnly` only when a retained stage without activation/deployment is intentional; it is valid only with `-StageToVortex` and never selects a profile. `Build-All -StageToVortex` must prepare every selected package successfully before queuing its one finish-batch request. Never make a routine compile implicitly deploy a game profile.
 - A requested mod release or Nexus file update includes Vortex staging and deployment through normal profile finalization, followed by exact-release Nexus metadata promotion. This is standing user authorization for those release steps, including when the request names only the live Nexus file. Finish and verify them unless the user explicitly excludes local finalization or a concrete blocker prevents it. Reuse the verified release archive; if the file is already published, finalize and promote those exact bytes without another upload. Compile-only iterations and description-only updates do not trigger release finalization.
+- A valid queued/pending VDB finish request is a successful handoff when Vortex is closed or its status is stale. Continue the authorized Nexus upload, changelog and description update using the retained exact archive; do not wait, repeatedly poll, launch Vortex or investigate startup merely to complete the queue. Report "Published to Nexus; local deployment queued for when Vortex opens." Verify deployment only when completion is available; investigate rejected/failed requests or identity mismatches. Promotion still requires verified exact staging; if it returns `pending-stage`, retain the receipts and use `Promote-VortexRelease.ps1` after staging completes, without rebuilding or reuploading.
 
 - Grailwright is the shared development repo for Keenan's Tainted Grail: The Fall of Avalon BepInEx 5 Mono mods.
 - Treat `mods/` as the source of truth for authored mod packages.

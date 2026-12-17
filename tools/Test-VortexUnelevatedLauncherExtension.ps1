@@ -32,9 +32,27 @@ try {
     Assert-Contract ([bool]$brokerResult.Ready) 'the limited-task broker did not report ready.'
     Assert-Contract (Test-Path -LiteralPath ([string]$brokerResult.GameExecutable) -PathType Leaf) 'the broker did not resolve the game executable.'
     Assert-Contract ([string]$brokerResult.GameExecutable -eq 'G:\Steam\steamapps\common\Tainted Grail FoA\Fall of Avalon.exe') 'the broker targets the wrong game executable.'
-    Assert-Contract ([string]$brokerResult.WorkingDirectory -eq 'G:\Steam\steamapps\common\Tainted Grail FoA') 'the broker targets the wrong working directory.'
+    Assert-Contract (Test-Path -LiteralPath ([string]$brokerResult.SteamExecutable) -PathType Leaf) 'the broker did not resolve Steam.'
+    Assert-Contract ([string]$brokerResult.SteamExecutable -ne [string]$brokerResult.GameExecutable) 'the task still launches the game directly without Steam context.'
+    Assert-Contract ([string]$brokerResult.Arguments -eq '-applaunch 1466060') 'the task does not request the correct Steam game.'
+    Assert-Contract ([string]$brokerResult.WorkingDirectory -eq (Split-Path -Parent ([string]$brokerResult.SteamExecutable))) 'the task does not use the Steam directory.'
     Assert-Contract ([string]$brokerResult.TaskName -eq 'Grailwright Launch Tainted Grail') 'the broker targets the wrong scheduled task.'
     Assert-Contract ([string]$brokerResult.RunLevel -eq 'Limited') 'the launch task is not configured for limited privileges.'
+
+    # Validate a path containing spaces through the same native task action,
+    # without registering or starting a task.
+    $fixtureDirectory = Join-Path $scratchRoot 'Steam With Spaces'
+    New-Item -ItemType Directory -Path $fixtureDirectory | Out-Null
+    $fixtureSteam = Join-Path $fixtureDirectory 'steam.exe'
+    [IO.File]::WriteAllText($fixtureSteam, 'validation fixture only')
+    $fixtureResult = & (Join-Path $extensionRoot 'launch-foa-unelevated.ps1') -ValidateOnly -SteamExecutable $fixtureSteam
+    Assert-Contract ([string]$fixtureResult.SteamExecutable -eq $fixtureSteam) 'a Steam executable path with spaces was altered.'
+    Assert-Contract ([string]$fixtureResult.Arguments -eq '-applaunch 1466060') 'a path with spaces changed the game arguments.'
+    $missingSteamError = ''
+    try {
+        & (Join-Path $extensionRoot 'launch-foa-unelevated.ps1') -ValidateOnly -SteamExecutable (Join-Path $scratchRoot 'missing-steam.exe') | Out-Null
+    } catch { $missingSteamError = $_.Exception.Message }
+    Assert-Contract ($missingSteamError.Contains('The Steam executable could not be found')) 'a missing Steam executable was not rejected.'
 
     $harnessPath = Join-Path $scratchRoot 'test-extension.js'
     [System.IO.File]::WriteAllText($harnessPath, @'
@@ -140,7 +158,7 @@ function assert(condition, message) {
     $updatedExtension = & (Join-Path $PSScriptRoot 'Install-VortexUnelevatedLauncherExtension.ps1') -VortexPluginsRoot (Join-Path $scratchRoot 'plugins') -UpdateExisting | Select-Object -Last 1
     Assert-Contract (@($updatedExtension.ReplacedVersions).Count -eq 1) 'extension update did not report the replaced installation.'
 
-    Write-Host 'Vortex unelevated launcher contracts passed: limited task broker, FOA-only start hook, alternate-tool preservation, package layout, and guarded installation.'
+    Write-Host 'Vortex unelevated launcher contracts passed: limited Steam launch, correct App ID, paths with spaces, missing Steam rejection, FOA-only hook, alternate-tool preservation, package layout, and guarded installation.'
 }
 finally {
     if (Test-Path -LiteralPath $scratchRoot) {

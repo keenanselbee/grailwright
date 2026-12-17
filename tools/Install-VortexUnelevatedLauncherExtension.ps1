@@ -35,7 +35,10 @@ if ($existing.Count -gt 0 -and -not $UpdateExisting) {
     throw "Vortex extension already exists: $($existing.FullName -join ', '). Pass -UpdateExisting to replace it."
 }
 
-$temporary = Join-Path $VortexPluginsRoot ('.grailwright-launcher-extension-' + [guid]::NewGuid().ToString('N'))
+$temporary = [IO.Path]::GetFullPath((Join-Path $VortexPluginsRoot ('.grailwright-launcher-extension-' + [guid]::NewGuid().ToString('N'))))
+if (-not $temporary.StartsWith($pluginsPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+    throw "Refusing to prepare extension outside the Vortex plugins directory: $temporary"
+}
 $backups = New-Object 'System.Collections.Generic.List[object]'
 try {
     New-Item -ItemType Directory -Path $temporary | Out-Null
@@ -44,7 +47,12 @@ try {
     Copy-Item -LiteralPath (Join-Path $sourceRoot 'launch-foa-unelevated.ps1') -Destination $temporary
 
     foreach ($item in $existing) {
-        $backupPath = Join-Path $VortexPluginsRoot ('.grailwright-launcher-extension-backup-' + [guid]::NewGuid().ToString('N'))
+        $originalPath = [IO.Path]::GetFullPath($item.FullName)
+        $backupPath = [IO.Path]::GetFullPath((Join-Path $VortexPluginsRoot ('.grailwright-launcher-extension-backup-' + [guid]::NewGuid().ToString('N'))))
+        if (-not $originalPath.StartsWith($pluginsPrefix, [StringComparison]::OrdinalIgnoreCase) -or
+            -not $backupPath.StartsWith($pluginsPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+            throw 'Refusing to move an extension outside the Vortex plugins directory.'
+        }
         Move-Item -LiteralPath $item.FullName -Destination $backupPath
         $backups.Add([pscustomobject]@{ Original = $item.FullName; Backup = $backupPath })
     }

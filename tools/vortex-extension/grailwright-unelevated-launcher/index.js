@@ -33,7 +33,7 @@ function rewriteFoaLaunch(api, call) {
   }
 
   const taskSchedulerPath = getTaskSchedulerPath();
-  vortex.log("info", "Grailwright redirected Tainted Grail directly through the limited launch task");
+  vortex.log("info", "Grailwright redirected Tainted Grail through Steam via the limited launch task");
   return {
     ...call,
     executable: taskSchedulerPath,

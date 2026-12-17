@@ -128,8 +128,15 @@ function Get-VortexDevelopmentBridgePackage {
         [string]$package.activation -ne 'stage-only') {
         throw "Grailwright package '$packageId' must use prepared-directory and stage-only."
     }
-    if (-not ($package.PSObject.Properties.Name -contains 'modType') -or [string]$package.modType -ne '') {
-        throw "Grailwright package '$packageId' must explicitly use the game's default BepInEx plugin mod type."
+    $expectedType = ''
+    if ($Manifest.PSObject.Properties.Name -contains 'deploymentType') {
+        if ([string]$Manifest.deploymentType -ne 'bepinex-patcher') {
+            throw "Unsupported deploymentType for '$packageId'."
+        }
+        $expectedType = 'bepinex-patcher'
+    }
+    if (-not ($package.PSObject.Properties.Name -contains 'modType') -or [string]$package.modType -ne $expectedType) {
+        throw "Grailwright package '$packageId' modType must match its manifest deploymentType ('$expectedType'; empty means BepInEx plugins)."
     }
     return [pscustomobject]@{
         ConfigPath = $configPath

@@ -90,6 +90,7 @@ function Assert-Throws {
 $scratchParent = Join-Path $repoRoot '.codex-temp'
 New-Item -ItemType Directory -Path $scratchParent -Force | Out-Null
 $scratchRoot = Join-Path $scratchParent ('stage-version-contract-' + [guid]::NewGuid().ToString('N'))
+$succeeded = $false
 try {
     $fixtureRepo = Join-Path $scratchRoot 'repo'
     $archives = Join-Path $scratchRoot 'archives'
@@ -172,20 +173,109 @@ try {
     Assert-StageVersion ($readOnlyArchive -eq [IO.Path]::GetFullPath($initialArchive)) 'read-only publication did not retain the supplied archive path when unreserved.'
     Assert-StageVersion (-not (Test-Path -LiteralPath (Join-Path $readOnlyRepo '.vdb\staged-versions\fixturemod\3.0.0.json'))) 'read-only publication created a reservation.'
 
+    $oldRepo = Join-Path $scratchRoot 'before-move'
+    $movedRepo = Join-Path $scratchRoot 'after-move'
+    $oldArchive = Resolve-VortexStageArchive -RepoRoot $oldRepo -PackageId 'fixturemod' -Version '1.0.0' -ArchivePath $initialArchive
+    $recordRelative = '.vdb\staged-versions\fixturemod\1.0.0.json'
+    $recordHash = (Get-FileHash -LiteralPath (Join-Path $oldRepo $recordRelative) -Algorithm SHA256).Hash
+    foreach ($ownedPath in @($oldRepo, $movedRepo)) {
+        Assert-StageVersion ([IO.Path]::GetFullPath($ownedPath).StartsWith([IO.Path]::GetFullPath($scratchRoot).TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) 'move fixture escaped its owned directory.'
+    }
+    Move-Item -LiteralPath $oldRepo -Destination $movedRepo
+    $movedArchive = $oldArchive.Replace($oldRepo, $movedRepo)
+    $movedRetry = Resolve-VortexStageArchive -RepoRoot $movedRepo -PackageId 'fixturemod' -Version '1.0.0' -ArchivePath $samePayloadArchive -ReadOnly
+    Assert-StageVersion ($movedRetry -eq $movedArchive) 'moved reservation did not resolve the original archive.'
+    Assert-StageVersion ((Get-FileHash -LiteralPath (Join-Path $movedRepo $recordRelative) -Algorithm SHA256).Hash -eq $recordHash) 'relocation rewrote the original reservation.'
+    Assert-StageVersion ((Get-FileHash -LiteralPath $movedArchive -Algorithm SHA256).Hash -eq $retainedHash) 'relocation changed the reserved archive bytes.'
+    $legacyMovedRepo = Join-Path $scratchRoot 'moved-legacy-repo'
+    $legacyMovedArchive = Join-Path $legacyMovedRepo ('.vdb\release-archives\fixturemod\1.0.0\' + [IO.Path]::GetFileName($oldArchive))
+    New-Item -ItemType Directory -Path (Split-Path -Parent $legacyMovedArchive) -Force | Out-Null
+    Copy-Item -LiteralPath $movedArchive -Destination $legacyMovedArchive
+    Write-VortexDevelopmentBridgeJsonAtomic -Path (Join-Path $legacyMovedRepo '.vdb\stage-receipts\fixturemod\1.0.0-a-unavailable.json') -Value @{
+        packageId = 'fixturemod'; version = '1.0.0'; buildId = 'unavailable'; archiveSha256 = ('1' * 64); archivePath = (Join-Path $archives 'missing.zip')
+    }
+    $legacyMovedReceipt = Join-Path $legacyMovedRepo '.vdb\stage-receipts\fixturemod\1.0.0-z-retained.json'
+    Write-VortexDevelopmentBridgeJsonAtomic -Path $legacyMovedReceipt -Value @{
+        packageId = 'fixturemod'; version = '1.0.0'; buildId = 'retained'; archiveSha256 = $retainedHash; archivePath = $oldArchive
+    }
+    $legacyMovedHash = (Get-FileHash -LiteralPath $legacyMovedReceipt -Algorithm SHA256).Hash
+    $legacyMovedRetry = Resolve-VortexStageArchive -RepoRoot $legacyMovedRepo -PackageId 'fixturemod' -Version '1.0.0' -ArchivePath $samePayloadArchive -ReadOnly
+    Assert-StageVersion ($legacyMovedRetry -eq $legacyMovedArchive) 'legacy receipt did not resolve moved exact bytes after an unavailable prior archive.'
+    Assert-StageVersion ((Get-FileHash -LiteralPath $legacyMovedReceipt -Algorithm SHA256).Hash -eq $legacyMovedHash) 'legacy resolution rewrote its receipt.'
+    Assert-Throws { Resolve-VortexRecordedArchive -RepoRoot $movedRepo -PackageId 'fixturemod' -Version '1.0.0' -ArchivePath $oldArchive -ArchiveSha256 ('0' * 64) -RequireRetained } 'missing or changed' 'relocation accepted a wrong hash.'
+    Assert-Throws { Resolve-VortexRecordedArchive -RepoRoot $movedRepo -PackageId 'othermod' -Version '1.0.0' -ArchivePath $oldArchive -ArchiveSha256 $retainedHash -RequireRetained } 'outside this repository' 'relocation accepted the wrong package.'
+    Assert-Throws { Resolve-VortexRecordedArchive -RepoRoot $movedRepo -PackageId 'fixturemod' -Version '1.0.1' -ArchivePath $oldArchive -ArchiveSha256 $retainedHash -RequireRetained } 'outside this repository' 'relocation accepted the wrong version.'
+    Assert-Throws { Resolve-VortexRecordedArchive -RepoRoot $movedRepo -PackageId 'othermod' -Version '1.0.0' -ArchivePath $movedArchive -ArchiveSha256 $retainedHash } 'outside this repository' 'receipt resolution accepted an existing retained archive for the wrong package.'
+    Assert-Throws { Resolve-VortexRecordedArchive -RepoRoot $movedRepo -PackageId 'fixturemod' -Version '1.0.0' -ArchivePath ($oldArchive.Replace('\.vdb\', '\..\.vdb\')) -ArchiveSha256 $retainedHash -RequireRetained } 'Invalid recorded' 'relocation accepted traversal.'
+    Assert-Throws { Resolve-VortexRecordedArchive -RepoRoot $movedRepo -PackageId 'fixturemod' -Version '1.0.0' -ArchivePath $initialArchive -ArchiveSha256 $retainedHash -RequireRetained } 'outside this repository' 'reservation accepted a current archive outside its retained root.'
+
+    # Run the actual promotion entrypoint against local adapters; no bridge request
+    # or remote publication is available in this fixture.
+    $promotionTools = Join-Path $movedRepo 'tools'
+    $promotionMod = Join-Path $movedRepo 'mods\FixtureMod'
+    New-Item -ItemType Directory -Path $promotionTools, $promotionMod -Force | Out-Null
+    foreach ($scriptName in @('Promote-VortexRelease.ps1', 'NexusReleaseReceipts.ps1', 'VortexStageVersion.ps1')) {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $scriptName) -Destination $promotionTools
+    }
+    @'
+function Get-VortexDevelopmentBridgePackage { param($RepoRoot, $Manifest) return @{ PackageId = 'fixturemod' } }
+function Find-VortexDevelopmentBridgeStageReceipt {
+    param($RepoRoot, $PackageId, $Version, $ArchiveSha256)
+    return Get-Content -LiteralPath (Join-Path $RepoRoot 'stage.json') -Raw | ConvertFrom-Json
+}
+function Queue-VortexDevelopmentBridgePromotion {
+    param($RepoRoot, $Manifest, $Receipt, $ArchivePath, $BridgeRoot, $StageAcknowledgementWaitSeconds)
+    return [pscustomobject]@{ Status = 'fixture-only'; ArchivePath = $ArchivePath }
+}
+'@ | Set-Content -LiteralPath (Join-Path $promotionTools 'VortexDevelopmentBridge.ps1') -Encoding UTF8
+    '{"id":"fixturemod","packageName":"FixtureMod","displayName":"Fixture Mod","version":"1.0.0"}' |
+        Set-Content -LiteralPath (Join-Path $promotionMod 'mod.json') -Encoding UTF8
+    Write-VortexDevelopmentBridgeJsonAtomic -Path (Join-Path $movedRepo 'nexus-release-receipts.local.json') -Value @{
+        schemaVersion = 1; receipts = @(@{ packageName = 'FixtureMod'; version = '1.0.0'; archive = @{ sha256 = $retainedHash } })
+    }
+    Write-VortexDevelopmentBridgeJsonAtomic -Path (Join-Path $movedRepo 'stage.json') -Value @{
+        archivePath = $oldArchive; archiveSha256 = $retainedHash
+    }
+    $stageHash = (Get-FileHash -LiteralPath (Join-Path $movedRepo 'stage.json') -Algorithm SHA256).Hash
+    $promotion = & (Join-Path $promotionTools 'Promote-VortexRelease.ps1') -Mod 'fixturemod'
+    Assert-StageVersion ($promotion.Status -eq 'fixture-only' -and $promotion.ArchivePath -eq $movedArchive) 'promotion did not pass the exact moved archive to its adapter.'
+    Assert-StageVersion ((Get-FileHash -LiteralPath (Join-Path $movedRepo 'stage.json') -Algorithm SHA256).Hash -eq $stageHash) 'promotion resolution rewrote its stage receipt.'
+
+    $junction = Join-Path $movedRepo '.vdb\release-archives\linkedmod\1.0.0'
+    New-Item -ItemType Directory -Path (Split-Path -Parent $junction) -Force | Out-Null
+    New-Item -ItemType Junction -Path $junction -Target $archives | Out-Null
+    try {
+        Assert-Throws { Resolve-VortexRecordedArchive -RepoRoot $movedRepo -PackageId 'linkedmod' -Version '1.0.0' -ArchivePath (Join-Path $junction ([IO.Path]::GetFileName($initialArchive))) -ArchiveSha256 $retainedHash -RequireRetained } 'reparse points' 'retained archive resolution followed a junction.'
+    }
+    finally { [IO.Directory]::Delete($junction) }
+
+    Set-Content -LiteralPath $movedArchive -Value 'changed moved archive' -Encoding UTF8
+    Assert-Throws { Resolve-VortexStageArchive -RepoRoot $movedRepo -PackageId 'fixturemod' -Version '1.0.0' -ArchivePath $initialArchive -ReadOnly } 'missing or changed' 'moved reservation accepted changed bytes.'
+    Remove-Item -LiteralPath $movedArchive -Force
+    Assert-Throws { Resolve-VortexStageArchive -RepoRoot $movedRepo -PackageId 'fixturemod' -Version '1.0.0' -ArchivePath $initialArchive -ReadOnly } 'missing or changed' 'moved reservation accepted a missing archive.'
+
     Set-Content -LiteralPath $retained -Value 'corrupt retained archive' -Encoding UTF8
     Assert-Throws { Resolve-VortexStageArchive -RepoRoot $fixtureRepo -PackageId 'fixturemod' -Version '1.0.0' -ArchivePath $initialArchive } 'retained staged archive is missing or changed' 'a corrupt retained archive must fail closed.'
 
     Assert-Throws { Resolve-VortexStageArchive -RepoRoot $fixtureRepo -PackageId 'Fixture!' -Version '4.0.0' -ArchivePath $initialArchive } 'Invalid staged package/version identity' 'invalid package IDs must be rejected.'
     Assert-Throws { Resolve-VortexStageArchive -RepoRoot $fixtureRepo -PackageId 'fixturemod' -Version '4.0' -ArchivePath $initialArchive } 'Invalid staged package/version identity' 'invalid versions must be rejected.'
+    $succeeded = $true
 }
 finally {
-    if (Test-Path -LiteralPath $scratchRoot) {
+    if ($succeeded -and (Test-Path -LiteralPath $scratchRoot)) {
         $scratchPrefix = [IO.Path]::GetFullPath($scratchParent).TrimEnd('\') + '\'
         $resolvedScratchRoot = [IO.Path]::GetFullPath($scratchRoot)
         if (-not $resolvedScratchRoot.StartsWith($scratchPrefix, [StringComparison]::OrdinalIgnoreCase)) {
             throw "Refusing to remove staged-version fixture outside .codex-temp: $resolvedScratchRoot"
         }
+        $scratchItems = @(Get-Item -LiteralPath $scratchRoot -Force) + @(Get-ChildItem -LiteralPath $scratchRoot -Recurse -Force)
+        if (@($scratchItems | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count -gt 0) {
+            throw "Refusing to remove staged-version fixture containing reparse points: $resolvedScratchRoot"
+        }
         Remove-Item -LiteralPath $scratchRoot -Recurse -Force
+    }
+    elseif (Test-Path -LiteralPath $scratchRoot) {
+        Write-Warning "Retained failed staged-version fixture: $scratchRoot"
     }
 }
 

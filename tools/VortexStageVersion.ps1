@@ -41,6 +41,61 @@ function Get-VortexArchivePayloadHash {
     }
 }
 
+function Resolve-VortexRecordedArchive {
+    param(
+        [Parameter(Mandatory = $true)][string]$RepoRoot,
+        [Parameter(Mandatory = $true)][string]$PackageId,
+        [Parameter(Mandatory = $true)][string]$Version,
+        [Parameter(Mandatory = $true)][string]$ArchivePath,
+        [Parameter(Mandatory = $true)][string]$ArchiveSha256,
+        [switch]$RequireRetained,
+        [switch]$AllowUnavailable
+    )
+
+    if ($PackageId -notmatch '^[a-z0-9_-]+$' -or $Version -notmatch '^\d+\.\d\.\d$' -or
+        $ArchiveSha256 -notmatch '^[a-fA-F0-9]{64}$' -or
+        -not [IO.Path]::IsPathRooted($ArchivePath) -or
+        $ArchivePath -match '(^|[\\/])\.{1,2}([\\/]|$)') {
+        throw 'Invalid recorded staged archive identity or path.'
+    }
+    $recorded = [IO.Path]::GetFullPath($ArchivePath)
+    $retainedRoot = [IO.Path]::GetFullPath((Join-Path $RepoRoot ".vdb\release-archives\$PackageId\$Version")).TrimEnd('\') + '\'
+    $filename = [IO.Path]::GetFileName($recorded)
+    if ([string]::IsNullOrWhiteSpace($filename) -or $filename.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0) {
+        throw 'Invalid recorded staged archive filename.'
+    }
+    $candidate = $recorded
+    # A moved checkout changes only the root before this exact retained identity.
+    # Never search by filename or update the historical record to accept new bytes.
+    $suffix = "\.vdb\release-archives\$PackageId\$Version\$filename"
+    $isRetained = $recorded.EndsWith($suffix, [StringComparison]::OrdinalIgnoreCase)
+    if (-not $isRetained -and ($RequireRetained -or
+        $recorded.IndexOf('\.vdb\release-archives\', [StringComparison]::OrdinalIgnoreCase) -ge 0)) {
+        throw "The retained staged archive is outside this repository for $PackageId $Version."
+    }
+    if (-not (Test-Path -LiteralPath $recorded) -and $isRetained) {
+        $candidate = Join-Path $retainedRoot $filename
+    }
+    if (($RequireRetained -or $isRetained) -and
+        -not $candidate.Equals((Join-Path $retainedRoot $filename), [StringComparison]::OrdinalIgnoreCase)) {
+        throw "The retained staged archive is outside this repository for $PackageId $Version."
+    }
+    $ancestor = $candidate
+    while (-not [string]::IsNullOrEmpty($ancestor)) {
+        $item = Get-Item -LiteralPath $ancestor -Force -ErrorAction SilentlyContinue
+        if ($null -ne $item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "Recorded staged archive paths cannot contain reparse points: $ancestor"
+        }
+        $ancestor = [IO.Path]::GetDirectoryName($ancestor)
+    }
+    if (-not (Test-Path -LiteralPath $candidate -PathType Leaf) -or
+        (Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash -ne $ArchiveSha256) {
+        if ($AllowUnavailable) { return $null }
+        throw "The retained staged archive is missing or changed for $PackageId $Version. Restore the exact archive or use a new version."
+    }
+    return $candidate
+}
+
 # The staging caller holds the package's stage lock across reservation and queueing.
 # ReadOnly validates publication against an existing reservation without creating one.
 function Resolve-VortexStageArchive {
@@ -83,13 +138,8 @@ function Resolve-VortexStageArchive {
         if ($record.payloadSha256 -ne $payloadHash) {
             throw "$PackageId $Version is already reserved for different staged contents. Bump the mod version before staging or publishing this package."
         }
-        $selectedArchive = [IO.Path]::GetFullPath([string]$record.archivePath)
-        $archiveRoot = [IO.Path]::GetFullPath((Join-Path $RepoRoot ".vdb\release-archives\$PackageId\$Version")).TrimEnd('\') + '\'
-        if (-not $selectedArchive.StartsWith($archiveRoot, [StringComparison]::OrdinalIgnoreCase) -or
-            -not (Test-Path -LiteralPath $selectedArchive -PathType Leaf) -or
-            (Get-FileHash -LiteralPath $selectedArchive -Algorithm SHA256).Hash -ne $record.archiveSha256) {
-            throw "The retained staged archive is missing or changed for $PackageId $Version. Restore the exact archive or use a new version."
-        }
+        $selectedArchive = Resolve-VortexRecordedArchive -RepoRoot $RepoRoot -PackageId $PackageId -Version $Version `
+            -ArchivePath ([string]$record.archivePath) -ArchiveSha256 ([string]$record.archiveSha256) -RequireRetained
         return $selectedArchive
     }
 
@@ -112,13 +162,14 @@ function Resolve-VortexStageArchive {
         $matched = $false
         foreach ($receipt in $previous) {
             if ($receipt.archiveSha256 -eq $archiveHash) { $matched = $true; break }
-            if (-not [string]::IsNullOrWhiteSpace([string]$receipt.archivePath) -and
-                (Test-Path -LiteralPath $receipt.archivePath -PathType Leaf) -and
-                (Get-FileHash -LiteralPath $receipt.archivePath -Algorithm SHA256).Hash -eq $receipt.archiveSha256 -and
-                (Get-VortexArchivePayloadHash -ArchivePath $receipt.archivePath) -eq $payloadHash) {
-                $selectedArchive = [string]$receipt.archivePath
-                $matched = $true
-                break
+            if (-not [string]::IsNullOrWhiteSpace([string]$receipt.archivePath)) {
+                $previousArchive = Resolve-VortexRecordedArchive -RepoRoot $RepoRoot -PackageId $PackageId -Version $Version `
+                    -ArchivePath ([string]$receipt.archivePath) -ArchiveSha256 ([string]$receipt.archiveSha256) -AllowUnavailable
+                if ($null -ne $previousArchive -and (Get-VortexArchivePayloadHash -ArchivePath $previousArchive) -eq $payloadHash) {
+                    $selectedArchive = $previousArchive
+                    $matched = $true
+                    break
+                }
             }
         }
         if (-not $matched) {

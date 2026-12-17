@@ -321,6 +321,34 @@ if (operation === 'register') {
     $promotionRequest = [IO.File]::ReadAllText((Join-Path $fixtureBridgeState "requests\$($promotion.RequestId).json")) | ConvertFrom-Json
     Assert-VdbContract ($promotionRequest.operation -eq 'promote') 'promotion request used the wrong operation.'
 
+    Remove-Item -LiteralPath (Join-Path $fixtureBridgeState 'requests\promote-1.json') -Force -ErrorAction SilentlyContinue
+    $env:FIXTURE_OFFLINE = '1'
+    try {
+        Remove-Item Env:\FIXTURE_WAIT -ErrorAction SilentlyContinue
+        $offlineStage = & (Join-Path $fixtureTools 'Stage-VortexMod.ps1') -ModRoot $fixtureMod -PackageArchive $archive.FullName -VortexDevelopmentBridgeRoot $fixtureBridgeState -AcknowledgementWaitSeconds 0 | Select-Object -Last 1
+    }
+    finally {
+        Remove-Item Env:\FIXTURE_OFFLINE -ErrorAction SilentlyContinue
+    }
+    $offlineReceipt = [IO.File]::ReadAllText([string]$offlineStage.StageReceiptPath) | ConvertFrom-Json
+    $offlineRequest = [IO.File]::ReadAllText((Join-Path $fixtureBridgeState "requests\$($offlineStage.RequestId).json")) | ConvertFrom-Json
+    Assert-VdbContract ($offlineStage.Status -eq 'pending' -and $offlineReceipt.staging -eq 'pending' `
+        -and $offlineReceipt.archiveSha256 -eq $sha256 -and $offlineReceipt.requestId -eq $offlineStage.RequestId `
+        -and $offlineRequest.operation -eq 'finish') 'offline pending finish did not retain its exact archive and request.'
+    $pendingPromotion = Queue-VortexDevelopmentBridgePromotion -RepoRoot $fixtureRepo -Manifest $manifest -Receipt $releaseReceipt -ArchivePath $archive.FullName -BridgeRoot $fixtureBridgeState -StageAcknowledgementWaitSeconds 0
+    Assert-VdbContract ($pendingPromotion.Status -eq 'pending-stage' -and $pendingPromotion.RequestId -eq $offlineStage.RequestId `
+        -and -not (Test-Path -LiteralPath (Join-Path $fixtureBridgeState 'requests\promote-1.json'))) 'pending offline staging queued a promotion instead of retaining the stage request.'
+    $env:FIXTURE_WAIT = 'completed'
+    try {
+        $resumedPromotion = Queue-VortexDevelopmentBridgePromotion -RepoRoot $fixtureRepo -Manifest $manifest -Receipt $releaseReceipt -ArchivePath $archive.FullName -BridgeRoot $fixtureBridgeState -StageAcknowledgementWaitSeconds 0
+    }
+    finally {
+        Remove-Item Env:\FIXTURE_WAIT -ErrorAction SilentlyContinue
+    }
+    $resumedReceipt = [IO.File]::ReadAllText([string]$offlineStage.StageReceiptPath) | ConvertFrom-Json
+    Assert-VdbContract ($resumedPromotion.Status -eq 'queued' -and $resumedPromotion.BuildId -eq $offlineStage.BuildId `
+        -and $resumedReceipt.staging -eq 'completed') 'the retained offline stage did not later complete and queue promotion from the same release receipt.'
+
     $releaseReceipt.nexus.vortexFileId = ''
     $pending = Queue-VortexDevelopmentBridgePromotion -RepoRoot $fixtureRepo -Manifest $manifest -Receipt $releaseReceipt -ArchivePath $archive.FullName -BridgeRoot $fixtureBridgeState
     Assert-VdbContract ($pending.Status -eq 'pending-vortex-file-id') 'unresolved Vortex file identity did not fail closed.'

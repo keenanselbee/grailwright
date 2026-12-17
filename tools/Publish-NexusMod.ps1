@@ -1401,6 +1401,9 @@ try {
                 if ($vortexPromotionStatus -eq 'not-staged') {
                     Write-Warning "Nexus version $FileVersion was uploaded, but no exact VDB stage receipt matches its archive."
                 }
+                elseif ($vortexPromotionStatus -eq 'pending-stage') {
+                    Write-Host "Nexus version $FileVersion was uploaded; local finalization remains queued for when Vortex is available. After staging completes, run Promote-VortexRelease.ps1 for this exact release. No reupload is needed."
+                }
                 elseif ($vortexPromotionStatus -like 'pending-*') {
                     Write-Warning "Nexus version $FileVersion was uploaded, but Vortex metadata promotion remains $vortexPromotionStatus."
                 }

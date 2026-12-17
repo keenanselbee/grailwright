@@ -220,6 +220,27 @@ function Find-PackageName {
     return Convert-ToPackageFileName (Split-Path -Leaf $Root)
 }
 
+function Test-DevelopmentPackagePath {
+    param([Parameter(Mandatory = $true)][string]$RelativePath)
+
+    $segments = $RelativePath -split '[\\/]'
+    if ($segments | Where-Object { $_ -in @(".codex-temp", ".codex", ".github", ".vscode", ".git", ".svn", ".vs", "bin", "obj", "__pycache__", "src", "Source", "tools") }) {
+        return $true
+    }
+
+    $name = $segments[-1]
+    if ($name -in @("mod.json", "mod.schema.json", "API.txt", "AGENTS.md", "TEST-MATRIX.md", ".gitignore", ".gitattributes", ".gitmodules", ".editorconfig", "Directory.Build.props", "Directory.Build.targets", "NuGet.Config", "global.json")) {
+        return $true
+    }
+
+    if ($name -match '^(?i:nexus-(?:full-desc|short-desc|file-desc|changelog))\.(txt|md)$' -or
+        [System.IO.Path]::GetExtension($name) -in @(".cs", ".csproj", ".sln", ".slnx", ".props", ".targets", ".ps1", ".psm1", ".psd1")) {
+        return $true
+    }
+
+    return $false
+}
+
 function Test-ShouldSkipExportFile {
     param(
         [Parameter(Mandatory = $true)][System.IO.FileInfo]$File,
@@ -228,15 +249,8 @@ function Test-ShouldSkipExportFile {
 
     $relativePath = Get-RelativePathCompat -Root $Root -Path $File.FullName
     $segments = $relativePath -split '[\\/]'
-    if ($segments | Where-Object { $_ -in @(".git", ".svn", ".vs", "bin", "obj", "__pycache__", "docs", "images", "src", "Source", "tools") }) {
-        return $true
-    }
-
-    if ($File.Name -in @("mod.json", "mod.schema.json", "API.txt")) {
-        return $true
-    }
-
-    if ($File.Name -match '^(?i:nexus-(?:full-desc|short-desc|file-desc|changelog))\.(txt|md)$') {
+    if ((Test-DevelopmentPackagePath -RelativePath $relativePath) -or
+        ($segments | Where-Object { $_ -in @("docs", "images") })) {
         return $true
     }
 
@@ -388,6 +402,11 @@ function Assert-PortableArchiveLayout {
                 throw ('Export archive entry is outside the expected package folder: {0}' -f $entryName)
             }
 
+            $relativePath = $entryName.Substring($expectedPrefix.Length)
+            if (Test-DevelopmentPackagePath -RelativePath $relativePath) {
+                throw ('Export archive contains forbidden development content: {0}' -f $entryName)
+            }
+
             foreach ($segment in $entryName.Split('/')) {
                 if ([string]::IsNullOrWhiteSpace($segment) -or $segment -eq '.' -or $segment -eq '..') {
                     throw ('Export archive entry has an unsafe path: {0}' -f $entryName)
@@ -465,6 +484,10 @@ try {
         }
 
         foreach ($pluginFile in $pluginFiles) {
+            if (Test-ShouldSkipExportFile -File $pluginFile -Root $legacyPluginRoot) {
+                continue
+            }
+
             Copy-FileIntoScratch -SourceFile $pluginFile.FullName -DestinationFile (Join-Path $packageRoot $pluginFile.Name)
             $copiedFiles++
         }

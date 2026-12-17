@@ -1,0 +1,4 @@
+Version 1.0.4
+The limited launch task now starts Tainted Grail through Steam's game entry, providing its App ID and honoring Steam Library launch options.
+Steam's executable is resolved from the current user's installation, with clear rejection if it is missing.
+Pinned Windows shortcuts can use the same normal-permission task instead of launching the game directly without Steam context.

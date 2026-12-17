@@ -56,7 +56,7 @@ try {
     $item = [pscustomobject]@{ Package = $package; Version = [string]$manifest.version; ArtifactPath = $scratch; ArchivePath = $PackageArchive; ArchiveSha256 = $archiveSha256; BuildId = ''; StageReceiptPath = '' }
     $finish = Invoke-VortexFinishQueue -RepoRoot $RepoRoot -Items @($item) -VortexProfileId $VortexProfileId -StageOnly:$StageOnly -BridgeRoot $VortexDevelopmentBridgeRoot -AcknowledgementWaitSeconds $AcknowledgementWaitSeconds
     if ($finish.Status -eq 'pending' -or (($finish.Waited.Result.PSObject.Properties.Name -contains 'waiting') -and [bool]$finish.Waited.Result.waiting)) {
-        Write-Warning "VDB accepted finish request $($finish.Queued.Result.id), but Vortex has not completed it yet. It remains queued."
+        Write-Host "VDB accepted finish request $($finish.Queued.Result.id). Queued for processing when Vortex is available; Nexus publishing can continue with the retained archive."
     }
     $finishResult = $finish.Result
     $packageResult = @((Get-VortexFinishValue $finishResult 'builds') | Where-Object { $null -ne $_ -and $_.PSObject.Properties.Name -contains 'packageId' -and [string]$_.packageId -eq $package.PackageId }) | Select-Object -First 1

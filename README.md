@@ -280,9 +280,17 @@ lookup, links it to the existing staged version, and records the real page ID,
 numeric file ID, version, MD5, size, logical filename, and Nexus source through
 supported Vortex actions.
 
-Promotion is queued only after the exact stage has completed. Temporary active-game
-or Nexus metadata-indexing conditions remain retryable inside VDB. To retry the
-receipt-backed handoff explicitly without uploading anything, run:
+When Vortex is closed, a valid queued finish request is a successful handoff.
+Continue publishing the retained exact archive and updating Nexus descriptions;
+there is no need to open Vortex or repeatedly poll its status. Report the Nexus
+release as published and local deployment as queued for when Vortex opens.
+Failed/rejected requests and archive identity mismatches still require attention.
+
+Promotion is queued only after the exact stage has completed. A `pending-stage`
+result preserves the finish request and release receipts; after staging completes,
+use the command below to hand off promotion without rebuilding or reuploading.
+Temporary active-game or Nexus metadata-indexing conditions remain retryable
+inside VDB. To retry the receipt-backed handoff without uploading anything, run:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Promote-VortexRelease.ps1 -Mod BattlecryVoiceTuner -Version 1.4.6
@@ -325,13 +333,19 @@ The optional Grailwright Unelevated Launcher extension intercepts only the
 Steam `Fall of Avalon.exe` launch behind Vortex's Play button. After Vortex's
 normal deployment check, it registers and starts the per-user
 `Grailwright Launch Tainted Grail` scheduled task at Windows' limited run level.
-The Play hook invokes Task Scheduler directly, and the task runs
-`G:\Steam\steamapps\common\Tainted Grail FoA\Fall of Avalon.exe` with the game
-directory as its working directory. This prevents the game from inheriting an
+The Play hook invokes Task Scheduler directly, and the task runs the current
+user's registered Steam executable with `-applaunch 1466060` and Steam's
+directory as its working directory. Steam supplies the game's App ID and uses
+its Library launch options. This prevents the game from inheriting an
 elevated Vortex process token. Alternate primary tools and non-Steam
 installations are left alone. The
 existing Tainted Grail game extension continues to own discovery, BepInEx, and
 deployment.
+
+A pinned Windows shortcut can use the same limited task: target
+`C:\Windows\System32\schtasks.exe` with arguments
+`/Run /TN "Grailwright Launch Tainted Grail"`. Both routes then launch through
+Steam rather than starting the game executable without an App ID.
 
 Test, build, and install the extension, then restart Vortex once:
 

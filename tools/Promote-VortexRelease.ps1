@@ -12,6 +12,7 @@ $ErrorActionPreference = 'Stop'
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'NexusReleaseReceipts.ps1')
 . (Join-Path $PSScriptRoot 'VortexDevelopmentBridge.ps1')
+. (Join-Path $PSScriptRoot 'VortexStageVersion.ps1')
 
 $manifestMatches = @(Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'mods') -Recurse -File -Filter 'mod.json' | ForEach-Object {
     $manifest = [System.IO.File]::ReadAllText($_.FullName) | ConvertFrom-Json
@@ -45,10 +46,8 @@ $stageReceipt = Find-VortexDevelopmentBridgeStageReceipt `
 if ($null -eq $stageReceipt) {
     throw "No exact VDB stage receipt exists for '$($manifest.packageName)' $Version and the published archive hash."
 }
-$archivePath = [string]$stageReceipt.archivePath
-if ([string]::IsNullOrWhiteSpace($archivePath) -or -not (Test-Path -LiteralPath $archivePath -PathType Leaf)) {
-    throw "The exact staged archive is unavailable at '$archivePath'. Recreate those exact bytes before retrying promotion."
-}
+$archivePath = Resolve-VortexRecordedArchive -RepoRoot $RepoRoot -PackageId $package.PackageId -Version $Version `
+    -ArchivePath ([string]$stageReceipt.archivePath) -ArchiveSha256 ([string]$stageReceipt.archiveSha256)
 
 $queued = Queue-VortexDevelopmentBridgePromotion `
     -RepoRoot $RepoRoot `

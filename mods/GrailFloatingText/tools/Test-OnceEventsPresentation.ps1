@@ -2,7 +2,7 @@
 param()
 
 $ErrorActionPreference = 'Stop'
-$root = 'C:\Repositories\Grailwright'
+$root = 'C:\Repositories\Modding\Grailwright'
 $modRoot = Join-Path $root 'mods\GrailFloatingText'
 $sourceRoot = Join-Path $modRoot 'src'
 $ledger = Join-Path $sourceRoot 'OnceEventLedger.cs'

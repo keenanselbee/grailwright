@@ -20,9 +20,9 @@ using UnityEngine;
 [assembly: AssemblyDescription("Bounded, view-aware shadow selection companion for All Lights Cast Shadows")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("All Lights Cast Shadows Addon")]
-[assembly: AssemblyVersion("2.1.2.0")]
-[assembly: AssemblyFileVersion("2.1.2.0")]
-[assembly: AssemblyInformationalVersion("2.1.2")]
+[assembly: AssemblyVersion("2.1.3.0")]
+[assembly: AssemblyFileVersion("2.1.3.0")]
+[assembly: AssemblyInformationalVersion("2.1.3")]
 
 namespace TGAllLightsCastShadowsAddon
 {
@@ -39,7 +39,7 @@ namespace TGAllLightsCastShadowsAddon
         public const string PluginGuid =
             "ks.tgfoa.tg-all-lights-cast-shadows-addon";
         public const string PluginName = "All Lights Cast Shadows Addon";
-        public const string PluginVersion = "2.1.2";
+        public const string PluginVersion = "2.1.3";
         public const string ParentPluginGuid =
             "com.wessberg.tgalllightscastshadows";
         public const string MageLightPluginGuid = "Gotik0.magelight";
@@ -130,8 +130,7 @@ namespace TGAllLightsCastShadowsAddon
 
             try
             {
-                Type shadowManagerType = AccessTools.TypeByName(
-                    "TGAllLightsCastShadows.ShadowManager");
+                Type shadowManagerType = Grailwright.Shared.LightingParentBinding.ResolveType(ParentPluginGuid, "TGAllLightsCastShadows.ShadowManager");
                 if (shadowManagerType == null)
                 {
                     throw new TypeLoadException(
@@ -146,15 +145,12 @@ namespace TGAllLightsCastShadowsAddon
                     shadowManagerType,
                     "RestoreAllLoadedTrackedLights",
                     new[] { typeof(string) });
-                MethodInfo updateMethod = AccessTools.Method(
-                    shadowManagerType,
-                    "Update");
+                MethodInfo updateMethod = Grailwright.Shared.LightingParentBinding.RequireManagerUpdate(shadowManagerType);
                 MethodInfo beginSceneCooldownMethod = AccessTools.Method(
                     shadowManagerType,
                     "BeginSceneCooldown",
                     new[] { typeof(string) });
-                Type hdrpSupportType = AccessTools.TypeByName(
-                    "TGAllLightsCastShadows.HdrpSupport");
+                Type hdrpSupportType = Grailwright.Shared.LightingParentBinding.ResolveType(ParentPluginGuid, "TGAllLightsCastShadows.HdrpSupport");
                 MethodInfo hdrpRefreshMethod = hdrpSupportType == null
                     ? null
                     : AccessTools.Method(
@@ -178,6 +174,8 @@ namespace TGAllLightsCastShadowsAddon
                         "Could not find the parent light mod's shadow or HDRP methods.");
                     }
 
+                Grailwright.Shared.LightingParentBinding.ValidateSceneMethods(
+                    shadowManagerType, message => Logger.LogInfo(message));
                 InitializeConfig();
                 InitializeParentReflection(shadowManagerType);
                 InitializeManagedParentReflection(shadowManagerType);
@@ -220,6 +218,8 @@ namespace TGAllLightsCastShadowsAddon
                 _harmony.Patch(hdrpDimmerMethod, prefix: atlasPrefix);
 
                 ObserveParentRuntimeState(false);
+                SubscribeRuntimeConfigEvents();
+                SubscribeSceneTracking();
 
                 Logger.LogInfo(
                     PluginName
@@ -229,6 +229,7 @@ namespace TGAllLightsCastShadowsAddon
             }
             catch (Exception exception)
             {
+                if (_harmony != null) _harmony.UnpatchSelf();
                 Logger.LogError(
                     PluginName + " failed to initialize: " + exception);
                 Grailwright.Shared.GrailFloatingTextLoadErrorNotifier.TryShowLoadTimeError(PluginGuid, PluginName, exception);
@@ -478,6 +479,19 @@ namespace TGAllLightsCastShadowsAddon
 
             RestorePreservedSettings();
             RefreshExcludedFragments();
+            Grailwright.Shared.ConfigPreviousSettingsRecovery.Bind(
+                Config,
+                Logger,
+                PluginName,
+                ConfigSchemaVersion,
+                ConfigRecoveryBaselineSchema,
+                ConfigRecoveryKeepCurrentDefaultRules,
+                ConfigRecoveryPermanentExclusions);
+            Config.Save();
+        }
+
+        private void SubscribeRuntimeConfigEvents()
+        {
             _additionalExcludedLightPathFragments.SettingChanged +=
                 OnAdditionalExcludedLightPathFragmentsChanged;
             _protectShadowAtlas.SettingChanged +=
@@ -489,15 +503,6 @@ namespace TGAllLightsCastShadowsAddon
             SubscribeCombatConfigEvents();
             _diagnostics.SettingChanged +=
                 OnDiagnosticsSettingChanged;
-            Grailwright.Shared.ConfigPreviousSettingsRecovery.Bind(
-                Config,
-                Logger,
-                PluginName,
-                ConfigSchemaVersion,
-                ConfigRecoveryBaselineSchema,
-                ConfigRecoveryKeepCurrentDefaultRules,
-                ConfigRecoveryPermanentExclusions);
-            Config.Save();
         }
 
         private void ResetConfigIfSchemaChanged()
@@ -809,10 +814,8 @@ namespace TGAllLightsCastShadowsAddon
                 shadowManagerType,
                 "_nextScanTime");
 
-            Type localConfigType = AccessTools.TypeByName(
-                "TGAllLightsCastShadows.LocalConfig");
-            Type localConfigDataType = AccessTools.TypeByName(
-                "TGAllLightsCastShadows.LocalConfigData");
+            Type localConfigType = Grailwright.Shared.LightingParentBinding.ResolveType(ParentPluginGuid, "TGAllLightsCastShadows.LocalConfig");
+            Type localConfigDataType = Grailwright.Shared.LightingParentBinding.ResolveType(ParentPluginGuid, "TGAllLightsCastShadows.LocalConfigData");
             if (localConfigType != null && localConfigDataType != null)
             {
                 _parentCurrentConfigProperty = AccessTools.Property(
@@ -2228,6 +2231,7 @@ namespace TGAllLightsCastShadowsAddon
 
         private void OnDestroy()
         {
+            UnsubscribeSceneTracking();
             UnsubscribeCombatConfigEvents();
             UnsubscribeManagedShadowConfigEvents();
             UnsubscribeDawnDuskShadowConfigEvents();

@@ -1,0 +1,6 @@
+Version 0.1.1
+Renamed the package and log label to Wessberg Lighting Compatibility Fix, identifying the supported parent mods while retaining the existing installation identity.
+
+Version 0.1.0
+Add an early, fingerprint-gated in-memory scene-handle repair for reviewed All Lights Cast Shadows, Contact Shadows, and Global Illumination parents.
+Preserve original parent files and JSON directories, and leave parents without obsolete getters unmodified.

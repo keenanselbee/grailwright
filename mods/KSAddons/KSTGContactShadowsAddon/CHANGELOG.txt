@@ -1,3 +1,7 @@
+Version 0.1.5
+Added early-repair prerequisite diagnostics and startup/update API validation before installing addon hooks; the separate Grailwright Lighting Compatibility patcher preserves the original parent files.
+Bound parent reflection to the registered Contact Shadows plugin and validated its update signature before installing addon hooks.
+
 Version 0.1.4
 Removed numeric prefixes from the generated config sections and added explicit FoA Mod Manager ordering for every visible setting.
 Advanced ConfigSchemaVersion from 1 to 2 because settings moved to the clean General, Light Selection, Visuals, Notifications, and Diagnostics sections; this one-time cleanup regenerates defaults instead of guessing mappings from the retired section names.

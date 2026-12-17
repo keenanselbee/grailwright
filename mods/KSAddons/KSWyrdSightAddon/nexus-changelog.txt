@@ -1,3 +1,4 @@
-TargetVersion=1.2.8
-BaselineVersion=1.2.7
-Lowered the default quest scan, outline baking, outline refresh, and highlight-distance workload while keeping quest-giver highlighting functional. Continuous availability checks now run every 60 seconds, while each new Wyrd Sight pulse still refreshes immediately.
+TargetVersion=1.2.9
+BaselineVersion=1.2.8
+Added Wyrd Sight 1.3.0 support while retaining the inspected 1.2.0 interface, preserving native Wyrdnight updates, toggle notifications, and glow refreshes.
+Preserved auxiliary hotkeys and respected the parent master switch. Improved pulse ownership during fading and scene changes to avoid repeated off toggles.

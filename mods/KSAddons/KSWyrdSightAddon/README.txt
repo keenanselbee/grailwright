@@ -1,9 +1,9 @@
 Wyrd Sight Addon
-Version 1.2.8
+Version 1.2.9
 
 Platforms: Windows and Linux through Proton.
 
-Companion addon for Wyrd Sight 1.2.0.
+Companion addon for the inspected Wyrd Sight 1.2.0 and 1.3.0 Mono APIs.
 
 This addon changes Wyrd Sight's own Highlight Key from a toggle into a pulse:
 press the configured Wyrd Sight Highlight Key once, Wyrd Sight turns on briefly,
@@ -31,7 +31,7 @@ few seconds to become available. Archive parsing runs off the game thread, and
 the remaining scan is spread over small frame budgets.
 NPC reevaluation is event-driven, and outline rendering is fully suspended while
 Wyrd Sight is off. Availability refreshes at the start of each pulse and every
-15 seconds only when Wyrd Sight remains continuously active.
+60 seconds only when Wyrd Sight remains continuously active.
 
 The addon does not edit or enforce Wyrd Sight's visual settings. For the intended
 clean pulse look, Wyrd Sight works best with:
@@ -43,8 +43,14 @@ Safety behavior:
 - If Wyrd Sight was already on from outside the addon, the Highlight Key will not
   turn it off. The addon only turns off pulses it started.
 - Pressing the Highlight Key during an addon-owned pulse extends the pulse timer.
-- The addon suppresses Wyrd Sight's original Highlight Key toggle while enabled.
-- If Wyrd Sight changes its private input/toggle methods in a future update, the
+- The addon replaces Wyrd Sight's Highlight Key toggle while enabled, preserving
+  the illegal-item and storage-dump hotkeys, including overlapping bindings.
+- The parent master switch is respected. An external raw toggle stays external
+  even when the parent master switch makes Wyrd Sight inactive.
+- On scene reset, the parent's Start Enabled state remains parent-owned.
+- Logical pulse expiry removes quest outlines immediately. Item visuals then
+  follow the parent Fade Time; 1.3.0 defaults to a four-second fade.
+- If Wyrd Sight changes its required private API in a future update, the
   addon logs a warning and lets Wyrd Sight's original input handling continue.
 
 Config file: BepInEx/config/ks.tgfoa.wyrd-sight-addon.cfg
@@ -88,12 +94,12 @@ cached outlines, and render resources. If archive parsing has already started,
 that read may finish in the background and is retained so re-enabling cannot
 start a duplicate parse.
 
-Version 1.2.8 appears as Wyrd Sight Addon in BepInEx and Configuration
+Version 1.2.9 appears as Wyrd Sight Addon in BepInEx and Configuration
 Manager while keeping the existing ks.tgfoa.wyrd-sight-addon.cfg config path.
 It uses ConfigSchemaVersion 4. Older configs are backed up and a fresh
 default config is regenerated when the schema changes.
 
-Requires [BepInEx 5 Mono](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description) and Wyrd Sight 1.2.0. Quest-giver highlighting is
+Requires [BepInEx 5 Mono](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/50?tab=description) and a supported Wyrd Sight Mono parent (1.2.0 or 1.3.0). Quest-giver highlighting is
 standalone inside WyrdSightAddon.dll; AvalonUntold.dll is not required or shipped.
 
 PREVIOUS SETTINGS

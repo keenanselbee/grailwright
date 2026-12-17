@@ -1,3 +1,9 @@
+Version 1.2.9
+Added a validated Wyrd Sight 1.3.0 parent adapter while retaining the inspected 1.2.0 API. Pulses preserve native Wyrdnight updates, glow invalidation, and configured toggle notifications.
+Preserved illegal-item and storage-dump hotkeys when consuming the highlight key, including overlapping bindings, and respected the parent master switch and no-Hero guard.
+Separated raw pulse ownership from effective activity and visual fading, preventing repeated off toggles during the older parent fade. Scene resets release pulse ownership before the parent applies Start Enabled.
+Added executable adapter and lifecycle regression coverage, retained-parent metadata validation, and an authored gameplay test matrix.
+
 Version 1.2.8
 Reduced the default quest-giver outline distance from 20 to 15 metres, story-scan frame budget from 5 to 1 millisecond, outline-bake frame budget from 1.5 to 0.25 milliseconds, and animated outline refresh rate from 30 to 10 updates per second.
 Raised the continuous Wyrd Sight quest-availability refresh interval from 15 to 60 seconds; each new pulse still requests an immediate refresh.

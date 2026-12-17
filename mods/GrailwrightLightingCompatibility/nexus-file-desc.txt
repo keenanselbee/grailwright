@@ -1,0 +1,1 @@
+Bring back Wessberg's shadows and global illumination after the Halloween update.

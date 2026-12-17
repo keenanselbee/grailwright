@@ -83,6 +83,7 @@
     <Compile Include="CombatOverrideRuntime.cs" />
     <Compile Include="SlideSurfaceDetector.cs" />
     <Compile Include="SlideAudioRuntime.cs" />
+    <Compile Include="SlideSfxRoute.cs" />
     <Compile Include="..\..\..\..\tools\shared\GrailFloatingTextLoadErrorNotifier.cs">
       <Link>GrailFloatingTextLoadErrorNotifier.cs</Link>
     </Compile>

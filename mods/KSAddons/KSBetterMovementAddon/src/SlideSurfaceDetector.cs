@@ -30,6 +30,7 @@ namespace Keenan.TGFoA.BetterMovementAddon
 
         private VHeroFootsteps _heroFootsteps;
         private FootstepCategoryProvider _provider;
+        private ComputeShader _samplingShader;
         private bool _requestPending;
         private bool _providerFailureLogged;
         private int _activeGeneration;
@@ -148,23 +149,42 @@ namespace Keenan.TGFoA.BetterMovementAddon
 
             _disposed = true;
             _requestSerial++;
-            if (_provider != null)
+            // An outstanding readback still owns the sampler's native memory.
+            // Its continuation releases both resources after the readback completes.
+            if (!_requestPending)
             {
-                try
-                {
-                    _provider.Dispose();
-                }
-                catch (Exception exception)
-                {
-                    _logger.LogWarning(
-                        "Slide terrain sampler cleanup failed: "
-                        + exception.GetBaseException().Message);
-                }
-
-                _provider = null;
+                ReleaseProvider();
             }
 
             _heroFootsteps = null;
+        }
+
+        private void ReleaseProvider()
+        {
+            FootstepCategoryProvider provider = _provider;
+            ComputeShader shader = _samplingShader;
+            _provider = null;
+            _samplingShader = null;
+            try
+            {
+                if (provider != null)
+                {
+                    provider.Dispose();
+                }
+            }
+            catch (Exception exception)
+            {
+                _logger.LogWarning(
+                    "Slide terrain sampler cleanup failed: "
+                    + exception.GetBaseException().Message);
+            }
+            finally
+            {
+                if (shader != null)
+                {
+                    UnityEngine.Object.Destroy(shader);
+                }
+            }
         }
 
         private async UniTaskVoid ResolveTerrainAsync(
@@ -207,7 +227,12 @@ namespace Keenan.TGFoA.BetterMovementAddon
             }
             finally
             {
-                if (serial == _requestSerial)
+                if (_disposed)
+                {
+                    _requestPending = false;
+                    ReleaseProvider();
+                }
+                else if (serial == _requestSerial)
                 {
                     _requestPending = false;
                 }
@@ -255,13 +280,24 @@ namespace Keenan.TGFoA.BetterMovementAddon
                 return;
             }
 
-            if (_provider != null)
+            ReleaseProvider();
+            _heroFootsteps = footsteps;
+            try
             {
-                _provider.Dispose();
+                // The provider binds its output buffer on the shader itself.
+                // Sharing the hero's shader would redirect native footstep writes.
+                _samplingShader = UnityEngine.Object.Instantiate(shader);
+                _provider = new FootstepCategoryProvider(_samplingShader);
+            }
+            catch (Exception exception)
+            {
+                ReleaseProvider();
+                LogProviderFailureOnce(
+                    "Could not initialize the isolated slide terrain sampler: "
+                    + exception.GetBaseException().Message);
+                return;
             }
 
-            _heroFootsteps = footsteps;
-            _provider = new FootstepCategoryProvider(shader);
             _providerFailureLogged = false;
             if (_plugin.DiagnosticsEnabled)
             {

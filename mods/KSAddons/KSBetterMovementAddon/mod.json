@@ -2,7 +2,7 @@
   "id": "BetterMovementAddon",
   "displayName": "KS Better Movement Addon",
   "packageName": "BetterMovementAddon",
-  "version": "0.2.4",
+  "version": "0.2.7",
   "pluginGuid": "ks.tgfoa.better-movement-addon",
   "dll": "BetterMovementAddon.dll",
   "sourceFiles": [
@@ -10,6 +10,7 @@
     "src/CombatOverrideRuntime.cs",
     "src/SlideSurfaceDetector.cs",
     "src/SlideAudioRuntime.cs",
+    "src/SlideSfxRoute.cs",
     "../../../tools/shared/GrailFloatingTextLoadErrorNotifier.cs",
     "../../../tools/shared/ConfigPreviousSettingsRecovery.cs"
   ],

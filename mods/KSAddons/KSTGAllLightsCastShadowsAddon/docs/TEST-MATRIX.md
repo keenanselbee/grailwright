@@ -41,3 +41,12 @@
 | SHADOW-35 | Change the parent's shadow-strength setting while a handoff is fading out and again while fading in. | The live parent strength remains authoritative throughout; reapplication does not jump the transitional light to full strength and completion uses the latest configured value. | Not run |
 | SHADOW-36 | Run without MageLight or No Player Light, first with ExcludeHeroLight true and then false. | The vanilla indoor/outdoor HeroLight remains uncaptured while true and becomes ordinarily eligible while false; enabling either external owner still transfers complete ownership and preserves face reservation behavior. | Not run |
 | SHADOW-37 | Enter an additive interior and a standalone dungeon with the interior profile at defaults, then lower each interior limit separately and finally set each above the permanent or parent limit. | Defaults do not change the existing result; lower values tighten only the intended interior surface, higher values never raise permanent or parent bounds, exterior behavior returns on exit, and active combat limits remain the strictest applicable layer. | Not run |
+
+## Halloween compatibility candidate
+
+| Check | Expected result | Status |
+| --- | --- | --- |
+| Restart with the reviewed parent, updated addon, and Grailwright Lighting Compatibility patcher. | Early repair is logged before parent initialization; addon startup has no scene-handle or patch error. | Not run |
+| Travel between interiors and exterior scenes, load a save, and toggle parent/addon settings. | Correct effect, bounded work, original JSON path, and restoration without stale state. | Not run |
+| Use a native parent update without obsolete scene calls. | Temporary repair is skipped; compatible addon interfaces still validate. | Not run |
+| Remove the patcher with the reviewed incompatible parent installed. | Actionable prerequisite error; addon installs no partial hooks. | Not run |

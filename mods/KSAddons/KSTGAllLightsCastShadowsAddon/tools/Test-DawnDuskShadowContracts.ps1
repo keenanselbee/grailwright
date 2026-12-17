@@ -58,7 +58,7 @@ Assert-Contract ($controller.Contains('WeatherSecondsPerRealSecond') -and
     'Eyes real-time normalization does not use the live world-clock rate.'
 Assert-Contract ($controller.Contains(
     'FindObjectsByType<GameDayNightSystem>') -and
-    $controller.Contains('CalculateLoadedDawnDuskSceneSignature') -and
+    $controller.Contains('BeforeDawnDuskSceneTransition') -and
     $controller.Contains('_hasDawnDuskSceneSnapshot')) `
     'scene-bounded DayNightSystem discovery or caching is missing.'
 Assert-Contract ($controller.Contains(

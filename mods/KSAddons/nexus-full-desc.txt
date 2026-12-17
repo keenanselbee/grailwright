@@ -1,4 +1,4 @@
-[center][url=https://www.nexusmods.com/profile/keenanselbee/mods?gameId=5886&sortBy=downloads][img width=400,height=400]https://staticdelivery.nexusmods.com/mods/1704/images/27633/27633-1785657285-397105425.png[/img][/url][/center]
+[center][url=https://keenanselbee.com/grailwright/][img width=400,height=400]https://staticdelivery.nexusmods.com/mods/1704/images/27633/27633-1785657285-397105425.png[/img][/url][/center]
 [center][color=#C94A4A][size=6]KS Addons[/size][/color]
 [i]Companion addons for selected Tainted Grail: The Fall of Avalon mods.[/i][/center]
 
@@ -12,13 +12,13 @@ Each addon has its own folder and README. Install only the addons whose original
 
 [heading][color=#C94A4A][size=5]Included Addons[/size][/color][/heading]
 [list]
-[*][b]All Lights Cast Shadows Addon 2.1.2[/b] - for [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/133]All Lights Cast Shadows[/url] Mono file 1.0.0-mono, which loads in BepInEx as plugin version 1.2.0.[/*]
-[*][b]Better Movement Addon 0.2.4[/b] - for [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/102]Better Movement[/url] 1.3.0 or newer.[/*]
+[*][b]All Lights Cast Shadows Addon 2.1.3[/b] - for [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/133]All Lights Cast Shadows[/url] Mono file 1.0.0-mono, which loads in BepInEx as plugin version 1.2.0.[/*]
+[*][b]Better Movement Addon 0.2.7[/b] - for [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/102]Better Movement[/url] 1.3.0 or newer.[/*]
 [*][b]Better Volumetric Fog Addon 0.1.3[/b] - for [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/145]Better Volumetric Fog[/url] 1.0.2-mono, which loads in BepInEx as plugin version 1.0.0.[/*]
-[*][b]Contact Shadows Addon 0.1.4[/b] - for [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/135]Contact Shadows[/url] Mono file 1.0.0-mono, which loads in BepInEx as plugin version 1.0.0.[/*]
-[*][b]Global Illumination Addon 0.1.9[/b] - for [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/134]Global Illumination[/url] 1.0.0.[/*]
+[*][b]Contact Shadows Addon 0.1.5[/b] - for [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/135]Contact Shadows[/url] Mono file 1.0.0-mono, which loads in BepInEx as plugin version 1.0.0.[/*]
+[*][b]Global Illumination Addon 0.2.0[/b] - for [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/134]Global Illumination[/url] 1.0.0.[/*]
 [*][b]Persistent Corpses Addon 1.1.1[/b] - for [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/228]Persistent Corpses[/url] 1.0.0.[/*]
-[*][b]Wyrd Sight Addon 1.2.8[/b] - for [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/94]Wyrd Sight[/url], which loads in BepInEx as plugin version 1.2.0.[/*]
+[*][b]Wyrd Sight Addon 1.2.9[/b] - for [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/94]Wyrd Sight[/url] 1.2.0 and 1.3.0.[/*]
 [/list]
 
 [line]

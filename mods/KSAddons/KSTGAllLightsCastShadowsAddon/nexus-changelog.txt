@@ -1,12 +1,4 @@
-TargetVersion=2.1.2
-BaselineVersion=2.0.5
-
-Improved stable light selection with exact light-range sphere tests, a configurable retention advantage, and moderate screen-centre priority.
-
-Initial shadows now arrive in batches of four. Later replacements use one sequential 0.6-second handoff that fades the outgoing shadow to zero, restores it, and then fades the incoming shadow into the same slot without overlapping their shadow maps.
-
-Added an independent vanilla HeroLight exclusion while retaining stronger MageLight and No Player Light ownership integration and active MageLight face reservation.
-
-Added tightening-only interior limits for light count, distance, shadow-map faces, and promoted resolution. Their defaults match the permanent profile, and they can never raise a stricter permanent, parent, or combat limit.
-
-Credit to pupkidze007 for TGAllLightsCastShadowsSafe, whose evolved exact-sphere ranking, staged activation, sequential handoff, and interior-profile design informed this release.
+TargetVersion=2.1.3
+BaselineVersion=2.1.2
+Added parent API checks and guidance for using Wessberg Lighting Compatibility Fix from Miscellaneous files with the original lighting mod on the Halloween update.
+Replaced obsolete scene-handle calls with scene identity comparison and event-based tracking, including additive scene loads, unloads, and dawn/dusk changes.

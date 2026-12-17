@@ -2,11 +2,12 @@
   "id": "TGContactShadowsAddon",
   "displayName": "KS Contact Shadows Addon",
   "packageName": "TGContactShadowsAddon",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "pluginGuid": "ks.tgfoa.tg-contact-shadows-addon",
   "dll": "TGContactShadowsAddon.dll",
   "sourceFiles": [
     "src/TGContactShadowsAddon.cs",
+    "../../../tools/shared/LightingParentBinding.cs",
     "../../../tools/shared/GrailFloatingTextLoadErrorNotifier.cs",
     "../../../tools/shared/ConfigPreviousSettingsRecovery.cs"
   ],

@@ -27,7 +27,7 @@ Original mod targets:
 - Wyrd Sight Addon 1.2.6: for Wyrd Sight, which loads in BepInEx as plugin
   version 1.2.0. Its pulse also reveals untaken quest givers with Balanced
   story-lock filtering and an integrated, event-driven golden outline by default.
-- All Lights Cast Shadows Addon 2.1.2: bounded, view-aware selection for the All Lights Cast Shadows Mono file
+- All Lights Cast Shadows Addon 2.1.3: bounded, view-aware selection for the All Lights Cast Shadows Mono file
   1.0.0-mono, which loads in BepInEx as plugin version 1.2.0. It restores
   shadow state, protects special lighting, limits atlas pressure, ranks exact
   light-range spheres with stable centre priority, stages initial activation,
@@ -36,11 +36,11 @@ Original mod targets:
   optional directional shadow transition shortens the weak-shadow handoff at
   dawn and dusk, with live real-time normalization when Eyes in the Dark is
   installed.
-- Contact Shadows Addon 0.1.3: for Contact Shadows 1.0.0-mono. It enables the
+- Contact Shadows Addon 0.1.5: for Contact Shadows 1.0.0-mono. It enables the
   effect only in interiors by default, keeps up to four stable nearby point or
   spot lights active, and exactly restores touched light, camera, and volume
   state.
-- Global Illumination Addon 0.1.7: for Global Illumination 1.0.0. It
+- Global Illumination Addon 0.2.0: for Global Illumination 1.0.0. It
   starts new scenes at Performance by default, raises quality after sustained
   target frame rate, and uses separate interior and exterior Adaptive presets
   as recovery limits while preserving the parent's full-quality indoor look.
@@ -52,3 +52,8 @@ Original mod targets:
 
 The imported source versions may be newer than the original suite description
 line when an addon has received a follow-up update.
+
+The reviewed Halloween-update lighting parents also require the separate
+[Wessberg Lighting Compatibility Fix patcher](../GrailwrightLightingCompatibility/README.txt).
+It belongs under BepInEx/patchers; these addons remain under BepInEx/plugins.
+The candidate repairs are not yet certified by an in-game visual test.

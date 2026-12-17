@@ -18,6 +18,7 @@ page when one is known; addon rows also include the parent Nexus mod they patch.
 | --- | --- | --- |
 | [Ambush Integrity - Stealth Overhaul](mods/AmbushIntegrity) | 0.1.8 | Unpublished |
 | [Glorious UI](mods/GloriousUI) | 1.7.6 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/248) |
+| [Wessberg Lighting Compatibility Fix](mods/GrailwrightLightingCompatibility) | 0.1.1 | Local early-load compatibility patcher |
 | [Blood Magic Expansion](mods/BloodMagicExpansion) | 3.2.9 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/224) |
 | [Deeds of Avalon - Character Statistics](mods/DeedsOfAvalon) | 1.9.5 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/277) |
 | [Dishonored Dynamic Crosshair](mods/DishonoredDynamicCrosshair) | 3.7.4 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223) |
@@ -27,13 +28,13 @@ page when one is known; addon rows also include the parent Nexus mod they patch.
 | [Grail Floating Text](mods/GrailFloatingText) | 2.7.0 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247) |
 | [Killing Blow Mastery](mods/KillingBlowMastery) | 2.0.7 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/234) |
 | [King's Elegy - Main Menu Music](mods/KingsElegyMainMenuMusic) | 2.2.6 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/230) |
-| [KS Better Movement Addon](mods/KSAddons/KSBetterMovementAddon) | 0.2.4 | [KS Addons](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/225); targets [Better Movement](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/102) |
+| [KS Better Movement Addon](mods/KSAddons/KSBetterMovementAddon) | 0.2.7 | [KS Addons](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/225); targets [Better Movement](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/102) |
 | [KS Better Volumetric Fog Addon](mods/KSAddons/KSTGVolumetricFixAddon) | 0.1.3 | [KS Addons](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/225); targets [Better Volumetric Fog](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/145) |
 | [KS Persistent Corpses Addon](mods/KSAddons/KSPersistentCorpsesAddon) | 1.1.1 | [KS Addons](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/225); targets [Persistent Corpses](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/228) |
-| [KS All Lights Cast Shadows Addon](mods/KSAddons/KSTGAllLightsCastShadowsAddon) | 2.1.2 | [KS Addons](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/225); targets [All Lights Cast Shadows](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/133) |
-| [KS Contact Shadows Addon](mods/KSAddons/KSTGContactShadowsAddon) | 0.1.4 | [KS Addons](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/225); targets [Contact Shadows](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/135) |
-| [KS Global Illumination Addon](mods/KSAddons/KSTGGlobalIlluminationAddon) | 0.1.9 | [KS Addons](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/225); targets [Global Illumination](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/134) |
-| [KS Wyrd Sight Addon](mods/KSAddons/KSWyrdSightAddon) | 1.2.8 | [KS Addons](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/225); targets [Wyrd Sight](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/94) |
+| [KS All Lights Cast Shadows Addon](mods/KSAddons/KSTGAllLightsCastShadowsAddon) | 2.1.3 | [KS Addons](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/225); targets [All Lights Cast Shadows](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/133) |
+| [KS Contact Shadows Addon](mods/KSAddons/KSTGContactShadowsAddon) | 0.1.5 | [KS Addons](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/225); targets [Contact Shadows](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/135) |
+| [KS Global Illumination Addon](mods/KSAddons/KSTGGlobalIlluminationAddon) | 0.2.0 | [KS Addons](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/225); targets [Global Illumination](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/134) |
+| [KS Wyrd Sight Addon](mods/KSAddons/KSWyrdSightAddon) | 1.2.9 | [KS Addons](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/225); targets [Wyrd Sight](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/94) |
 | [No Player Light](mods/NoPlayerLight) | 1.3.5 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/238) |
 | [Battlecry Voice Tuner](mods/BattlecryVoiceTuner) | 1.4.5 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/252) |
 | [Reference Creature Spawner](mods/ReferenceCreatureSpawner) | 0.2.8 | Local diagnostic utility; source under `tools/reference-creature-spawner` |

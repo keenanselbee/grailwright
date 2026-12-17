@@ -21,9 +21,9 @@ using UnityEngine;
 [assembly: AssemblyDescription("Contextual indoor and outdoor performance profiles for Global Illumination")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("KS Global Illumination Addon")]
-[assembly: AssemblyVersion("0.1.9.0")]
-[assembly: AssemblyFileVersion("0.1.9.0")]
-[assembly: AssemblyInformationalVersion("0.1.9")]
+[assembly: AssemblyVersion("0.2.0.0")]
+[assembly: AssemblyFileVersion("0.2.0.0")]
+[assembly: AssemblyInformationalVersion("0.2.0")]
 
 namespace KSTGGlobalIlluminationAddon
 {
@@ -58,7 +58,7 @@ namespace KSTGGlobalIlluminationAddon
             "ks.tgfoa.tg-global-illumination-addon";
         public const string PluginName =
             "Global Illumination Addon";
-        public const string PluginVersion = "0.1.9";
+        public const string PluginVersion = "0.2.0";
         public const string ParentPluginGuid =
             "com.wessberg.tgglobalillumination";
 
@@ -125,9 +125,14 @@ namespace KSTGGlobalIlluminationAddon
 
             try
             {
+                Grailwright.Shared.LightingParentBinding.ValidateSceneMethods(
+                    Grailwright.Shared.LightingParentBinding.ResolveType(
+                        ParentPluginGuid, "TGGlobalIllumination.GlobalIlluminationManager"),
+                    message => Logger.LogInfo(message));
                 InitializeConfig();
                 InitializeParentReflection();
                 PatchParent();
+                SubscribeConfigEvents();
                 Logger.LogInfo(
                     PluginName
                     + " "
@@ -142,6 +147,7 @@ namespace KSTGGlobalIlluminationAddon
             }
             catch (Exception exception)
             {
+                if (_harmony != null) _harmony.UnpatchSelf();
                 Logger.LogError(PluginName + " failed to initialize: " + exception);
                 Grailwright.Shared.GrailFloatingTextLoadErrorNotifier.TryShowLoadTimeError(
                     PluginGuid,
@@ -363,7 +369,6 @@ namespace KSTGGlobalIlluminationAddon
                 ConfigRecoveryKeepCurrentDefaultRules,
                 ConfigRecoveryPermanentExclusions);
             Config.Save();
-            SubscribeConfigEvents();
         }
 
         private void SubscribeConfigEvents()
@@ -615,10 +620,8 @@ namespace KSTGGlobalIlluminationAddon
 
         private void InitializeParentReflection()
         {
-            Type managerType = AccessTools.TypeByName(
-                "TGGlobalIllumination.GlobalIlluminationManager");
-            Type localConfigType = AccessTools.TypeByName(
-                "TGGlobalIllumination.LocalConfig");
+            Type managerType = Grailwright.Shared.LightingParentBinding.ResolveType(ParentPluginGuid, "TGGlobalIllumination.GlobalIlluminationManager");
+            Type localConfigType = Grailwright.Shared.LightingParentBinding.ResolveType(ParentPluginGuid, "TGGlobalIllumination.LocalConfig");
             if (managerType == null || localConfigType == null)
             {
                 throw new TypeLoadException(
@@ -655,13 +658,12 @@ namespace KSTGGlobalIlluminationAddon
 
         private void PatchParent()
         {
-            Type managerType = AccessTools.TypeByName(
-                "TGGlobalIllumination.GlobalIlluminationManager");
+            Type managerType = Grailwright.Shared.LightingParentBinding.ResolveType(ParentPluginGuid, "TGGlobalIllumination.GlobalIlluminationManager");
             MethodInfo applyMethod = AccessTools.Method(
                 managerType,
                 "Apply",
                 new[] { typeof(string) });
-            MethodInfo updateMethod = AccessTools.Method(managerType, "Update");
+            MethodInfo updateMethod = Grailwright.Shared.LightingParentBinding.RequireManagerUpdate(managerType);
             if (applyMethod == null || updateMethod == null)
             {
                 throw new MissingMethodException(

@@ -1,7 +1,7 @@
 KS All Lights Cast Shadows Addon
 ================================
 
-Version: 2.1.2
+Version: 2.1.3
 Platforms: Windows and Linux through Proton.
 
 Original mod: All Lights Cast Shadows 1.2.0
@@ -282,3 +282,16 @@ PREVIOUS SETTINGS
 FoA Mod Manager always shows a final Import Previous Settings tab with the
 current and available backup schemas. Its one-shot action restores compatible
 customized settings, then automatically turns back off. Restart after importing.
+
+
+Halloween update compatibility
+------------------------------
+The reviewed older lighting parent also needs Grailwright Lighting Compatibility
+0.1.0 installed under BepInEx/patchers/GrailwrightLightingCompatibility. Keep this
+addon under BepInEx/plugins. Both components require a full game restart.
+The compatibility patcher repairs only reviewed parent binaries in memory before
+initialization. Original parent DLLs and their JSON files stay unchanged on disk.
+A parent without the obsolete scene getter bypasses that repair; the addon still
+checks its required interfaces. Arbitrary future parent or game updates are not
+certified. Unsupported startup/update calls stop addon hook installation with a
+diagnostic. Do not treat a clean startup as visual gameplay acceptance.

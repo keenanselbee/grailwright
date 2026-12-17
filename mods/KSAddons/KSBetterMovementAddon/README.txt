@@ -1,4 +1,4 @@
-KS Better Movement Addon 0.2.4
+KS Better Movement Addon 0.2.7
 
 Adds terrain-aware sliding sounds and optional combat speed normalization to Better Movement 1.3.0. Slide audio begins with the game's slide, follows long downhill slides, changes when the player crosses onto another surface, and fades when sliding ends or is cancelled.
 
@@ -71,3 +71,20 @@ The addon does not patch Immersive Footsteps' FMOD footstep method or reuse its 
 Troubleshooting
 
 Enable Diagnostics in the addon config and check BepInEx/LogOutput.log for detected surfaces, fallbacks, and FMOD errors. If blended terrain sampling is unavailable, explicitly tagged meshes still work and blended terrain temporarily uses the ground sound.
+
+Version 0.2.6 adds Slide playback diagnostics for up to 32 loop voices per session
+when Diagnostics is enabled. These report channel playback, volume, audibility,
+virtualization, SFX mixer state, and listener distance after playback starts.
+Surface-change messages also state whether the loop started successfully.
+Version 0.2.7 corrects SFX group lifetime and retries unavailable audio routes.
+It keeps an acquired bus lock while FMOD creates the group, checks the current
+group before playback, and restarts active loops when their route is replaced.
+It releases only locks acquired by this addon. ConfigSchemaVersion remains 4.
+The routing defect was reproduced with the installed audio engine; in-game
+audio and freeze verification are still required. Playback success or nonzero
+channel audibility alone does not prove that sound reaches the master output.
+
+Version 0.2.5 isolates the slide terrain shader from the game's footstep sampler.
+Restart the game after updating; disabling the older addon mid-session cannot
+restore a shader binding it has already changed. This fixes the shared-resource
+defect but has not yet been verified as the cause of the reported slide-start hang.

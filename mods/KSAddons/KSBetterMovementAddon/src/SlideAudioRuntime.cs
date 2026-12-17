@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using Awaken.TG.Main.AudioSystem;
@@ -29,6 +30,8 @@ namespace Keenan.TGFoA.BetterMovementAddon
             internal Channel Channel;
             internal float Fade;
             internal bool FadingOut;
+            internal float DiagnosticAt;
+            internal bool DiagnosticReported;
         }
 
         private static readonly Dictionary<string, string> FolderBySurface =
@@ -58,7 +61,7 @@ namespace Keenan.TGFoA.BetterMovementAddon
 
         private ChannelGroup _channelGroup;
         private Bus _sfxBus;
-        private bool _ownsSfxBusLock;
+        private readonly SlideSfxRoute _sfxRoute = new SlideSfxRoute();
         private bool _initialized;
         private bool _initializationFailed;
         private bool _initializationStarted;
@@ -67,8 +70,12 @@ namespace Keenan.TGFoA.BetterMovementAddon
         private float _initializationStartedAt;
         private float _nextInitializationAttemptAt;
         private string _currentSurface;
+        private string _requestedSurface;
+        private float _nextRouteAttemptAt;
+        private float _nextLoopAttemptAt;
         private Vector3 _lastPosition;
         private int _playbackWarnings;
+        private int _playbackDiagnostics;
 
         internal SlideAudioRuntime(
             BetterMovementAddonPlugin plugin,
@@ -147,6 +154,11 @@ namespace Keenan.TGFoA.BetterMovementAddon
             }
 
             string surface = ResolvePlayableSurface(requestedSurface);
+            _requestedSurface = surface;
+            if (!TryResolveSfxChannelGroup() || Time.unscaledTime < _nextLoopAttemptAt)
+            {
+                return;
+            }
             if (surface == null || string.Equals(surface, _currentSurface, StringComparison.Ordinal))
             {
                 return;
@@ -157,23 +169,27 @@ namespace Keenan.TGFoA.BetterMovementAddon
             SurfaceAudioSet set = _sets[surface];
             PlayOneShot(set.Starts, position, _plugin.Volume);
 
+            bool loopStarted = false;
             Sound loopSound;
             if (TrySelect(set.Loops, out loopSound))
             {
                 Channel channel;
                 if (TryPlaySound(loopSound, true, position, 0f, 1f, out channel))
                 {
+                    loopStarted = true;
                     _loopVoices.Add(new LoopVoice
                     {
                         Surface = surface,
                         Channel = channel,
                         Fade = _plugin.CrossfadeSeconds <= 0f ? 1f : 0f,
-                        FadingOut = false
+                        FadingOut = false,
+                        DiagnosticAt = Time.unscaledTime + 0.1f
                     });
                 }
             }
 
-            _currentSurface = surface;
+            _currentSurface = loopStarted ? surface : null;
+            _nextLoopAttemptAt = loopStarted ? 0f : Time.unscaledTime + InitializationRetrySeconds;
             if (_plugin.DiagnosticsEnabled)
             {
                 _logger.LogInfo(
@@ -181,13 +197,14 @@ namespace Keenan.TGFoA.BetterMovementAddon
                     + requestedSurface
                     + " to playable set "
                     + surface
-                    + ".");
+                    + "; loopStarted=" + loopStarted + ".");
             }
         }
 
         internal void EndSlide(Vector3 position)
         {
             _lastPosition = position;
+            _requestedSurface = null;
             if (_initialized
                 && _currentSurface != null
                 && _sets.TryGetValue(_currentSurface, out SurfaceAudioSet set))
@@ -211,6 +228,14 @@ namespace Keenan.TGFoA.BetterMovementAddon
             }
 
             _lastPosition = position;
+            if (!TryResolveSfxChannelGroup())
+            {
+                return;
+            }
+            if (!paused && _requestedSurface != null && _currentSurface == null)
+            {
+                SwitchSurface(_requestedSurface, position);
+            }
             float speedT = Mathf.InverseLerp(3f, 12f, horizontalSpeed);
             float volumeScale = Mathf.Lerp(
                 _plugin.MinimumSpeedVolumeScale,
@@ -229,8 +254,16 @@ namespace Keenan.TGFoA.BetterMovementAddon
             for (int index = _loopVoices.Count - 1; index >= 0; index--)
             {
                 LoopVoice voice = _loopVoices[index];
-                if (!voice.Channel.hasHandle())
+                bool playing = false;
+                RESULT result = voice.Channel.hasHandle()
+                    ? voice.Channel.isPlaying(out playing)
+                    : RESULT.ERR_INVALID_HANDLE;
+                if (result != RESULT.OK || !playing)
                 {
+                    if (!voice.FadingOut)
+                    {
+                        _currentSurface = null;
+                    }
                     _loopVoices.RemoveAt(index);
                     continue;
                 }
@@ -238,12 +271,34 @@ namespace Keenan.TGFoA.BetterMovementAddon
                 voice.Fade = voice.FadingOut
                     ? Mathf.Max(0f, voice.Fade - fadeStep)
                     : Mathf.Min(1f, voice.Fade + fadeStep);
-                voice.Channel.set3DAttributes(ref fmodPosition, ref fmodVelocity);
-                voice.Channel.set3DMinMaxDistance(
-                    _plugin.MinimumDistance,
-                    _plugin.MaximumDistance);
-                voice.Channel.setPitch(Mathf.Max(0.01f, pitch));
-                voice.Channel.setVolume(targetVolume * voice.Fade);
+                result = voice.Channel.set3DAttributes(ref fmodPosition, ref fmodVelocity);
+                if (result == RESULT.OK)
+                {
+                    result = voice.Channel.set3DMinMaxDistance(
+                        _plugin.MinimumDistance,
+                        _plugin.MaximumDistance);
+                }
+                if (result == RESULT.OK)
+                {
+                    result = voice.Channel.setPitch(Mathf.Max(0.01f, pitch));
+                }
+                if (result == RESULT.OK)
+                {
+                    result = voice.Channel.setVolume(targetVolume * voice.Fade);
+                }
+                if (result != RESULT.OK)
+                {
+                    voice.Channel.stop();
+                    if (!voice.FadingOut)
+                    {
+                        _currentSurface = null;
+                        _nextLoopAttemptAt = Time.unscaledTime + InitializationRetrySeconds;
+                    }
+                    _loopVoices.RemoveAt(index);
+                    WarnPlayback("FMOD lost a slide channel; retrying playback: " + result + ".");
+                    continue;
+                }
+                LogPlaybackDiagnostic(voice, position);
 
                 if (voice.FadingOut && voice.Fade <= 0f)
                 {
@@ -251,6 +306,54 @@ namespace Keenan.TGFoA.BetterMovementAddon
                     _loopVoices.RemoveAt(index);
                 }
             }
+        }
+
+        private void LogPlaybackDiagnostic(LoopVoice voice, Vector3 position)
+        {
+            if (!_plugin.DiagnosticsEnabled || voice.DiagnosticReported
+                || _playbackDiagnostics >= 32 || Time.unscaledTime < voice.DiagnosticAt)
+            {
+                return;
+            }
+
+            // Observe after the mixer has had time to process the start command.
+            // These queries do not change the game's mixer or listener state.
+            voice.DiagnosticReported = true;
+            _playbackDiagnostics++;
+            bool playing, virtualVoice, paused, muted, busPaused, busMuted;
+            float volume, audibility, busVolume, busFinalVolume, groupVolume;
+            bool groupPaused, groupMuted;
+            RESULT playingResult = voice.Channel.isPlaying(out playing);
+            RESULT virtualResult = voice.Channel.isVirtual(out virtualVoice);
+            RESULT pausedResult = voice.Channel.getPaused(out paused);
+            RESULT muteResult = voice.Channel.getMute(out muted);
+            RESULT volumeResult = voice.Channel.getVolume(out volume);
+            RESULT audibilityResult = voice.Channel.getAudibility(out audibility);
+            RESULT busVolumeResult = _sfxBus.getVolume(out busVolume, out busFinalVolume);
+            RESULT busPausedResult = _sfxBus.getPaused(out busPaused);
+            RESULT busMuteResult = _sfxBus.getMute(out busMuted);
+            RESULT groupVolumeResult = _channelGroup.getVolume(out groupVolume);
+            RESULT groupPausedResult = _channelGroup.getPaused(out groupPaused);
+            RESULT groupMuteResult = _channelGroup.getMute(out groupMuted);
+            VECTOR listener, velocity, forward, up;
+            RESULT listenerResult = RuntimeManager.CoreSystem.get3DListenerAttributes(
+                0, out listener, out velocity, out forward, out up);
+            float distance = listenerResult == RESULT.OK
+                ? Vector3.Distance(position, new Vector3(listener.x, listener.y, listener.z))
+                : float.NaN;
+            _logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                "Slide playback: surface={0}; playing={1}/{2}; virtual={3}/{4}; "
+                + "paused={5}/{6}; mute={7}/{8}; volume={9:F3}/{10}; audibility={11:F4}/{12}; "
+                + "SFXvolume={13:F3},final={14:F3}/{15}; SFXpaused={16}/{17}; SFXmute={18}/{19}; "
+                + "groupVolume={20:F3}/{21}; groupPaused={22}/{23}; groupMute={24}/{25}; "
+                + "listenerDistance={26:F2}/{27}; maxDistance={28:F2}; fade={29:F2}; fadingOut={30}.",
+                voice.Surface, playing, playingResult, virtualVoice, virtualResult,
+                paused, pausedResult, muted, muteResult, volume, volumeResult,
+                audibility, audibilityResult, busVolume, busFinalVolume, busVolumeResult,
+                busPaused, busPausedResult, busMuted, busMuteResult,
+                groupVolume, groupVolumeResult, groupPaused, groupPausedResult,
+                groupMuted, groupMuteResult, distance, listenerResult,
+                _plugin.MaximumDistance, voice.Fade, voice.FadingOut));
         }
 
         public void Dispose()
@@ -261,15 +364,8 @@ namespace Keenan.TGFoA.BetterMovementAddon
             }
 
             _disposed = true;
-            for (int index = 0; index < _loopVoices.Count; index++)
-            {
-                Channel channel = _loopVoices[index].Channel;
-                if (channel.hasHandle())
-                {
-                    channel.stop();
-                }
-            }
-            _loopVoices.Clear();
+            StopLoopVoices();
+            _requestedSurface = null;
 
             for (int index = 0; index < _ownedSounds.Count; index++)
             {
@@ -281,51 +377,50 @@ namespace Keenan.TGFoA.BetterMovementAddon
             }
             _ownedSounds.Clear();
             _sets.Clear();
-
-            if (_ownsSfxBusLock && _sfxBus.isValid())
-            {
-                _sfxBus.unlockChannelGroup();
-            }
-            _ownsSfxBusLock = false;
+            _sfxRoute.Dispose();
             _sfxBus = default(Bus);
             _channelGroup = default(ChannelGroup);
         }
 
+        private void StopLoopVoices()
+        {
+            for (int index = 0; index < _loopVoices.Count; index++)
+            {
+                Channel channel = _loopVoices[index].Channel;
+                if (channel.hasHandle())
+                {
+                    channel.stop();
+                }
+            }
+            _loopVoices.Clear();
+            _currentSurface = null;
+        }
+
         private bool TryResolveSfxChannelGroup()
         {
-            Bus sfxBus;
-            if (BusGroup.SFX.TryGetBus(out sfxBus))
+            if (Time.unscaledTime < _nextRouteAttemptAt)
             {
-                ChannelGroup sfxGroup;
-                RESULT groupResult = sfxBus.getChannelGroup(out sfxGroup);
-                bool ownsLock = false;
-                if (groupResult != RESULT.OK || !sfxGroup.hasHandle())
-                {
-                    RESULT lockResult = sfxBus.lockChannelGroup();
-                    ownsLock = lockResult == RESULT.OK;
-                    if (!ownsLock
-                        && lockResult != RESULT.ERR_ALREADY_LOCKED)
-                    {
-                        return false;
-                    }
-
-                    groupResult = sfxBus.getChannelGroup(out sfxGroup);
-                    if (groupResult != RESULT.OK || !sfxGroup.hasHandle())
-                    {
-                        if (ownsLock)
-                        {
-                            sfxBus.unlockChannelGroup();
-                        }
-                        return false;
-                    }
-                }
-
-                _sfxBus = sfxBus;
-                _ownsSfxBusLock = ownsLock;
-                _channelGroup = sfxGroup;
-                return true;
+                return false;
             }
-            return false;
+            Bus sfxBus;
+            if (!BusGroup.SFX.TryGetBus(out sfxBus))
+            {
+                sfxBus = default(Bus);
+            }
+            ChannelGroup group;
+            bool ready = _sfxRoute.TryResolve(sfxBus, out group);
+            if (_channelGroup.handle != group.handle || _sfxBus.handle != sfxBus.handle)
+            {
+                if (_channelGroup.hasHandle() && _initialized)
+                {
+                    WarnPlayback("The slide SFX route changed or became unavailable; recovering playback.");
+                }
+                StopLoopVoices();
+            }
+            _sfxBus = sfxBus;
+            _channelGroup = group;
+            _nextRouteAttemptAt = ready ? 0f : Time.unscaledTime + InitializationRetrySeconds;
+            return ready;
         }
 
         private void LoadSurfaceAudio()
@@ -478,6 +573,10 @@ namespace Keenan.TGFoA.BetterMovementAddon
             out Channel channel)
         {
             channel = default(Channel);
+            if (!TryResolveSfxChannelGroup())
+            {
+                return false;
+            }
             RESULT playResult = RuntimeManager.CoreSystem.playSound(
                 sound,
                 _channelGroup,

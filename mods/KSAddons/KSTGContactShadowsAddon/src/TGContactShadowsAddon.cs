@@ -18,9 +18,9 @@ using UnityEngine.Rendering.HighDefinition;
 [assembly: AssemblyDescription("Stable interior contact shadows with exact runtime restoration")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Contact Shadows Addon")]
-[assembly: AssemblyVersion("0.1.4.0")]
-[assembly: AssemblyFileVersion("0.1.4.0")]
-[assembly: AssemblyInformationalVersion("0.1.4")]
+[assembly: AssemblyVersion("0.1.5.0")]
+[assembly: AssemblyFileVersion("0.1.5.0")]
+[assembly: AssemblyInformationalVersion("0.1.5")]
 
 namespace TGContactShadowsAddon
 {
@@ -36,7 +36,7 @@ namespace TGContactShadowsAddon
         public const string PluginGuid =
             "ks.tgfoa.tg-contact-shadows-addon";
         public const string PluginName = "Contact Shadows Addon";
-        public const string PluginVersion = "0.1.4";
+        public const string PluginVersion = "0.1.5";
         public const string ParentPluginGuid =
             "com.wessberg.tgcontactshadows";
 
@@ -107,10 +107,15 @@ namespace TGContactShadowsAddon
 
             try
             {
+                Grailwright.Shared.LightingParentBinding.ValidateSceneMethods(
+                    Grailwright.Shared.LightingParentBinding.ResolveType(
+                        ParentPluginGuid, "TGContactShadows.ContactShadowManager"),
+                    message => Logger.LogInfo(message));
                 InitializeConfig();
                 InitializeParentIntegration();
                 PatchParent();
                 ObserveParentRuntimeState(false);
+                SubscribeConfigEvents();
                 Logger.LogInfo(
                     PluginName
                     + " "
@@ -119,6 +124,7 @@ namespace TGContactShadowsAddon
             }
             catch (Exception exception)
             {
+                if (_harmony != null) _harmony.UnpatchSelf();
                 Logger.LogError(
                     PluginName + " failed to initialize: " + exception);
                 Grailwright.Shared.GrailFloatingTextLoadErrorNotifier
@@ -299,7 +305,6 @@ namespace TGContactShadowsAddon
                     Grailwright.Shared.ConfigUiDescription.DiagnosticsSectionOrder, 0));
 
             RestorePreservedSettings();
-            SubscribeConfigEvents();
             Grailwright.Shared.ConfigPreviousSettingsRecovery.Bind(
                 Config,
                 Logger,
@@ -563,14 +568,10 @@ namespace TGContactShadowsAddon
 
         private void InitializeParentIntegration()
         {
-            Type managerType = AccessTools.TypeByName(
-                "TGContactShadows.ContactShadowManager");
-            Type localConfigType = AccessTools.TypeByName(
-                "TGContactShadows.LocalConfig");
-            _parentConfigDataType = AccessTools.TypeByName(
-                "TGContactShadows.LocalConfigData");
-            Type hdrpSupportType = AccessTools.TypeByName(
-                "TGContactShadows.HdrpSupport");
+            Type managerType = Grailwright.Shared.LightingParentBinding.ResolveType(ParentPluginGuid, "TGContactShadows.ContactShadowManager");
+            Type localConfigType = Grailwright.Shared.LightingParentBinding.ResolveType(ParentPluginGuid, "TGContactShadows.LocalConfig");
+            _parentConfigDataType = Grailwright.Shared.LightingParentBinding.ResolveType(ParentPluginGuid, "TGContactShadows.LocalConfigData");
+            Type hdrpSupportType = Grailwright.Shared.LightingParentBinding.ResolveType(ParentPluginGuid, "TGContactShadows.HdrpSupport");
             if (managerType == null
                 || localConfigType == null
                 || _parentConfigDataType == null
@@ -622,8 +623,7 @@ namespace TGContactShadowsAddon
 
         private void PatchParent()
         {
-            Type managerType = AccessTools.TypeByName(
-                "TGContactShadows.ContactShadowManager");
+            Type managerType = Grailwright.Shared.LightingParentBinding.ResolveType(ParentPluginGuid, "TGContactShadows.ContactShadowManager");
             MethodInfo applyMethod = AccessTools.Method(
                 managerType,
                 "ApplyAll",
@@ -636,7 +636,7 @@ namespace TGContactShadowsAddon
                 managerType,
                 "BeginSceneCooldown",
                 new[] { typeof(string) });
-            MethodInfo updateMethod = AccessTools.Method(managerType, "Update");
+            MethodInfo updateMethod = Grailwright.Shared.LightingParentBinding.RequireManagerUpdate(managerType);
             if (applyMethod == null
                 || revertMethod == null
                 || cooldownMethod == null

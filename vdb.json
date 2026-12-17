@@ -3,6 +3,7 @@
   "id": "grailwright",
   "gameId": "taintedgrailthefallofavalon",
   "packages": [
+    { "id": "grailwrightlightingcompatibility", "displayName": "Wessberg Lighting Compatibility Fix", "logicalFileName": "Wessberg Lighting Compatibility Fix", "installation": "prepared-directory", "modType": "bepinex-patcher", "activation": "stage-only", "nexus": { "gameDomain": "taintedgrailthefallofavalon", "gameScopedModId": "225", "groupId": "8333865" } },
     { "id": "ambushintegrity", "displayName": "Ambush Integrity - Stealth Overhaul", "logicalFileName": "Ambush Integrity - Stealth Overhaul", "installation": "prepared-directory", "modType": "", "activation": "stage-only", "nexus": { "gameDomain": "taintedgrailthefallofavalon", "gameScopedModId": "289", "groupId": "7829319" } },
     { "id": "battlecryvoicetuner", "displayName": "Battlecry Voice Tuner", "logicalFileName": "Battlecry Voice Tuner", "installation": "prepared-directory", "modType": "", "activation": "stage-only", "nexus": { "gameDomain": "taintedgrailthefallofavalon", "gameScopedModId": "252", "groupId": "7733376" } },
     { "id": "bloodmagicexpansion", "displayName": "Blood Magic Expansion", "logicalFileName": "Blood Magic Expansion", "installation": "prepared-directory", "modType": "", "activation": "stage-only", "nexus": { "gameDomain": "taintedgrailthefallofavalon", "gameScopedModId": "224", "groupId": "7679661" } },

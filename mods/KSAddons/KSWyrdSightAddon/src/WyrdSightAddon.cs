@@ -12,8 +12,8 @@ using UnityEngine;
 [assembly: AssemblyDescription("Pulse-key and quest-giver companion addon for Wyrd Sight")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Wyrd Sight Addon")]
-[assembly: AssemblyVersion("1.2.8.0")]
-[assembly: AssemblyFileVersion("1.2.8.0")]
+[assembly: AssemblyVersion("1.2.9.0")]
+[assembly: AssemblyFileVersion("1.2.9.0")]
 
 namespace Keenan.TGFoA.WyrdSightAddon
 {
@@ -24,7 +24,7 @@ namespace Keenan.TGFoA.WyrdSightAddon
     {
         public const string PluginGuid = "ks.tgfoa.wyrd-sight-addon";
         public const string PluginName = "Wyrd Sight Addon";
-        public const string PluginVersion = "1.2.8";
+        public const string PluginVersion = "1.2.9";
         public const string ParentPluginGuid = "WyrdSight";
 
         private const int ConfigSchemaVersion = 4;
@@ -66,13 +66,10 @@ namespace Keenan.TGFoA.WyrdSightAddon
         private Harmony _harmony;
         private BaseUnityPlugin _parentPlugin;
         private ConfigFile _parentConfig;
-        private ConfigEntry<KeyCode> _highlightKeyEntry;
-        private KeyCode _highlightKey = KeyCode.None;
-        private MethodInfo _toggleWyrdSightMethod;
-        private MethodInfo _isToggledOnGetter;
-        private MethodInfo _isToggleTargetOnGetter;
+        private WyrdSightParentAdapter _parentAdapter;
         private bool _parentReady;
         private bool _reportedParentFailure;
+        private object _rejectedParent;
 
         private AvalonUntold.GlowController _questGiverRuntime;
 
@@ -101,29 +98,26 @@ namespace Keenan.TGFoA.WyrdSightAddon
 
                 if (!TryResolveParentFromChainloader())
                 {
-                    Logger.LogWarning(
-                        "Could not resolve the Wyrd Sight parent plugin. The addon will stay inactive until Wyrd Sight is available.");
+                    if (!_reportedParentFailure)
+                    {
+                        Logger.LogWarning(
+                            "Could not resolve the Wyrd Sight parent plugin. Check that a supported Mono parent is loaded.");
+                    }
                     Grailwright.Shared.GrailFloatingTextLoadErrorNotifier.TryShowLoadTimeError(PluginGuid, PluginName, "load-time error. Parent plugin unavailable; check BepInEx log.");
                     return;
                 }
 
-                MethodInfo handleInputMethod = AccessTools.Method(
-                    _parentPlugin.GetType(),
-                    "HandleInput",
-                    Type.EmptyTypes);
-                if (handleInputMethod == null)
-                {
-                    throw new MissingMethodException(
-                        _parentPlugin.GetType().FullName,
-                        "HandleInput");
-                }
-
                 _harmony = new Harmony(PluginGuid);
                 _harmony.Patch(
-                    handleInputMethod,
+                    _parentAdapter.HandleInput,
                     prefix: new HarmonyMethod(
                         typeof(WyrdSightInputPatch),
                         nameof(WyrdSightInputPatch.BeforeHandleInput)));
+
+                _harmony.Patch(
+                    _parentAdapter.SceneChanged,
+                    prefix: new HarmonyMethod(typeof(WyrdSightInputPatch),
+                        nameof(WyrdSightInputPatch.BeforeSceneChanged)));
 
                 _questGiverRuntime = new AvalonUntold.GlowController(Logger);
 
@@ -151,6 +145,11 @@ namespace Keenan.TGFoA.WyrdSightAddon
 
         private void Update()
         {
+            if (!_parentReady)
+            {
+                return;
+            }
+
             UpdateOwnedPulse();
 
             if (_questGiverRuntime != null
@@ -185,7 +184,10 @@ namespace Keenan.TGFoA.WyrdSightAddon
 
             if (_enabled != null && !_enabled.Value)
             {
-                TryEndOwnedPulse(Time.realtimeSinceStartup, "addon disabled");
+                if (_offAttempts == 0 || Time.realtimeSinceStartup >= _nextOffAttemptAt)
+                {
+                    TryEndOwnedPulse(Time.realtimeSinceStartup, "addon disabled");
+                }
                 return;
             }
 
@@ -209,18 +211,34 @@ namespace Keenan.TGFoA.WyrdSightAddon
             }
         }
 
+        private void OnDisable()
+        {
+            ReleaseOwnedPulseForTeardown("addon component disabled");
+            if (_questGiverRuntime != null)
+            {
+                _questGiverRuntime.Disable();
+            }
+        }
+
+        private void BeforeParentSceneChanged()
+        {
+            // The parent replaces its raw state with Start Enabled during this call.
+            // Its new state belongs to the parent, even if a pulse was active.
+            ClearOwnedPulse();
+            if (_questGiverRuntime != null)
+            {
+                _questGiverRuntime.Disable();
+            }
+        }
+
         private void OnDestroy()
         {
-            if (_ownsPulse)
-            {
-                TryEndOwnedPulse(Time.realtimeSinceStartup, "addon unloading");
-            }
+            ReleaseOwnedPulseForTeardown("addon unloading");
 
-            if (_parentConfig != null)
-            {
-                _parentConfig.SettingChanged -= ParentConfigSettingChanged;
-                _parentConfig = null;
-            }
+            ClearOwnedPulse();
+            _parentAdapter = null;
+            _parentReady = false;
+            _parentConfig = null;
 
             if (_highlightQuestGivers != null)
             {
@@ -255,9 +273,24 @@ namespace Keenan.TGFoA.WyrdSightAddon
             }
         }
 
+        private void ReleaseOwnedPulseForTeardown(string reason)
+        {
+            if (!_ownsPulse)
+            {
+                return;
+            }
+            TryEndOwnedPulse(Time.realtimeSinceStartup, reason);
+            if (_ownsPulse)
+            {
+                Logger.LogWarning("Could not finish the owned Wyrd Sight pulse while "
+                    + reason + ". Ownership released; no state was forced without a Hero.");
+                ClearOwnedPulse();
+            }
+        }
+
         internal bool BeforeWyrdSightHandleInput(object parentInstance)
         {
-            if (_enabled == null || !_enabled.Value)
+            if (!enabled || _enabled == null || !_enabled.Value)
             {
                 return true;
             }
@@ -267,12 +300,23 @@ namespace Keenan.TGFoA.WyrdSightAddon
                 return true;
             }
 
-            if (_highlightKey == KeyCode.None || !Input.GetKeyDown(_highlightKey))
+            if (Awaken.TG.Main.Heroes.Hero.Current == null
+                || _parentAdapter.HighlightKey == KeyCode.None
+                || !Input.GetKeyDown(_parentAdapter.HighlightKey))
             {
                 return true;
             }
 
-            StartOrExtendPulse();
+            try
+            {
+                StartOrExtendPulse();
+                _parentAdapter.HandleAuxiliaryInput(true, Input.GetKeyDown);
+            }
+            catch (Exception exception)
+            {
+                ReportParentFailure("Wyrd Sight input adapter failed; native controls resume on the next input: "
+                    + exception.GetBaseException().Message);
+            }
             return false;
         }
 
@@ -502,39 +546,25 @@ namespace Keenan.TGFoA.WyrdSightAddon
                 return ReportParentFailure("Wyrd Sight parent instance is not a BepInEx plugin.");
             }
 
-            if (_parentConfig != null)
+            if (ReferenceEquals(_rejectedParent, parentInstance))
             {
-                _parentConfig.SettingChanged -= ParentConfigSettingChanged;
+                return false;
             }
-
-            Type parentType = parentInstance.GetType();
-            _toggleWyrdSightMethod = AccessTools.Method(
-                parentType,
-                "ToggleWyrdSight",
-                Type.EmptyTypes);
-            _isToggledOnGetter = AccessTools.PropertyGetter(parentType, "IsToggledOn");
-            _isToggleTargetOnGetter = AccessTools.PropertyGetter(parentType, "IsToggleTargetOn");
-
-            if (_toggleWyrdSightMethod == null)
-            {
-                return ReportParentFailure("Could not find Wyrd Sight's ToggleWyrdSight method.");
-            }
-
-            if (_isToggledOnGetter == null)
-            {
-                return ReportParentFailure("Could not find Wyrd Sight's IsToggledOn property.");
-            }
-
             _parentPlugin = parentPlugin;
             _parentConfig = parentPlugin.Config;
-            _parentReady = TryRefreshHighlightKey();
-            if (_parentReady)
+            try
             {
+                _parentAdapter = new WyrdSightParentAdapter(parentInstance, _parentConfig);
+                _parentReady = true;
                 _reportedParentFailure = false;
-                _parentConfig.SettingChanged += ParentConfigSettingChanged;
+                LogDiagnostic("Resolved Wyrd Sight " + _parentAdapter.Contract + " adapter.");
+                return true;
             }
-
-            return _parentReady;
+            catch (Exception exception)
+            {
+                return ReportParentFailure("Unsupported Wyrd Sight parent; addon inactive and native controls retained. "
+                    + exception.GetBaseException().Message);
+            }
         }
 
         private void QuestGiverSettingChanged(object sender, EventArgs args)
@@ -550,52 +580,13 @@ namespace Keenan.TGFoA.WyrdSightAddon
             LogDiagnostic("Quest-giver settings changed; the integrated detector will refresh on its next frame.");
         }
 
-        private bool TryRefreshHighlightKey()
-        {
-            ConfigEntry<KeyCode> highlightKeyEntry;
-            if (_parentConfig == null
-                || !_parentConfig.TryGetEntry<KeyCode>(
-                    "General",
-                    "Highlight Key",
-                    out highlightKeyEntry))
-            {
-                return ReportParentFailure("Could not read Wyrd Sight's General / Highlight Key setting.");
-            }
-
-            _highlightKeyEntry = highlightKeyEntry;
-            _highlightKey = highlightKeyEntry.Value;
-            LogDiagnostic("Wyrd Sight highlight key resolved to " + _highlightKey + ".");
-            return true;
-        }
-
-        private void ParentConfigSettingChanged(object sender, SettingChangedEventArgs args)
-        {
-            if (args == null || args.ChangedSetting == null)
-            {
-                return;
-            }
-
-            ConfigDefinition definition = args.ChangedSetting.Definition;
-            if (definition == null
-                || !string.Equals(definition.Section, "General", StringComparison.Ordinal)
-                || !string.Equals(definition.Key, "Highlight Key", StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            if (_highlightKeyEntry != null)
-            {
-                _highlightKey = _highlightKeyEntry.Value;
-                LogDiagnostic("Wyrd Sight highlight key changed to " + _highlightKey + ".");
-            }
-            else
-            {
-                TryRefreshHighlightKey();
-            }
-        }
-
         private void StartOrExtendPulse()
         {
+            if (!_parentAdapter.Enabled)
+            {
+                return;
+            }
+
             float now = Time.realtimeSinceStartup;
             float duration = GetPulseDurationSeconds();
 
@@ -633,7 +624,7 @@ namespace Keenan.TGFoA.WyrdSightAddon
 
             if (!TryGetParentToggledOn(out toggledOn) || !toggledOn)
             {
-                Logger.LogWarning(
+                ReportParentFailure(
                     "Tried to start a Wyrd Sight pulse, but Wyrd Sight did not report an enabled state.");
                 ClearOwnedPulse();
                 return;
@@ -657,11 +648,10 @@ namespace Keenan.TGFoA.WyrdSightAddon
             int maximumOffAttempts = GetMaximumOffAttempts();
             if (_offAttempts >= maximumOffAttempts)
             {
-                Logger.LogWarning(
+                ReportParentFailure(
                     "Wyrd Sight stayed on after "
                     + maximumOffAttempts.ToString(CultureInfo.InvariantCulture)
-                    + " addon off attempts. Clearing addon ownership to avoid repeated toggles.");
-                ClearOwnedPulse();
+                    + " addon off attempts. Addon inactive; native controls resume on the next input.");
                 return;
             }
 
@@ -708,13 +698,12 @@ namespace Keenan.TGFoA.WyrdSightAddon
             int maximumOffAttempts = GetMaximumOffAttempts();
             if (_offAttempts >= maximumOffAttempts)
             {
-                Logger.LogWarning(
+                ReportParentFailure(
                     "Could not turn off the addon-owned Wyrd Sight pulse after "
                     + _offAttempts.ToString(CultureInfo.InvariantCulture)
                     + " attempts while "
                     + reason
-                    + ". Clearing addon ownership.");
-                ClearOwnedPulse();
+                    + ". Addon inactive; native controls resume on the next input.");
                 return;
             }
 
@@ -724,60 +713,30 @@ namespace Keenan.TGFoA.WyrdSightAddon
 
         private bool TryGetParentToggledOn(out bool toggledOn)
         {
-            toggledOn = false;
-            if (_parentPlugin == null || _isToggledOnGetter == null)
-            {
-                ReportParentFailure("Wyrd Sight parent state is unavailable.");
-                return false;
-            }
-
-            try
-            {
-                object value = _isToggledOnGetter.Invoke(_parentPlugin, null);
-                if (value is bool)
-                {
-                    toggledOn = (bool)value;
-                    return true;
-                }
-
-                ReportParentFailure("Wyrd Sight IsToggledOn did not return a Boolean value.");
-                return false;
-            }
-            catch (Exception exception)
-            {
-                ReportParentFailure(
-                    "Could not read Wyrd Sight toggle state: "
-                    + exception.GetBaseException().Message);
-                return false;
-            }
+            return TryReadParentState(false, out toggledOn);
         }
 
         private bool TryGetParentToggleTargetOn(out bool targetOn)
         {
-            targetOn = false;
-            if (_parentPlugin == null || _isToggleTargetOnGetter == null)
-            {
-                return TryGetParentToggledOn(out targetOn);
-            }
+            return TryReadParentState(true, out targetOn);
+        }
 
+        private bool TryReadParentState(bool effective, out bool state)
+        {
+            state = false;
+            if (!_parentReady || _parentAdapter == null)
+            {
+                return false;
+            }
             try
             {
-                object value = _isToggleTargetOnGetter.Invoke(_parentPlugin, null);
-                if (value is bool)
-                {
-                    targetOn = (bool)value;
-                    return true;
-                }
-
-                ReportParentFailure("Wyrd Sight IsToggleTargetOn did not return a Boolean value.");
-                return false;
+                state = effective ? _parentAdapter.ReadActive() : _parentAdapter.ReadRaw();
+                return true;
             }
             catch (Exception exception)
             {
-                ReportParentFailure(
-                    "Could not read Wyrd Sight target state: "
+                return ReportParentFailure("Could not read Wyrd Sight state; native controls retained: "
                     + exception.GetBaseException().Message);
-                return false;
             }
         }
 
@@ -801,25 +760,22 @@ namespace Keenan.TGFoA.WyrdSightAddon
 
         private bool TryToggleParent(string reason)
         {
-            if (_parentPlugin == null || _toggleWyrdSightMethod == null)
+            if (!_parentReady || _parentAdapter == null)
             {
-                ReportParentFailure("Wyrd Sight parent toggle method is unavailable.");
                 return false;
             }
-
             try
             {
-                _toggleWyrdSightMethod.Invoke(_parentPlugin, null);
-                LogDiagnostic("Invoked Wyrd Sight toggle while " + reason + ".");
-                return true;
+                return _parentAdapter.Toggle(Awaken.TG.Main.Heroes.Hero.Current != null);
             }
             catch (Exception exception)
             {
-                ReportParentFailure(
-                    "Could not invoke Wyrd Sight toggle while "
-                    + reason
-                    + ": "
-                    + exception.GetBaseException().Message);
+                // Keep owned off retries bounded; the adapter restores raw state on failure.
+                if (!_ownsPulse)
+                {
+                    ReportParentFailure("Could not start Wyrd Sight pulse; native controls resume on the next input: "
+                        + exception.GetBaseException().Message);
+                }
                 return false;
             }
         }
@@ -888,6 +844,12 @@ namespace Keenan.TGFoA.WyrdSightAddon
         private bool ReportParentFailure(string message)
         {
             _parentReady = false;
+            _rejectedParent = _parentPlugin;
+            ClearOwnedPulse();
+            if (_questGiverRuntime != null)
+            {
+                _questGiverRuntime.Disable();
+            }
             if (!_reportedParentFailure)
             {
                 Logger.LogWarning(message);
@@ -907,6 +869,14 @@ namespace Keenan.TGFoA.WyrdSightAddon
 
         private static class WyrdSightInputPatch
         {
+            public static void BeforeSceneChanged()
+            {
+                if (Instance != null)
+                {
+                    Instance.BeforeParentSceneChanged();
+                }
+            }
+
             public static bool BeforeHandleInput(object __instance)
             {
                 WyrdSightAddonPlugin instance = Instance;

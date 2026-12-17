@@ -1,0 +1,19 @@
+{
+  "id": "GrailwrightLightingCompatibility",
+  "displayName": "Wessberg Lighting Compatibility Fix",
+  "packageName": "GrailwrightLightingCompatibility",
+  "version": "0.1.1",
+  "deploymentType": "bepinex-patcher",
+  "pluginGuid": "ks.tgfoa.grailwright-lighting-compatibility",
+  "dll": "GrailwrightLightingCompatibility.dll",
+  "sourceFiles": [
+    "src/LightingCompatibilityPatcher.cs",
+    "src/SceneHandleRewriter.cs"
+  ],
+  "references": [
+    "%GAME%/Fall of Avalon_Data/Managed/netstandard.dll",
+    "%BEPINEX%/BepInEx/core/BepInEx.dll",
+    "%BEPINEX%/BepInEx/core/0Harmony.dll",
+    "%BEPINEX%/BepInEx/core/Mono.Cecil.dll"
+  ]
+}

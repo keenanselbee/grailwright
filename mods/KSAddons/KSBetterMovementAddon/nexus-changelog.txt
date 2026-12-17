@@ -1,4 +1,6 @@
-TargetVersion=0.2.4
-BaselineVersion=0.2.3
+TargetVersion=0.2.7
+BaselineVersion=0.2.4
 
-Slide audio now reuses an available SFX mixer group or safely borrows an existing bus lock, so another Grailwright audio mod cannot leave it waiting indefinitely.
+Slide audio now protects its SFX mixer group across asynchronous startup and idle gaps, validates the current route before playback, and recovers loops after route loss. It distinguishes another mod's bus lock from its own and releases only protection it acquired.
+Slide terrain detection now owns a separate shader so it cannot replace the game's normal footstep output buffer. Sampler cleanup waits for pending terrain readback, and initialization failures fall back to ground audio.
+Optional diagnostics now report loop startup and bounded playback observations, including channel audibility, SFX mixer state, and listener distance.

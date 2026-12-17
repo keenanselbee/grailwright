@@ -1,0 +1,6 @@
+TargetVersion=0.1.1
+BaselineVersion=0.0.1
+Wessberg Lighting Compatibility Fix
+Added early in-memory compatibility repairs for the reviewed All Lights Cast Shadows, Contact Shadows, and Global Illumination parent mods on the Halloween update.
+Preserves the original mod files and JSON directories. Parents without obsolete scene calls pass through unchanged.
+Install under BepInEx/patchers, keep the original lighting mods installed, and restart the game.

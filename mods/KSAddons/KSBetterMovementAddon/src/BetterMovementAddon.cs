@@ -13,8 +13,8 @@ using UnityEngine;
 [assembly: AssemblyDescription("Terrain-aware slide audio and combat movement companion for Better Movement")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("KS Better Movement Addon")]
-[assembly: AssemblyVersion("0.2.4.0")]
-[assembly: AssemblyFileVersion("0.2.4.0")]
+[assembly: AssemblyVersion("0.2.7.0")]
+[assembly: AssemblyFileVersion("0.2.7.0")]
 
 namespace Keenan.TGFoA.BetterMovementAddon
 {
@@ -25,7 +25,7 @@ namespace Keenan.TGFoA.BetterMovementAddon
     {
         public const string PluginGuid = "ks.tgfoa.better-movement-addon";
         public const string PluginName = "BetterMovement Addon";
-        public const string PluginVersion = "0.2.4";
+        public const string PluginVersion = "0.2.7";
         public const string ParentPluginGuid = "BetterMovement";
 
         private const int ConfigSchemaVersion = 4;

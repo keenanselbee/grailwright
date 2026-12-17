@@ -18,3 +18,12 @@
 | GI-12 | Set InteriorPreset to Balanced and ExteriorPreset to Performance while Adaptive and StartAtPerformance are active. | New scenes start at Performance; the interior can recover only to Balanced and the exterior remains at Performance. | Not run |
 | GI-13 | Select each fixed Mode while changing the Adaptive presets. | Full, Balanced, and Performance fixed modes ignore both contextual preset settings. | Not run |
 | GI-14 | Disable StartAtPerformance, enter an unseen scene, then re-enable it and return to a scene with a remembered tier. | The unseen scene starts at its contextual preset while disabled; remembered scenes resume their last successful tier after the setting is re-enabled. | Not run |
+
+## Halloween compatibility candidate
+
+| Check | Expected result | Status |
+| --- | --- | --- |
+| Restart with the reviewed parent, updated addon, and Grailwright Lighting Compatibility patcher. | Early repair is logged before parent initialization; addon startup has no scene-handle or patch error. | Not run |
+| Travel between interiors and exterior scenes, load a save, and toggle parent/addon settings. | Correct effect, bounded work, original JSON path, and restoration without stale state. | Not run |
+| Use a native parent update without obsolete scene calls. | Temporary repair is skipped; compatible addon interfaces still validate. | Not run |
+| Remove the patcher with the reviewed incompatible parent installed. | Actionable prerequisite error; addon installs no partial hooks. | Not run |

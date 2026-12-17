@@ -1,3 +1,4 @@
-TargetVersion=0.1.9
-BaselineVersion=0.1.8
-Cleaned the generated config into unnumbered task-oriented sections with explicit option ordering, keeping Diagnostics penultimate and Import Previous Settings last.
+TargetVersion=0.2.0
+BaselineVersion=0.1.9
+Added parent API checks and guidance for using Wessberg Lighting Compatibility Fix from Miscellaneous files with the original lighting mod on the Halloween update.
+Bound integration to the registered Global Illumination plugin and checked its startup and update methods before installing addon hooks.

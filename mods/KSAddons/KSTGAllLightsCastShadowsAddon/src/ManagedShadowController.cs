@@ -84,7 +84,7 @@ namespace TGAllLightsCastShadowsAddon
         private readonly Plane[] _managedFrustumPlanes = new Plane[6];
 
         private Camera _managedGameCamera;
-        private int _managedSceneHandle = -1;
+        private Scene _managedScene;
         private float _nextManagedSelectionRefresh;
         private bool _managedSettingsDirty;
         private bool _managedInitialFillPending = true;
@@ -367,8 +367,7 @@ namespace TGAllLightsCastShadowsAddon
 
         private void InitializeManagedParentReflection(Type shadowManagerType)
         {
-            Type localConfigDataType = AccessTools.TypeByName(
-                "TGAllLightsCastShadows.LocalConfigData");
+            Type localConfigDataType = Grailwright.Shared.LightingParentBinding.ResolveType(ParentPluginGuid, "TGAllLightsCastShadows.LocalConfigData");
             if (localConfigDataType != null)
             {
                 _parentDesiredShadowModeProperty = AccessTools.Property(
@@ -388,7 +387,7 @@ namespace TGAllLightsCastShadowsAddon
                     "OnlyEnabledLights");
             }
 
-            _managedSceneHandle = SceneManager.GetActiveScene().handle;
+            _managedScene = SceneManager.GetActiveScene();
             DetectExternalPlayerLightOwners();
         }
 
@@ -473,10 +472,10 @@ namespace TGAllLightsCastShadowsAddon
             }
 
             Scene scene = SceneManager.GetActiveScene();
-            if (scene.handle != _managedSceneHandle)
+            if (scene != _managedScene)
             {
                 RestoreAllManagedLights("active scene changed");
-                _managedSceneHandle = scene.handle;
+                _managedScene = scene;
                 return;
             }
 
@@ -509,7 +508,7 @@ namespace TGAllLightsCastShadowsAddon
 
         private void ApplyManagedShadowSelection(string reason)
         {
-            _managedSceneHandle = SceneManager.GetActiveScene().handle;
+            _managedScene = SceneManager.GetActiveScene();
             RefreshManagedInteriorState();
             if (_managedActiveLights.Count == 0
                 && _managedLightCache.Count == 0)

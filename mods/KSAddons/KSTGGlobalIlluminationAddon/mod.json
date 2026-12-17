@@ -2,11 +2,12 @@
   "id": "TGGlobalIlluminationAddon",
   "displayName": "KS Global Illumination Addon",
   "packageName": "TGGlobalIlluminationAddon",
-  "version": "0.1.9",
+  "version": "0.2.0",
   "pluginGuid": "ks.tgfoa.tg-global-illumination-addon",
   "dll": "TGGlobalIlluminationAddon.dll",
   "sourceFiles": [
     "src/TGGlobalIlluminationAddon.cs",
+    "../../../tools/shared/LightingParentBinding.cs",
     "../../../tools/shared/GrailFloatingTextLoadErrorNotifier.cs",
     "../../../tools/shared/ConfigPreviousSettingsRecovery.cs"
   ],

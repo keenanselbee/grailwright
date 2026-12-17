@@ -1,0 +1,1 @@
+Restores Wessberg's lighting mods after the Halloween update with early compatibility fixes that preserve the original mod files.

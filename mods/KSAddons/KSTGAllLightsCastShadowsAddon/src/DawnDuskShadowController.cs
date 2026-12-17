@@ -37,7 +37,6 @@ namespace TGAllLightsCastShadowsAddon
         private bool _hasDawnDuskSceneSnapshot;
         private bool _dawnDuskReflectionWarningLogged;
         private bool _dawnDuskOwnershipWarningLogged;
-        private int _dawnDuskSceneSignature;
         private int _lastReportedDawnDuskBlendMinutes = -1;
         private float _nextDawnDuskUpdate;
 
@@ -153,14 +152,11 @@ namespace TGAllLightsCastShadowsAddon
                 return;
             }
 
-            int sceneSignature = CalculateLoadedDawnDuskSceneSignature();
             int blendMinutes = ResolveDawnDuskBlendMinutes();
             if (_dawnDuskSettingsDirty
-                || !_hasDawnDuskSceneSnapshot
-                || sceneSignature != _dawnDuskSceneSignature)
+                || !_hasDawnDuskSceneSnapshot)
             {
                 DiscoverDawnDuskShadowSystems(blendMinutes);
-                _dawnDuskSceneSignature = sceneSignature;
                 _hasDawnDuskSceneSnapshot = true;
                 _dawnDuskSettingsDirty = false;
             }
@@ -344,6 +340,7 @@ namespace TGAllLightsCastShadowsAddon
         private void BeforeDawnDuskSceneTransition()
         {
             RestoreAllDawnDuskShadowSystems("scene transition");
+            _hasDawnDuskSceneSnapshot = false;
             _dawnDuskSettingsDirty = true;
             _nextDawnDuskUpdate = 0f;
         }
@@ -367,7 +364,6 @@ namespace TGAllLightsCastShadowsAddon
             _foundDawnDuskSystems.Clear();
             _staleDawnDuskSystemIds.Clear();
             _hasDawnDuskSceneSnapshot = false;
-            _dawnDuskSceneSignature = 0;
             _lastReportedDawnDuskBlendMinutes = -1;
             if (restored > 0 && _diagnostics != null && _diagnostics.Value)
             {
@@ -432,23 +428,6 @@ namespace TGAllLightsCastShadowsAddon
             _dawnDuskOwnershipWarningLogged = true;
             Logger.LogWarning(
                 "Dawn/dusk shadow ownership was released because another system changed the blend after this addon; the external value will not be overwritten or restored.");
-        }
-
-        private static int CalculateLoadedDawnDuskSceneSignature()
-        {
-            unchecked
-            {
-                int signature = 17;
-                int sceneCount = SceneManager.sceneCount;
-                signature = signature * 31 + sceneCount;
-                for (int i = 0; i < sceneCount; i++)
-                {
-                    Scene scene = SceneManager.GetSceneAt(i);
-                    signature = signature * 31 + scene.handle;
-                    signature = signature * 31 + (scene.isLoaded ? 1 : 0);
-                }
-                return signature;
-            }
         }
 
         private static bool IsLoadedDawnDuskSystem(GameDayNightSystem system)

@@ -1,3 +1,18 @@
+Version 0.2.7
+Protected the slide SFX group throughout asynchronous creation and idle gaps instead of caching an unprotected mixer handle.
+Validates the current SFX group before playback and recovers active slide loops when their route or channel is lost.
+Tracks owned and borrowed bus locks separately and releases only owned protection.
+Kept ConfigSchemaVersion 4. The audio routing defect is reproduced; the reported game hang still requires in-game verification.
+
+Version 0.2.6
+Added bounded optional playback diagnostics to investigate inaudible slide sounds, including channel status, audibility, mixer state, and listener distance.
+Surface-change diagnostics now distinguish a selected surface from a successfully started loop.
+
+Version 0.2.5
+Isolated slide terrain sampling on an owned shader instance so it no longer replaces the game's normal footstep output buffer.
+Deferred sampler cleanup until an outstanding terrain readback completes and released the owned shader on replacement, shutdown, or initialization failure.
+Falls back to ground audio when the isolated terrain sampler cannot initialize.
+
 Version 0.2.4
 Reused an available SFX mixer channel group before requesting a bus lock and
 safely borrowed an already-locked group, preventing another Grailwright audio

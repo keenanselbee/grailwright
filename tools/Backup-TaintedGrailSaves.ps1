@@ -1,10 +1,10 @@
 [CmdletBinding()]
 param(
     [string]$Source = "$env:USERPROFILE\AppData\LocalLow\Questline\Fall of Avalon\77198420\Saved",
-    [string]$DestinationRoot = "Z:\Backup\Tainted Grail",
+    [string]$DestinationRoot = "Z:\Archive\Games\Tainted Grail",
     [string]$VortexGameRoot = "$env:APPDATA\Vortex\taintedgrailthefallofavalon",
     [string]$BepInExConfigRoot = "G:\Steam\steamapps\common\Tainted Grail FoA\BepInEx\config",
-    [string]$GrailwrightRoot = "C:\Repositories\Grailwright",
+    [string]$GrailwrightRoot = "C:\Repositories\Modding\Grailwright",
     [string]$Reason = "Manual backup",
     [switch]$NoMods,
     [switch]$NoBepInExConfig,
@@ -452,6 +452,16 @@ function Wait-BeforeSuccessExit {
 }
 
 try {
+# The default contains the existing numbered backups. Never restart a missing series.
+$DestinationRoot = [System.IO.Path]::GetFullPath($DestinationRoot)
+if ($DestinationRoot -match '^Z:\\(?:Backup|Archive\\(?:_|Afterburner))(?:\\|$)') {
+    throw "Retired or reserved backup location: $DestinationRoot"
+}
+if ($DestinationRoot.TrimEnd('\') -eq 'Z:\Archive\Games\Tainted Grail' -and
+    -not (Test-Path -LiteralPath $DestinationRoot -PathType Container)) {
+    throw "Reconnect the archive drive and verify the backup folder: $DestinationRoot"
+}
+
 $resolvedSource = (Resolve-Path -LiteralPath $Source).Path
 $resolvedVortexGameRoot = $null
 $resolvedBepInExConfigRoot = $null

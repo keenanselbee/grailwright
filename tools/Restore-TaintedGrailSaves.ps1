@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$SaveRoot = "$env:USERPROFILE\AppData\LocalLow\Questline\Fall of Avalon\77198420\Saved",
-    [string]$BackupRoot = "Z:\Backup\Tainted Grail",
+    [string]$BackupRoot = "Z:\Archive\Games\Tainted Grail",
     [string]$VortexGameRoot = "$env:APPDATA\Vortex\taintedgrailthefallofavalon",
     [string]$BepInExConfigRoot = "G:\Steam\steamapps\common\Tainted Grail FoA\BepInEx\config",
     [int]$BackupNumber,
@@ -625,6 +625,16 @@ function Restore-VortexState {
         }
         throw
     }
+}
+
+# The default contains the existing numbered backups. Never restart a missing series.
+$BackupRoot = [System.IO.Path]::GetFullPath($BackupRoot)
+if ($BackupRoot -match '^Z:\\(?:Backup|Archive\\(?:_|Afterburner))(?:\\|$)') {
+    throw "Retired or reserved backup location: $BackupRoot"
+}
+if ($BackupRoot.TrimEnd('\') -eq 'Z:\Archive\Games\Tainted Grail' -and
+    -not (Test-Path -LiteralPath $BackupRoot -PathType Container)) {
+    throw "Reconnect the archive drive and verify the backup folder: $BackupRoot"
 }
 
 $backups = @(Get-BackupDirectories -Root $BackupRoot)

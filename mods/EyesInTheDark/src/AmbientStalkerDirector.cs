@@ -71,6 +71,40 @@ namespace EyesInTheDark
         }
     }
 
+    internal sealed class AmbientStalkerEngagementRecovery
+    {
+        private bool _hasEngaged;
+        private float _unengagedSeconds;
+        private float _safeSeconds;
+
+        public bool Advance(
+            float activeSeconds,
+            bool hasCombatEngagement,
+            bool safeToDepart)
+        {
+            _hasEngaged |= hasCombatEngagement;
+            if (_hasEngaged || !safeToDepart)
+                _safeSeconds = 0f;
+            if (_hasEngaged || activeSeconds <= 0f
+                || float.IsNaN(activeSeconds) || float.IsInfinity(activeSeconds))
+                return false;
+
+            // Only time after the failed-engagement grace counts toward removal.
+            float graceRemaining = Math.Max(0f, 30f - _unengagedSeconds);
+            _unengagedSeconds = Math.Min(30f, _unengagedSeconds + activeSeconds);
+            if (safeToDepart)
+                _safeSeconds += Math.Max(0f, activeSeconds - graceRemaining);
+            return _safeSeconds >= 10f;
+        }
+
+        public void Reset()
+        {
+            _hasEngaged = false;
+            _unengagedSeconds = 0f;
+            _safeSeconds = 0f;
+        }
+    }
+
     internal static class AmbientStalkerPolicy
     {
         public const float OrdinaryThreatCeiling = 50f;
@@ -80,6 +114,14 @@ namespace EyesInTheDark
         public const float HighPressureAggressionMinimum = 70f;
         public const float HighPressureAggressionMaximum = 80f;
         public const float ClosePursuitAggressionDistance = 8f;
+
+        internal static bool IntimidationSucceeds(float threat, float baseChance, double disposition)
+        {
+            // One disposition per actor, one decision at the first deliberate pursuit.
+            double chance = Math.Max(0d, Math.Min(1d, baseChance / 100d))
+                * (1d - FiniteThreat(threat) / 100d);
+            return !double.IsNaN(disposition) && disposition >= 0d && disposition < chance;
+        }
 
         public static bool TryResolveBand(
             float threat,
@@ -92,10 +134,10 @@ namespace EyesInTheDark
                 band = AmbientStalkerBand.Ordinary;
                 return true;
             }
-            if (value < HighPressureThreatCeiling
-                && allowHighPressure)
+            if (value < HighPressureThreatCeiling)
             {
-                band = AmbientStalkerBand.HighPressure;
+                band = allowHighPressure
+                    ? AmbientStalkerBand.HighPressure : AmbientStalkerBand.Ordinary;
                 return true;
             }
 
@@ -320,7 +362,9 @@ namespace EyesInTheDark
                 || frame.IsProtected
                 || frame.HeroInCombat)
             {
-                return None("ambient eligibility paused");
+                return None(!frame.IsValidWyrdNight ? "invalid Wyrdnight state"
+                    : frame.IsProtected ? "protected area"
+                    : !frame.IsExposed ? "not exposed" : "combat");
             }
 
             AmbientStalkerBand ignored;
@@ -438,6 +482,7 @@ namespace EyesInTheDark
         public readonly float Weight;
         public readonly AmbientStalkerBand Band;
         public readonly bool IsUniversal;
+        public readonly HunterProfile HuntProfile;
 
         public AmbientStalkerProfile(
             string id,
@@ -461,6 +506,7 @@ namespace EyesInTheDark
             Weight = weight;
             Band = band;
             IsUniversal = isUniversal;
+            HuntProfile = HunterCatalogDirector.FindByTemplate(templateGuid);
         }
     }
 
@@ -632,6 +678,22 @@ namespace EyesInTheDark
                 }
             }
 
+            float strongestAvailableCost = 0f;
+            foreach (WeightedProfile candidate in pool)
+            {
+                HunterProfile huntProfile = candidate.Profile.HuntProfile;
+                if (huntProfile != null && !huntProfile.IsUniversal)
+                    strongestAvailableCost = Math.Max(strongestAvailableCost, huntProfile.DangerCost);
+            }
+            for (int index = 0; index < pool.Count; index++)
+            {
+                WeightedProfile candidate = pool[index];
+                HunterProfile huntProfile = candidate.Profile.HuntProfile;
+                if (huntProfile != null)
+                    pool[index] = new WeightedProfile(candidate.Profile, candidate.Weight
+                        * huntProfile.LeaderLevelWeight(context.PlayerLevel, strongestAvailableCost));
+            }
+
             string filters = "region="
                 + regionRejected
                 + ",level="
@@ -649,7 +711,8 @@ namespace EyesInTheDark
             return new AmbientStalkerSelection(
                 selected,
                 AmbientStalkerPolicy.AggressionThreshold(
-                    band,
+                    context.Threat >= AmbientStalkerPolicy.OrdinaryThreatCeiling
+                        ? AmbientStalkerBand.HighPressure : band,
                     _random.NextDouble()),
                 filters,
                 DescribeWeights(pool),

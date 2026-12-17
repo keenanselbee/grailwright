@@ -137,6 +137,12 @@ namespace EyesInTheDark
             bool nativeInterrupted,
             float nativeHoursUntilInterrupt)
         {
+            // A completed interruption starts a new risk cycle only when another
+            // exposed rest is accepted. Short rests and menu visits keep the roll.
+            if (Disturbed)
+            {
+                Reset();
+            }
             EnsureInitialized();
             float chance = RestRiskPolicy.Chance(
                 threat,

@@ -1,4 +1,4 @@
-[center][url=https://www.nexusmods.com/profile/keenanselbee/mods?gameId=5886&sortBy=downloads][img width=400,height=400]https://staticdelivery.nexusmods.com/mods/1704/images/27633/27633-1785657285-397105425.png[/img][/url][/center]
+[center][url=https://keenanselbee.com/grailwright/][img width=400,height=400]https://staticdelivery.nexusmods.com/mods/1704/images/27633/27633-1785657285-397105425.png[/img][/url][/center]
 [center][color=#C94A4A][size=6]Eyes in the Dark - Wyrdnight Overhaul[/size][/color]
 [i]The more attention you draw, the longer - and more dangerous - the night becomes.[/i][/center]
 
@@ -6,7 +6,7 @@
 
 [b]Eyes in the Dark - Wyrdnight Overhaul[/b] turns outdoor Wyrdnights into a struggle for survival shaped by your actions. Running, fighting, casting spells, and looting raise [b]Wyrd Threat[/b], drawing watchful creatures and making dangerous hunts more likely.
 
-As threat rises, your meter burns brighter while the world darkens and reddens. The night stretches longer. Seek a fueled protective boundary, fight your pursuers, or escape into the darkness to relieve the pressure.
+As threat rises, your meter burns brighter while the world darkens and reddens. The night stretches longer. Fight your pursuers, escape into the darkness, or find shelter and sleep through the dangerous hours.
 
 [line]
 
@@ -14,11 +14,12 @@ As threat rises, your meter burns brighter while the world darkens and reddens. 
 
 [list]
 [*][b]A night that reacts to you:[/b] your actions draw attention and make the night linger, with default night lengths ranging from roughly 6 to 12 real minutes.[/*]
-[*][b]Something watching from the dark:[/b] creatures may watch, follow, or retreat before becoming hostile.[/*]
+[*][b]Something watching from the dark:[/b] watchers double your threat gains. Drive them away, kill them early, or risk facing them as hunters.[/*]
+[*][b]A returning Wyrdknight:[/b] face him again after a configurable cooldown, defaulting to three in-game days after defeat.[/*]
 [*][b]Unpredictable hunts:[/b] face creatures suited to your region and level, with stronger enemies and larger groups becoming more likely as threat rises.[/*]
 [*][b]Darkness that signals danger:[/b] your threat meter grows brighter while moonlight and Wyrd effects dim and shift toward red.[/*]
-[*][b]Choose your night's look:[/b] enjoy Purple Wyrdness by default, or choose Orange Wyrdness for the game's original regional colors.[/*]
-[*][b]Places to catch your breath:[/b] seek protection, defeat your pursuers, or escape to reduce the pressure.[/*]
+[*][b]Choose your night's look:[/b] Purple Wyrdness is the default, or switch to Orange Wyrdness for the game's original regional colors.[/*]
+[*][b]Rest through the Wyrdnight:[/b] take shelter indoors or clear a dungeon, then make camp and sleep through the dangerous hours. Nearby enemies can still disturb your rest.[/*]
 [*][b]Your preferred level of tension:[/b] choose Uneasy Night, Watchful Night, or Cursed Night, then adjust the experience to suit you.[/*]
 [/list]
 
@@ -32,7 +33,7 @@ The meter tracks threat from 0 to 100 through [b]Unnoticed, Watched, Hunted, and
 
 [b]Eyes in the Dark takes control of the world timescale by default,[/b] replacing the game's normal day and night timing. Daylight lasts about 60 minutes. A night held at zero threat lasts about [b]6 real minutes[/b], compared with [b]9 at 50 threat[/b] and [b]12 at maximum threat[/b]. The clock responds to your current threat throughout the night, so your actions can change how quickly dawn approaches.
 
-Day and night lengths are independently adjustable; combat and animation speed stay unchanged. You can turn off [b]Use Dynamic Day and Night Durations[/b] in the World Clock settings to let the game control time again.
+Day and night lengths are independently adjustable. You can turn off [b]Use Dynamic Day and Night Durations[/b] in the World Clock settings to let the game control time again.
 
 Protection and interiors reduce threat, while defeating or escaping a hunt grants relief. Dawn resets it for the next night.
 
@@ -40,29 +41,35 @@ Protection and interiors reduce threat, while defeating or escaping a hunt grant
 
 [heading][color=#C94A4A][size=5]Something watching from the dark[/size][/color][/heading]
 
-Between hunts, you may notice a creature watching from beyond your immediate view. It can shadow your movements, keep its distance, or retreat when approached. These watchers give quiet stretches their own unease.
+A watcher is more than an unsettling presence. While it stalks you, [b]your actions and exposure generate twice as much Wyrd Threat[/b]. Leaving it alone gives the night more time to turn against you.
 
-A watcher can become hostile as threat rises. Attacking it provokes a fight, and persistently chasing it into close quarters can make it turn and defend itself. A creature that retreats has not necessarily left you alone.
+[b]Drive it away, or deal with it.[/b] Chasing a watcher can scare it off, especially at lower threat, but some refuse to leave. Press too close or attack, and it may fight back. Driving it away ends the extra threat gain; killing it early also grants a small amount of threat relief. Once it starts fighting, the watcher's threat multiplier ends and normal combat threat applies.
 
-Watchers use creatures appropriate to the region and your level. Their activity is separate from formal hunts, and fighting one does not grant the same threat relief as defeating a hunt's lead enemy. Ambient stalkers can be disabled independently.
+[b]Wait too long, and the watcher can become the hunter.[/b] When threat rises high enough, the same creature leads a hunt, potentially joined by other enemies. Defeating it then grants the usual hunt relief and recovery, although surviving companions may still need dealing with.
 
-Watchers no longer hold back the buildup toward a hunt. When a hunt is ready, a passive watcher retreats to make room, and the hunt waits until it can leave safely outside your view. A creature already fighting you stays in the encounter.
+Watchers and their reinforcements respect your region, level and the night's encounter limits. Ordinary watchers remain possible below 75 threat with elites disabled. Early kills grant 5-10 threat relief by default, without the full hunt recovery period. Driving one away has a 50% chance at zero threat, falling as threat rises; repeated approaches do not reroll that watcher's decision. These values and the threat multiplier are adjustable under [b]Watchers[/b], independently of gameplay presets. Ambient stalkers can also be disabled.
 
 [line]
 
 [heading][color=#C94A4A][size=5]Unpredictable hunts[/size][/color][/heading]
 
-When the Wyrd sends something after you, it draws from a selection of the game's creatures across the Horns, Cuanacht, Forlorn, and Sarras. Your region, level, and current threat shape what can appear. Higher threat makes stronger eligible enemies and larger groups more likely, while encounter limits preserve breaks between hunts.
+Hunts draw from creatures suited to your region and level. As you level up, weaker regional creatures gradually become less common as hunt leaders and new watchers when stronger options are available. They can still appear occasionally or accompany a stronger hunter. At high threat, stronger eligible regional creatures take priority and companions become more likely, while encounter limits preserve breathing room. New characters retain simpler encounters. Fighting ordinary enemies lets hunt pressure build slowly, but a new hunt waits until the fight ends, followed by breathing room and a fresh warning.
 
-[b]Regional creatures take the lead.[/b] Eyes favors varied local enemies and companions, avoids repeating the same lead hunter when alternatives are available, and leaves room for occasional Wyrdspirit encounters. New characters retain safe solo encounters until more creatures become appropriate for their level. Below a region's safe level range, Wyrdspirits can still be the only eligible hunters.
+Eyes replaces automatic outdoor Wyrdspawn waves during Wyrdnight, leaving ordinary enemies, quests, and existing creatures in place.
 
-During supported outdoor Wyrdnights, Eyes replaces the game's automatic Wyrdspawn waves with its own encounters. Ordinary world enemies, creatures already present, quests, and the game's soul-progression stalker retain their normal behavior. Disabling Eyes lets the game create new Wyrdspawn waves again.
+[b]Fight or escape to earn relief.[/b] Defeating the lead hunter grants the greatest threat reduction, though its companions may remain dangerous. Escaping also lowers threat, and both outcomes give you a recovery period. Nearby ordinary guards can help. New hunts stop near dawn, but existing fights can continue after sunrise.
 
-An unrelated fight gives you breathing room before a hunt resumes with a fresh warning. Failed placement gets limited delayed retries, and difficult terrain does not permanently remove otherwise valid creatures from the night's roster. When the remaining encounter budget cannot afford a regional hunt, the night grows quieter instead of filling with cheap fallback enemies.
+[b]Elite enemies are off by default.[/b] Cursed Night enables them, or you can toggle them yourself. Bosses, quest characters, friendlies, and summons are excluded from the hunt roster.
 
-A hunt may bring one enemy or a group. Defeating its lead hunter ends the formal hunt and grants the greatest threat relief, although accompanying enemies may remain dangerous. Escaping also grants relief and a recovery period. Nearby ordinary guards can help fight exact hunters when they are close enough; story and other protected actors are excluded. Hunters and their equipment remain temporary, while loot you take saves normally.
+[line]
 
-[b]Elite enemies are off by default.[/b] Cursed Night enables them, and you can change that option yourself. Their appearance still depends on threat and player level. Bosses, quest characters, friendly creatures, and summons are excluded from the hunt roster.
+[heading][color=#C94A4A][size=5]The Wyrdknight returns[/size][/color][/heading]
+
+Defeating the Wyrdknight no longer has to end his visits until your next soul fragment. By default, he becomes eligible to hunt again after [b]three in-game days[/b]. His normal progression requirements, strength, spawning conditions, and loot still apply.
+
+The wait is saved with your playthrough, and time spent resting or traveling counts. If he was already defeated when you enabled this feature, a fresh wait begins. Expiry makes another appearance possible during a suitable Wyrdnight; it does not spawn him immediately. Eyes' new hunts and watchers wait while he is alive, and he waits for a free encounter slot.
+
+Change [b]Return Cooldown (Game Days)[/b] or turn off [b]Allow Wyrdknight to Return[/b] under [b]Wyrdknight[/b]. These controls are independent of gameplay presets.
 
 [line]
 
@@ -71,6 +78,8 @@ A hunt may bring one enemy or a group. Defeating its lead hunter ends the formal
 As threat climbs, the world becomes darker and its Wyrd colors move toward red. Moonlight, the moon, protective bubbles, and boundary effects respond together. The sky dims while retaining its selected hue. Your threat meter grows brighter, making the warning stand out against the deepening night.
 
 Lighting changes ease in smoothly. The meter responds immediately and remains visible outdoors during a Wyrdnight, including inside protected areas. It hides during daylight and while indoors. You can enable an exact threat number and adjust its placement.
+
+Settlement borders have separate [b]Tint Settlement Borders[/b], [b]Settlement Border Color[/b], and [b]Settlement Border Intensity[/b] controls under [b]Advanced - Visual Layers[/b]. These recolor supported borders during Purple Wyrdnight, independently of bonfire bubbles. Intensity changes brightness rather than opacity; color and brightness edits briefly restart the border effect. Orange Wyrdness or disabling tint restores its original appearance. Settlement colors do not follow threat shifts. Native visual testing of this candidate is still pending.
 
 World brightness and meter brightness have separate controls. You can tune visibility without changing threat, enemy behavior, or night length. Optional [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247]Grail Floating Text[/url] notifications add atmospheric warnings and hunt updates; their detail level is also adjustable.
 
@@ -82,17 +91,23 @@ World brightness and meter brightness have separate controls. You can tune visib
 
 Both palettes retain the same threat system: world effects darken and shift toward red as danger rises, while the sky keeps its base hue. Choosing Orange changes the palette while keeping Eyes' dynamic night presentation.
 
-Start with Wyrdnight Brightness for the overall exposure setting. Purple also has a saturation control. Advanced options let you adjust the moon, sky, moonlight, protective bubbles, and the boundary's gently pulsing rings. The HUD meter has its own Purple and Orange colors and brightness settings.
+Start with Wyrdnight Brightness for the overall exposure setting. World Brightness at No Threat defaults to 2: Purple calibrates that to 3, while Orange uses 2 directly. Both approach a maximum-threat brightness of 1.5. Purple also has a saturation control. The moon surface has its own extra brightness multiplier, rising smoothly from 1x at zero threat to 2x at maximum threat by default. Advanced options let you adjust the moon, sky, moonlight, protective bubbles, and the boundary's gently pulsing rings. The HUD meter has its own Purple and Orange colors and brightness settings, with a deep-red threat target in both palettes.
 
 [line]
 
-[heading][color=#C94A4A][size=5]Places to catch your breath[/size][/color][/heading]
+[heading][color=#C94A4A][size=5]Rest and refuge[/size][/color][/heading]
 
-A fueled protective boundary reduces threat, pauses the buildup toward new hunts, and permits safe Wyrdnight rest. Interiors also reduce threat, but more slowly. Protection gives you breathing room; enemies already present may still need attention.
+[b]You do not have to face every Wyrdnight.[/b] Shelter in a quiet home or clear a dungeon, then camp and sleep through the dangerous hours. Indoor Camping enables ordinary portable bonfires in supported interiors, retaining normal placement, upgrades and saving.
 
-Outside protection, rest depends on your chosen gameplay preset. Watchful Night allows it with an additional interruption risk that rises with threat. Uneasy Night adds no extra Eyes rest risk. Cursed Night prevents starting exposed rest during an active Wyrdnight and makes sleeping through nightfall more hazardous.
+[b]Clear the danger to earn safer rest.[/b] Nearby hostile enemies with a clear route can interrupt your sleep. Clearing them removes Eyes' added local risk until enemies return; native scripted interruptions still apply. Indoor rest never spawns attackers, and unreachable enemies behind walls or closed doors do not count.
 
-Taking repeated short rests does not reset the danger. If exposed sleep is interrupted during a Wyrdnight, further exposed rest is blocked until dawn. The REST button shows when Eyes' rules prevent resting. Defeating or escaping your pursuers offers another way to lower the pressure and earn recovery time.
+[b]Retreat indoors when a fight turns against you.[/b] Ordinary doors between supported outdoor regions and interiors remain usable during combat. Locks, item requirements and story restrictions still apply, and an occupied room may remain dangerous.
+
+Indoor Camping, local interruptions and combat-door escape are enabled by default and independently adjustable under [b]Rest and Refuge[/b]. Some special quest scenes remain unsupported; companion conversations and pet recall stay outdoor camp activities.
+
+Outdoors, fueled protective boundaries offer shelter. [b]Watchful Night[/b] allows exposed rest with interruption risk that rises with threat; [b]Uneasy Night[/b] adds no extra risk. [b]Cursed Night[/b] blocks starting exposed rest during Wyrdnight and makes sleeping through nightfall more hazardous.
+
+Repeated short rests do not reset danger. After an interruption, deal with the immediate threat and you can try resting again without waiting for dawn. Later exposed attempts still carry interruption risk. When Eyes disables REST, hovering over or selecting it shows a short reason in the existing description area.
 
 [line]
 
@@ -103,14 +118,14 @@ Start with [b]Watchful Night[/b], the default, or choose a gentler or harsher ex
 [code]
 | Preset         | Experience                                |
 |----------------|-------------------------------------------|
-| Uneasy Night   | Lower pressure; no extra Eyes rest risk   |
+| Uneasy Night   | Lower pressure; safer exposed rest        |
 | Watchful Night | Balanced pressure; risky exposed rest     |
 | Cursed Night   | Larger groups, elites, harsher rest rules |
 [/code]
 
 Each preset applies its gameplay settings together. Editing a governed setting switches the selector to [b]Custom[/b]; choosing Custom alone keeps your existing values. Selecting another named preset replaces those gameplay values with that preset's choices.
 
-Night lengths, appearance, HUD, and notification preferences remain independently adjustable. Most players can choose a preset and palette, then fine-tune brightness. Advanced settings are available for individual threat sources, encounters, recovery, and visual layers.
+Night lengths, Rest and Refuge, appearance, HUD, and notification preferences remain independently adjustable. Most players can choose a preset and palette, then fine-tune brightness. Advanced settings are available for individual threat sources, encounters, recovery, and visual layers.
 
 [line]
 
@@ -144,6 +159,7 @@ Eyes pauses its systems during borrowed-character sequences such as Sarras After
 
 [list]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/76]Custom Timescale[/url] is incompatible with Eyes in the Dark because both control the world clock.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/314]Interior Bonfire[/url] overlaps with Indoor Camping. Disable Interior Bonfire when using Eyes' indoor camping feature to avoid overlapping changes. Eyes does not replace its unrelated features.[/*]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/201]Wyrd Hunt[/url] is incompatible with Eyes in the Dark because both replace Wyrdnight encounter behavior.[/*]
 [/list]
 
@@ -189,7 +205,7 @@ The passive-watcher integration requires Soul and Service 3.8.8 or later.
 
 [b]The night is too dark or too long.[/b] Adjust Wyrdnight Brightness and the separate world brightness settings, or change the quiet and maximum-threat night lengths. These preferences are independent of the gameplay preset. For a fixed night length, set both night durations to the same value.
 
-[b]Rest is unavailable.[/b] Check your preset, whether you are protected, and whether exposed sleep was already interrupted this night. Seek a fueled protective boundary or wait until dawn.
+[b]Rest is unavailable.[/b] Hover over or select REST to see Eyes' restriction in the existing description. Defeat or escape nearby attackers, or seek indoor shelter or a fueled protective boundary if your preset blocks exposed rest. An earlier interruption alone does not block another attempt. Native combat and story restrictions still apply.
 
 [b]Something still seems wrong.[/b] Check for duplicate or conflicting plugins, then enable Diagnostics and inspect [b]BepInEx/LogOutput.log[/b]. Include your Eyes version, relevant settings, and what you were doing when reporting a problem.
 

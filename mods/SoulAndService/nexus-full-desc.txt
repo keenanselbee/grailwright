@@ -1,4 +1,4 @@
-[center][url=https://www.nexusmods.com/profile/keenanselbee/mods?gameId=5886&sortBy=downloads][img width=400,height=400]https://staticdelivery.nexusmods.com/mods/1704/images/27633/27633-1785657285-397105425.png[/img][/url][/center]
+[center][url=https://keenanselbee.com/grailwright/][img width=400,height=400]https://staticdelivery.nexusmods.com/mods/1704/images/27633/27633-1785657285-397105425.png[/img][/url][/center]
 [center][color=#38A840][size=6]Soul and Service[/size][/color]
 [i]Bind the fallen. Command the dead. Bend every soul to your service.[/i][/center]
 
@@ -9,6 +9,8 @@
 Soul Rend can harvest corpses, damage and claim living enemies, raise the fallen, carefully dismantle servants for Mana and Soul Vigor, and Empower the worthy. The souls you harvest build [b]Soul Vigor[/b], which becomes [b]Necromantic Power[/b] and transforms a novice summoner into the master of a larger, stronger, more disciplined army.
 
 Your servants are no longer disposable bodies that wander, spin, block doorways, or disappear behind you. Order them to attack, hold ground, form around you, change their behavior, regroup from anywhere, and surge forward as a Swarm. Keep proven servants alive and their victories forge them into stronger, larger, brighter champions whose power can later be dismantled deliberately.
+
+[b]Prefer vanilla summoning alongside necromancy?[/b] Enable [b]Core > Keep Vanilla Summons[/b] and restart the game. Ordinary spell summons keep their native costs, Mana reservation, AI, duration, and rest behavior, with compatibility fixes for learned talents and allied ownership. [b]Persistent Servants[/b] still controls their save/load persistence independently and defaults to On, so you can keep vanilla summoning gameplay and retain your summons through saves and reloads. Raised and claimed servants retain Soul and Service's progression, commands, and upkeep. The two groups use separate capacity limits, allowing a larger combined host; native talents can still count both. Existing ordinary summons above their native limit are preserved, with new casts blocked until space is available. Keep Vanilla Summons defaults to Off. The ordinary-summon overhaul described below applies when it is Off.
 
 [b]For the full experience, these companion mods are highly recommended:[/b] [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223]Dishonored Dynamic Crosshair[/url], [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/277]Deeds of Avalon[/url], [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247]Grail Floating Text[/url], and [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/252]Battlecry Voice Tuner[/url]. Together they add purpose-built reticles for corpse quality, servant commands, and confirmation pulses; track your necromantic progression; surface binding, summon-cost, reward, and command feedback in the world; and give your orders a voice.
 
@@ -26,9 +28,9 @@ Everything serves one necromancer fantasy: every death is a choice, every harves
 [*][b]Choose your covenant with death:[/b] Soul Famine, Grave Pact, and Dominion presets move from ruthless scarcity to abundant power, while Custom preserves any personal mix of the four visible balance controls.[/*]
 [*][b]Command a disciplined host:[/b] Attack, Hold, Follow, Recall, and formations control one servant or the whole host, while three distinct tactical behaviors shape them into Guard bodyguards, a Bulwark screen, or Hunt scouts.[/*]
 [*][b]Sustain and perfect your servants:[/b] A growing host demands Health upkeep, while heavy Soul Rend restores and Empowers the worthy; light Soul Rend safely strips that investment in layers before unbinding.[/*]
-[*][b]Service earns lasting power:[/b] Seventeen Soulforged ranks reward servants for real damage dealt, improving damage, resistance, size, and necromantic presence until deliberately Soul Rended away.[/*]
+[*][b]Service earns lasting power:[/b] Seventeen Soulforged ranks reward servants for real damage dealt, improving Health, damage, resistance, size, and necromantic presence until deliberately Soul Rended away.[/*]
 [*][b]Keep a true persistent host:[/b] Ordinary and reanimated servants can survive saving, loading, and rest, while severe rest attrition makes maintaining an army a meaningful choice.[/*]
-[*][b]Borrowed-hero compatibility:[/b] Preset-character encounters such as Sarras Afterimages use native summoning rules without Soul Vigor requirements. Your usual progression and servant rules resume when your original character returns; ordinary Sarras exploration remains unchanged.[/*]
+[*][b]Borrowed-hero compatibility:[/b] Sarras Afterimages use native summoning rules without Soul Vigor requirements, while your original servants wait to return with their progression and investments intact. Cairn's forced-removal duels in Fists of Fury also preserve your host until the duel ends.[/*]
 [*][b]Optional [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/254]Eyes in the Dark[/url] consequence:[/b] Successfully harvesting an ordinary corpse during an exposed Wyrdnight adds quality-scaled Wyrd Threat.[/*]
 [*][b]Deep [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/224]Blood Magic Expansion[/url] integration:[/b] Eligible flesh servants can be drained, executed, or sacrificed through its spells, with both mods coordinating progression and one-time rewards while preserving original loot without duplication.[/*]
 [*][b]Deep [url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/241]Steel and Bone[/url] integration:[/b] Soul Rend becomes a fully featured Necrotic damage type, while Guard and Hunt inherit most of its expanded sight and pursuit.[/*]
@@ -48,7 +50,7 @@ Light-cast Soul Rend on almost any freshly killed non-summon corpse. Stronger co
 
 [b][color=#ffffff]2. Raise the Fallen[/color][/b]
 
-Heavy-cast Soul Rend on a corpse to overcome its binding resistance. Failed attempts preserve progress, and Soul Vigor is spent only when binding succeeds. Ordinary summon spells also cost Vigor.
+Heavy-cast Soul Rend on a corpse to overcome its binding resistance. Failed attempts preserve progress, and Soul Vigor is spent only when binding succeeds. Ordinary summon spells also cost Vigor unless Keep Vanilla Summons is enabled.
 
 [b][color=#ffffff]3. Command the Host[/color][/b]
 
@@ -117,8 +119,8 @@ These are command milestones, not sudden power jumps. Damage, resistance, raised
 [code]
 | Soul Vigor | Power | Summon damage | Damage taken | Raised starting health |
 |------------|-------|---------------|--------------|------------------------|
-| 0          | 0     | x0.75         | x1.25        | Random 40-60%          |
-| 1,000      | 100   | x1.00         | x1.00        | Random 70-80%          |
+| 0          | 0     | x0.90         | x1.10        | Random 60-80%          |
+| 1,000      | 100   | x1.00         | x1.00        | Random 80-90%          |
 | 5,000      | 200   | x1.25         | x0.75        | 100%                   |[/code]
 
 Damage and resistance apply to every hero-owned summon, including ordinary summons from native spells. These progression values are multiplied by the active unlocked behavior: Guard adds 5% damage and 5% mitigation, Bulwark adds 15% mitigation, and Hunt adds 10% damage plus 10% pursuit/combat speed. Raised starting health applies only to enemies brought back through Soul Rend.
@@ -137,7 +139,7 @@ Damage and resistance apply to every hero-owned summon, including ordinary summo
 | Raised starting Health | x0.85       | x1.00      | x1.15    |
 | Soul Claim threshold   | -5%         | +0%        | +5%      |[/code]
 
-Raised servants can never start above full Health. At Power 0, ordinary servants begin with roughly 34-51% Health under Soul Famine, 40-60% under Grave Pact, or 46-69% under Dominion. Soul Claim uses the threshold adjustment shown above.
+Raised servants can never start above full Health. At Power 0, ordinary servants begin with roughly 51-68% Health under Soul Famine, 60-80% under Grave Pact, or 69-92% under Dominion. Soul Claim uses the threshold adjustment shown above.
 
 Presets do not alter Necromantic Power milestones, Summon Capacity, damage scaling, Soulforged ranks, corpse eligibility, persistence, commands, AI, or safety rules. Changing a preset never rerolls or heals an existing servant or retroactively changes a completed payment.
 
@@ -153,7 +155,9 @@ Their children retain native abilities, limits, and cooldowns, follow their summ
 
 Damage progress is never wasted. A servant that has fought enough but lacks the next Power milestone waits at 100% until your mastery catches up, and earned ranks never fall when Soul Vigor is spent. Light Soul Rend can deliberately remove two real ranks at a time, lowering stored damage to the new rank floor so those ranks must be earned again. Death, dismissal, or final unbinding still ends that servant's personal legend.
 
-Each rank adds 1% damage, 1% matching resistance, 0.5% visible size, and its share of Reanimation VFX brightness. Visual rank growth multiplies with Empower under a firm 1.30x body-size ceiling, while combat scaling is unchanged. Simply aim at a servant to see its name, rank, Health, and progress toward the next ascent; rank changes announce themselves without adding another command input.
+Each rank adds 2 maximum Health and 2% damage by default. [b]Servant Progression[/b] lets you independently adjust both gains, including for existing servants; Health changes preserve the current Health percentage. Rank resistance divides incoming damage by 1 + 0.01 per rank, giving about 14.5% damage reduction at XVII. Each rank also adds 0.5% visible size and its share of Reanimation VFX brightness, with Empower and rank growth sharing a 1.30x body-size ceiling.
+
+[b]Servant Information[/b] under Servant Progression controls passive hover text. [b]Compact[/b] is the default: name and rank, Health percentage, and progress toward the next rank. [b]Detailed[/b] adds current/maximum Health, upkeep, rank damage and damage reduction, and Empower in two lines beneath the name. [b]Off[/b] keeps only the name and rank. Changes apply immediately; command and Soul Rend prompts remain available in every mode.
 
 For testing, [b]Diagnostics > Override Soulforged Rank[/b] can temporarily force the exact effective rank of every current and future servant. Disabling it restores each servant's real saved progress. The adjacent [b]Promote Active Summons To Real Rank[/b] action instead permanently promotes every currently active owned summon below the selected rank to that genuine saved rank and matching damage floor, then resets itself to None. It never lowers ranks; disable the effective override to observe normal Soul Rend stripping and recovery.
 
@@ -176,7 +180,11 @@ Every command uses remappable game actions and works without a crosshair mod. Sp
 
 Individual Hold and Follow remain quick taps by default. Enable [b]Hold Individual Formation Commands[/b] to require a deliberate 0.45-second Interact hold instead; releasing early cancels, while all other command inputs stay unchanged.
 
-[b]Attack[/b] unlocks at Power 10 and sends the eligible host after one visible enemy across the configured Targeting Range. The order remains authoritative until the target is lost, replaced, or cancelled by Recall. At Power 90 a ready order becomes [b]Swarm[/b]: for five seconds servants close up to 1.25x faster, and each deals 1.25x damage on its first successful hit. A successful Swarm then takes 10 seconds of gameplay time to rearm. During that cooldown the prompt and issued order become ordinary Attack and cannot refresh the Swarm bonus; an order with no eligible servants does not consume the cooldown.
+Servants and their summoned creatures leave friendly and neutral NPCs alone, and those NPCs do not automatically attack your host. Friendly and neutral NPCs do not show Attack. Initiate combat yourself; once an NPC becomes hostile to you, servants can engage under their normal behavior and range rules. Commands do not change NPC hostility or erase an existing fight.
+
+Native pets such as the Questing Beast retain their own feeding, transformations, and following. They do not spend Soul Vigor or join the managed servant host, and servant responsiveness settings do not alter their native timing.
+
+[b]Attack[/b] unlocks at Power 10 and sends the eligible host after one visible hostile NPC across the configured Targeting Range. The order remains authoritative until the target is lost, replaced, or cancelled by Recall. At Power 90 a ready order becomes [b]Swarm[/b]: for five seconds servants close up to 1.25x faster, and each deals 1.25x damage on its first successful hit. A successful Swarm then takes 10 seconds of gameplay time to rearm. During that cooldown the prompt and issued order become ordinary Attack and cannot refresh the Swarm bonus; an order with no eligible servants does not consume the cooldown.
 
 [b]Hold and Follow[/b] unlock for individual servants at Power 20 and the whole formation at Power 30. A held servant guards its position within an 8-meter leash; an explicit Attack temporarily releases it, after which it returns. Hold All and Follow All use the shorter Sprint + Take All release, while continuing the same hold to 1.5 seconds issues Recall once unlocked.
 
@@ -272,7 +280,9 @@ Idle servants trot when 4 meters behind, run at 8, and safely teleport at 60, wi
 
 Guard, Close Guard, and Hunt ignore brief player movements, follow smoothly once movement becomes deliberate, and settle shortly after the hero stops. Bulwark Advance responds immediately while Sprint is held. Automatic catch-up teleports use the green-dark summoning effect, while native scene-transition relocation remains silent. Idle Movement Amount controls how often settled Guard and Hunt servants wander near their positions; zero disables voluntary wandering without disabling formation correction.
 
-[b]Persistent Servants[/b] is enabled by default, keeping ordinary summons plus each raised servant's source identity, quality, Health, Empowerment investment, and Soulforged progress through saves, reloads, and game restarts. Generated raised copies never enter the native save graph. If persistence is disabled or one servant cannot be reconstructed safely, its protected source is restored from the same all-or-nothing recovery snapshot instead.
+With living servants in Bulwark, Advance enabled, and Target Command Modifier set to Sprint, the Sprint action controls the host without making you sprint. An existing sprint ends and toggled sprint clears. Normal sprinting returns in Guard or Hunt, with no living servants, with Advance disabled, or with modifier None. Native pets alone do not reserve Sprint.
+
+[b]Persistent Servants[/b] is enabled by default, keeping ordinary summons plus each raised servant's source identity, quality, Health, Empowerment investment, and Soulforged progress through saves, reloads, and game restarts. It applies even with Keep Vanilla Summons enabled. Changes affect the next save, including ordinary summons already alive; disabling it does not immediately dismiss them. Ordinary summons retain their remaining duration and normal Mana reservation. Persistence does not prevent native expiry or vanilla-mode rest dismissal, and cannot recover summons already missing from a save. Generated raised copies never enter the native save graph. If persistence is disabled or one raised servant cannot be reconstructed safely, its protected source is restored from the same all-or-nothing recovery snapshot instead.
 
 [b]Persistent Miniboss Corpses[/b] is also enabled by default and requires neither Persistent Corpses nor its addon. Eligible full miniboss sources remain available while soul portions remain, including before their first binding. Restored bodies use a bounded native settling window; exact ragdoll poses are not saved. Exhausted sources still become loot-preserving remains. Disabling this option allows normal cleanup of inactive miniboss bodies without abandoning active servant sources.
 
@@ -303,7 +313,7 @@ Optional passive crosshair sharing lets an uncommitted servant adopt the hostile
 
 [b]Summon Pass-Through[/b] lets the hero move through servants while they continue colliding with enemies, the world, and incoming attacks. The default [b]CombatOnly[/b] Player Attack Pass-Through mode also lets confirmed hero projectiles and magic-gauntlet contacts pass through servants during combat; Vanilla, MagicOnly, and AllProjectiles modes are available.
 
-Idle-loop volume defaults to 60%; combat sounds remain unchanged.
+Idle-loop volume defaults to 60%; combat sounds remain unchanged. Summon Chatter defaults to Reduced, allowing one spoken line at a time across your host, at least 20 seconds apart. Choose Normal or Off under Audio to restore native chatter or silence new lines.
 
 [line]
 
@@ -321,7 +331,7 @@ Persistent reanimation additionally requires one canonical reusable NPC spawn te
 
 [b]Miniboss service[/b]
 
-Selected minibosses have no Power gate, but must pass a stricter identity check: the exact NPC template must be allowlisted, and that individual corpse must be full, repetitive, nonunique, unprotected, and backed by one durable LocationTemplate. The established families cover both Blood Abominations, ordinary Rootambusher, Forlorn Ogre, Sleepwalker, Ice Weaver's Champion, Lost in Luminal Wight, Cairnguard, and Weak Reefback. A provisional stretch cohort adds Cuanacht Elite Ogre, the Lancelot-crypt Eldritch Reaver, Change of Heart Fae Monster, Forlorn and Stronger Rootambushers, Tibby, the four non-trial Merlin golems, both Drowned Knight minibosses, Herald of Fear, and The Beast's Bastard. Runtime corpses are promoted into saved Gameplay ownership, while a persistent one-source entitlement allows only the first successfully bound or harvested body of each risky family to become its canonical soul; later cooldown or repeatable-spawner clones cannot provide another pool or servant. Reviewed original death callbacks may complete once, but every servant copy has that callback removed so later servant deaths cannot replay encounter story logic. Every other typed safety condition still applies. True bosses remain harvest-only. Tibby is re-enabled for testing; its reported reload crash remains unverified. This update does not repair saves that already crash while loading. Foredweller Weaver and Weaver Mage are excluded because they fade without a corpse. Trial Ice Statue and all four elemental Trial Golems remain hard-blocked because their specialized encounter lifecycles cannot preserve one safe canonical service source.
+Many minibosses are supported, but many others cannot safely enter service for technical reasons, including scripted encounters, corpse behavior, and save/load limitations. Eligibility can vary between encounters, and Soul Rend reports when a target cannot be bound. Supported minibosses have no Power gate. Some repeatable minibosses allow only the first successfully bound or harvested body to provide a soul pool or servant. True bosses remain harvest-only.
 
 Binding has 340 base resistance, twice Prime, and each service cycle begins a fresh deterministic attempt ledger. The base reanimation price is 120 Soul Vigor through the ordinary Power curve, rising by 10% after each completed service. At Power 100, the six prices are 120/132/144/156/168/180. The soul pool is not spent when service begins: combat death, upkeep, rest, dismissal, execution, or light unbinding consumes one portion without awarding it, while failed initialization, saving, loading, scene travel, and Recall do not.
 
@@ -329,17 +339,17 @@ An eligible miniboss can be Soul Claimed only after overcoming its 18-point doub
 
 A miniboss occupies two Summon Capacity slots and only one may serve at once. It begins with a full bar at 50% native maximum Health, deals 60% damage before ordinary Power, behavior, and Soulforged scaling, receives half normal Soul Rend healing, and cannot be Raised All, Empowered, Blood-drained, or harvested for refunds. Its Soulforged progress lasts for that service only.
 
-The original full corpse and its native Search inventory remain the only saved inventory owner. Before service, that same corpse is promoted to the game's native saved runtime form while preserving any authored prefab override, its authored scene ID is permanently retired, and it moves hidden into Gameplay; the reward-free combat copy owns no loot. When service ends, the full corpse returns to the current scene at the servant's last safe position and stays there across saves until it is bound or drained again. Deferred recovery keeps it hidden until a main scene is ready and its runtime source identity validates. The retired scene ID cannot spawn another copy. On the sixth service end, only that canonical source becomes normal simplified remains with native empty-container cleanup. If terminal conversion fails, the last portion is restored and the full corpse remains available for retry.
+The original miniboss corpse keeps its loot and returns at the servant's last safe position when service ends. It remains available across saves for further binding or draining until all six soul portions are spent, then becomes ordinary lootable remains.
 
 [b]Necromantic upkeep[/b]
 
-Necromantic weakness makes an early host fiercely temporary. At full Health, three servants last about 3 minutes at Power 0, 20 minutes at Power 50, and 50 minutes at Power 90 before upkeep alone kills them. One servant receives half that drain and seven or more receive twice that drain, with intermediate host sizes scaling smoothly. Ordinary-servant upkeep continues during combat, can be lethal, and ends only at Power 100. Heavy Soul Rend restoration is therefore essential for sustaining an ambitious host before full mastery.
+Early servants remain weaker and need maintenance as your Power grows. At full Health under Grave Pact, three servants last about 6 minutes at Power 0, 40 minutes at Power 50, and 100 minutes at Power 90 before upkeep alone kills them. One servant receives half that drain and seven or more receive twice that drain, with intermediate host sizes scaling smoothly. Ordinary-servant upkeep continues during combat, can be lethal, and ends only at Power 100. Heavy Soul Rend restoration helps sustain the host before full mastery; extra maximum Health and damage resistance do not reduce percentage-based upkeep.
 
 A miniboss counts as one body for host-size pressure, but its own active and rest upkeep is twice the ordinary host rate through Power 90. From that Power-90 value it fades slowly to zero only at Power 200, so sustaining a greater soul remains meaningful throughout overmastery without doubling upkeep on ordinary servants.
 
 [b]Rest and persistence[/b]
 
-The default [b]Sustain[/b] rest behavior keeps the host but makes long rests costly. An eight-hour rest at Power 0 removes 45% maximum Health from one servant, with each additional servant adding 18% to the whole host up to a 90% cap. Shorter rests scale by their actual duration, Power steadily reduces the loss, and Power 100 removes it entirely. The rest screen previews only nonzero loss that applies to the current host, warns when servants may perish, preserves the native Wyrdnight warning, and composes cleanly with Glorious UI. Choose [b]Dismiss[/b] instead to end the host through its normal safe remains lifecycle.
+The default [b]Sustain[/b] rest behavior keeps the host but makes long rests costly. Under Grave Pact, an eight-hour rest at Power 0 removes 22.5% maximum Health from one servant, with each additional servant adding 9% to the whole host up to 45%. Rest duration and the upkeep setting scale that loss, Power steadily reduces it, and Power 100 removes ordinary-servant attrition entirely. The rest screen previews only nonzero loss that applies to the current host, warns when servants may perish, preserves the native Wyrdnight warning, and composes cleanly with Glorious UI. Choose [b]Dismiss[/b] instead to end the host through its normal safe remains lifecycle.
 
 [b]Restore and Empower[/b]
 
@@ -347,7 +357,9 @@ Heavy Soul Rend restores one friendly servant by 20%/35%/50% maximum Health at P
 
 Empower costs twice the servant's stable base Soul Vigor value, reduced by the same Power curve as reanimation. The hover shows [b]Empower: X Soul Vigor[/b] or [b]Requires X Soul Vigor[/b], and payment occurs only when Empower succeeds. Its exact investment is recorded separately; light Soul Rend must sever Empowerment before touching ranks and immediately returns 75% of that cost. A later new Empower ritual records its own new payment.
 
-A lower-biased 1.2x-1.5x combat roll improves both damage and resistance, while visible Empower growth scales from 1.05x-1.20x. Soulforged contributes another 0.5% visible size per rank, and the combined result never exceeds 1.30x. Empower cannot stack while active, but Empowered servants can still be restored.
+New Empower rituals give a predictable 1.30x damage multiplier and divide incoming damage by 1.30, reducing it by about 23.1%. Existing saved Empower bonuses keep their exact values. Soulforged contributes another 0.5% visible size per rank, and the combined visual result never exceeds 1.30x. Empower cannot stack while active, but Empowered servants can still be restored.
+
+[b]Servant Size Growth[/b] adjusts that combined visual growth from 0-100%. Set 0% to keep original body sizes with all combat bonuses intact; 100% retains the default appearance. Changes apply to existing servants too.
 
 [b]Necromantic presentation[/b]
 
@@ -362,21 +374,22 @@ Every servant uses an exact template-matched raised-servant portrait when author
 Every setting is available through FoA Mod Manager. Gameplay, host, command, behavior, following, and collision controls come first; presentation and Advanced tuning follow; Diagnostics and Import Previous Settings remain at the end.
 
 [code]
-| Area            | Important defaults                                                 |
-|-----------------|--------------------------------------------------------------------|
-| Balance         | Grave Pact; editing any balance value selects Custom               |
-| Soul Rend       | Overhaul/living targets enabled; light 5 Mana, heavy 30 Mana       |
-| Host behavior   | Guard; passive crosshair sharing disabled                          |
-| Following       | Trot at 4m; run at 8m; teleport at 60m; x1.25 catch-up             |
-| Commands        | Sprint modifier; tap individual orders; 45m targeting              |
-| Guard           | Engage at 15m; retain to 20m; zero enables reactive-only           |
-| Bulwark         | Advance enabled; x2 speed; no release grace                        |
-| Collision       | Summon Pass-Through enabled; player attacks CombatOnly             |
-| Persistence     | Enabled; Sustain through rest with severe attrition                |
-| Summon capacity | Additional bonus 0                                                 |
-| Reanimation VFX | 75% particles; brightness 5.0-20.0; emerald full potential         |
-| Soul Rend audio | Ritual at 0.85; impact at 0.8; both enabled                        |
-| Diagnostics     | Disabled; Vigor 5,000, rank override, and promotion action          |[/code]
+| Area            | Important defaults                                           |
+|-----------------|--------------------------------------------------------------|
+| Balance         | Grave Pact; editing any balance value selects Custom         |
+| Soul Rend       | Overhaul/living targets enabled; light 5 Mana, heavy 30 Mana |
+| Host behavior   | Guard; passive crosshair sharing disabled                    |
+| Following       | Trot at 4m; run at 8m; teleport at 60m; x1.25 catch-up       |
+| Commands        | Sprint modifier; tap individual orders; 45m targeting        |
+| Guard           | Engage at 15m; retain to 20m; zero enables reactive-only     |
+| Bulwark         | Advance enabled; x2 speed; no release grace                  |
+| Collision       | Summon Pass-Through enabled; player attacks CombatOnly       |
+| Persistence     | Enabled; Sustain through rest with severe attrition          |
+| Size growth     | 100%; set 0% to keep original servant body sizes             |
+| Summon capacity | Additional bonus 0                                           |
+| Reanimation VFX | 75% particles; brightness 5.0-20.0; emerald full potential   |
+| Soul Rend audio | Ritual at 0.85; impact at 0.8; both enabled                  |
+| Diagnostics     | Disabled; Vigor 5,000, rank override, and promotion action   |[/code]
 
 Start the game once to generate:
 
@@ -396,7 +409,7 @@ Additional controls cover rest behavior, formations, engagement distances, idle 
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/277]Deeds of Avalon[/url] displays Soul Vigor, Necromantic Power, harvest counts, and Necrotic Soul Rend kills without owning or changing progression.[/*]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223]Dishonored Dynamic Crosshair[/url] adds quality reticles, command icons, and confirmation pulses while leaving Soul and Service fully usable on its own.[/*]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/254]Eyes in the Dark[/url] can add quality-scaled Wyrd Threat after successful ordinary corpse harvests during an exposed Wyrdnight. Servants and their dependent creatures leave passive stalkers alone during autonomous targeting; an explicit Attack order can still provoke them.[/*]
-[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247]Grail Floating Text[/url] adds Necrotic binding, summon-cost, reanimation, reward, progression, and command messages with matching quality icons.[/*]
+[*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247]Grail Floating Text[/url] adds Necrotic binding, summon-cost, reanimation, reward, progression, and command messages with matching quality icons. When a compatible Deeds of Avalon integration is unavailable, existing Soul Vigor gain and refund messages include your current total, such as +12 Soul Vigor (148 total).[/*]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/241]Steel and Bone[/url] gives living-target Soul Rend a fully featured Necrotic damage type, with body-specific vulnerabilities, resistances, and combat feedback. It also lends Guard and Hunt 80% of its added sight range within the game's native summon leash and gives autonomous servant targets 80% of its added pursuit persistence. Directed Hunt uses that same servant-centered awareness with connected-navigation validation, while Bulwark retains its short defensive zone.[/*]
 [*][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/276]Versatile Weapons[/url] can retain Soul Rend in a hidden hand while using a two-handed grip. That suppressed hand does not count as active Soul Rend for targeting and becomes available again when the weapon returns to one hand.[/*]
 [/list]

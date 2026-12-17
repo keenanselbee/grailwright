@@ -2,7 +2,7 @@
 
 ## Status
 
-This is the living design document for `EyesInTheDark`. Version `1.4.7` is the
+This is the living design document for `EyesInTheDark`. Version `1.6.3` is the
 current implementation and acceptance target.
 
 The current save, summon, guard and borrowed-character boundaries are specified
@@ -47,7 +47,8 @@ threshold-triggered spawns.
 ## Non-goals for the first playable release
 
 - Custom creatures, items, or asset bundles.
-- Custom save data or progression mutation.
+- New native save types or progression mutation. The Wyrdknight return cooldown
+  uses one namespaced string fact in native per-save GameplayMemory.
 - Indoor Wyrd encounters.
 - Quest, unique, boss, summon, or trial enemy reuse without explicit later
   research and approval.
@@ -86,9 +87,10 @@ accompanies longer nights and increasing encounter danger.
 
 During those quiet stretches, the separate ambient-stalker lane may place one
 volatile map-native creature outside the camera. It watches, follows, or
-retreats without becoming an official hunt. Seeing the watcher is atmosphere;
-attacking it or allowing Wyrd Threat to reach its hidden aggression value turns
-it into an ordinary hostile enemy.
+retreats while doubling new positive threat gains. Early aggression creates an
+ordinary fight; reaching its hidden threshold can promote that same creature
+into a budgeted official hunt. Driving it away ends the multiplier; an early
+player kill grants modest relief without official recovery.
 
 ## Runtime states
 
@@ -214,7 +216,7 @@ spawn thresholds.
 Passive outdoor exposure supplies a modest baseline. Player behavior supplies
 most additional pressure. Candidate sources for the first implementation are:
 
-- sustained sprinting or fast swimming while exposed;
+- actual sprinting or fast swimming while exposed, including short bursts;
 - meaningful combat actions observed through proven game events;
 - releasing an arrow or other projectile, even when it misses;
 - successfully completing a spell cast, even when it hits nothing;
@@ -238,7 +240,7 @@ the unrelated combat ends. Active hunts suspend additional encounter rolls.
 
 ### Threat reduction
 
-- Killing the official hunter provides the greatest immediate reduction.
+- Killing the official hunter rolls 20-30 points of immediate reduction by default.
 - Escaping provides a smaller reduction and a longer `Recently Pursued`
   recovery state.
 - Protected outdoor areas slowly reduce threat at the configured
@@ -246,7 +248,8 @@ the unrelated combat ends. Active hunts suspend additional encounter rolls.
 - Interiors hide the meter, suspend encounter generation, and slowly reduce
   threat using active real time.
 - Leaving an interior grants a short outdoor grace period.
-- Dawn resets threat and nightly budgets.
+- Dawn resets threat and nightly budgets and ends new encounter admission.
+  Existing fights retain ownership and save exclusion until safe departure.
 - Invalid or failed spawns consume no danger budget and grant no threat relief.
 
 Entering an interior must not immediately erase threat.
@@ -267,14 +270,18 @@ accumulator, target, eligibility rejections, selection weights, and random seed.
 The Watchful director uses one accumulated hazard value and one randomized
 target. While the hero is in eligible exposed outdoor play, add per minute:
 
-`0.07 + 0.60 * (threat / 100)^1.5 + 0.14 * nightProgress`
+`0.14 + 0.60 * (threat / 100)^1.5 + 0.14 * nightProgress`
 
 The target is selected uniformly from `0.85` to `1.15`. Hazard and warning time
-pause while gameplay is paused. Protection, interiors, unrelated combat,
+pause while gameplay is paused. Protection, interiors,
 transitions, travel, invalid hero state, and insufficient danger budget do not
-advance hazard. A passive watcher permits pressure to accumulate up to one
-target but still blocks warning/placement. A ready hunt reserves the lane
-against new watchers and asks the current passive watcher to retreat.
+advance hazard. Otherwise eligible unrelated combat earns half-speed pressure;
+the eight-second post-combat grace earns normal pressure but blocks admission.
+Recovery still suspends pressure. A passive watcher permits pressure to accumulate up to one
+target but still blocks separate warning/placement. At 75 percent of its target,
+a hunt reserves the lane against new watchers. An existing watcher instead
+follows its own hidden promotion threshold or committed retreat. A separate
+hunt still requires the full target and an unoccupied encounter lane.
 
 Combat cancels a warning but preserves earned pressure. Eight active seconds
 after combat and a fresh full warning precede a new placement attempt. Returning
@@ -296,10 +303,67 @@ Unknown/loading/travel/borrowed/disabled states retain the native answer.
 Budget exhaustion and recovery do not return ownership to a competing spawner.
 
 No general spawn method or night-change callback is skipped. Existing actors,
-native bookkeeping, ordinary/quest spawns and the distinct soul-progression
-`HeroWyrdStalker` remain native. Disabling Eyes affects future admission; it
+native bookkeeping and ordinary/quest spawns remain native. The distinct
+soul-progression `HeroWyrdStalker` stays outside this wave gate; its separate
+return cooldown is described below. Disabling Eyes affects future admission; it
 does not replay a skipped night event or delete already spawned enemies.
 If the hook is unavailable, Eyes logs that native admission remains enabled.
+
+## Wyrdknight return
+
+Version 1.6.2 adds an independent Wyrdknight section: EnableReturn defaults to
+true and ReturnCooldownDays defaults to 3 (range 1-30 in-game days). Gameplay
+presets do not own either setting, and schema 30 remains compatible.
+
+The native active Wyrdstalker controller retains its soul unlock, template
+selection, stat scaling, spawn chance, navigation, placement, loot, and death
+story. Only its saved-defeat read in ShouldSpawn is replaced: an elapsed
+cooldown permits another native spawn attempt without clearing WyrdStalkerDead
+or modifying the soul count. Collecting another soul still unlocks the native
+encounter immediately. No boss is added to the ordinary hunter roster.
+
+Native deaths record the current weather-clock ticks as an invariant string in
+GameplayMemory context `ks.tgfoa.eyes-in-the-dark`, key
+`wyrdknight-last-defeat-weather-ticks`. Native saving carries it with that
+playthrough; loading an older save restores that save's timer. Rest and travel
+advance the same clock. Missing, invalid, or future timestamps start a full wait
+when a defeated stalker is first observed in stable gameplay. Death timestamps
+are maintained while returns are disabled so reenabling cannot reuse an earlier
+kill's expired cooldown. Borrowed heroes are excluded. No custom serialized
+type, external save file, or long/double fact is introduced.
+
+Active native spawn admission waits for supported outdoor Wyrdnight, exposure,
+the normal dawn cutoff, no combat, and a free Eyes encounter lane. A live native
+Wyrdknight blocks new hunts, watchers, and rest-interruption placement. Passive
+native stalkers and dead bodies do not reserve that lane. Native day/exit cleanup
+releases the stalker's controller naturally; the mod never refreshes it at death
+or removes a loot corpse to force respawning. Disabling returns restores native
+spawn admission; timestamp bookkeeping alone continues. Unavailable native
+metadata disables the feature without changing the native death flag.
+
+Static asset inspection found repeat-generating native Wyrdstalker loot tables
+and a shared native death story, already used again after soul progression
+unlocks another encounter. This feature preserves both. Full story behavior and
+live repeated loot/save/load outcomes remain gameplay acceptance checks.
+
+## Dawn and surviving encounters
+
+New official and ambient encounters require more than 60 estimated real seconds
+before dawn, measured using the actual weather-clock rate. Official placement
+rechecks this admission rule, including interrupted-rest hunts. Missing or
+invalid clock rates fail closed. A warning that reaches the cutoff cancels
+without spending budget. The cutoff does not interrupt an existing fight.
+
+Dawn retires official actors and hostile stalkers into a tracked departure set;
+passive watchers retain their safe Flee handoff without new threat escalation.
+No new encounter shares the lane with departing survivors. Living actors,
+companions and owned descendants must all be disengaged, at least 25 metres
+away and outside the camera for ten continuous active seconds before removal.
+Missing camera/view/renderers or uncertain native combat state retain ownership.
+Pause and loading do not advance departure. Corpses keep native loot behavior;
+transferred items save normally. Death/load/interior/scene/disable boundaries
+force cleanup of remaining living owned actors. Guards' temporary relationships
+are retained until the surviving encounter resolves, then released.
 
 ## Danger budgets
 
@@ -340,11 +404,18 @@ preserves legitimate targets that are assisting guards or player-owned summons.
 
 ## Ambient stalkers
 
-Ambient stalkers are a dedicated director and runtime lane, not lightweight
-official hunts. At most one ambient stalker or official warning/hunt may be
-owned at a time. Ambient selection and placement never read or spend the hunt
-danger budget, and killing or escaping a stalker never grants official-hunter
-threat relief.
+Ambient stalkers have a dedicated director and runtime lane. At most one
+ambient stalker or official warning/hunt may own the encounter lane. Initial
+ambient placement spends no hunt budget. A passive watcher doubles normal
+positive activity and ongoing exposure gains, without multiplying existing
+threat, load reconstruction, reductions or diagnostic overrides. Hostile, dead,
+departed and dawn-retired watchers do not apply the multiplier.
+
+An early player kill grants a single 5-10 threat reduction, with no generic
+Wyrd-kill surcharge and no official recovery or hunt-pressure reset. Escaping an
+unpromoted watcher grants no relief. Once promoted, normal official outcomes
+apply instead. These four Watchers settings are independent of gameplay presets;
+the existing config schema is retained because no previous default changes.
 
 ### Eligibility and roster
 
@@ -358,14 +429,15 @@ failure count. Unknown regions and empty pools fail closed.
 
 Two disjoint bands are used:
 
-- **Ordinary, below 50 threat:** 26 reviewed small-to-medium or humanoid
+- **Ordinary, below 50 threat (and below 75 with elites disabled):** 26 reviewed small-to-medium or humanoid
   creatures. Wyrdspirit is the sole universal level-1 fallback. Regional
   candidates include Grindylow, Redcap, Corpse Eater, Mistling, Drowner,
   Slugholder, Bonemask, Frostbitten, Drowned crew, Finbled, Tadpole, Wailcap,
   and Tidewraith profiles.
 - **High pressure, 50 to below 75 threat:** seven Sharg, Lost Knight, Finbled
   Heavy, and Drowned Knight profiles. This band additionally requires
-  `AllowEliteEnemies`; Uneasy and Watchful disable it and Cursed enables it.
+  `AllowEliteEnemies`; Uneasy and Watchful use ordinary creatures in this range
+  and Cursed enables the stronger roster.
 - At 75 threat and above, no new ambient stalker is selected. The official
   hunt director remains the high-threat attack lane.
 
@@ -383,13 +455,44 @@ minimum. A rising threat value clamps an already scheduled remaining cooldown
 to the new live upper bound. Loading, menus, pauses, protection, unrelated
 combat, and an occupied encounter lane do not advance it.
 
+Leadership selection in 1.6.1 uses authored preferred-level windows, separate
+from minimum-level safety gates. Basic HoS creatures retain full weight through
+level 12; Cuanacht's basic creatures and drowner through 28; Forlorn's tier-4
+leaders through 40; Sarras's basic drowner through 32 and its brute, deckhand and
+mariner through 38. Above each window, a ten-level smoothstep reduces leadership
+weight to 20 percent. Untuned profiles retain full weight.
+
+The reduction applies only when another candidate in the final eligible pool
+has a higher authored danger cost. This is a selection proxy, not measured combat
+strength. Region, level, elite, threat-band, affordability, failure and repeat
+filters run first. A depleted pool keeps its strongest remaining option at full
+weight. Companions, danger costs, nightly budgets and creature stats are unchanged.
+
+Ambient selection resolves the same hunter metadata by template and applies
+the rule within its existing threat band. No stronger watcher is introduced into
+a disabled or inactive band. Promotion deliberately preserves an already selected
+actor rather than rerolling or replacing it. The level-selection contract checks
+all four regions, budget fallbacks, elite settings, weights and exact promotion.
+
 Every confirmed stalker receives a hidden per-instance aggression value:
 
-- ordinary: 45 through 55 threat;
-- high pressure: 70 through 80 threat.
+- selections below 50 threat: 45 through 55 threat;
+- selections from 50 to below 75: 70 through 80 threat, including ordinary
+  profiles selected with elites disabled.
 
 The player-facing meter and atmospheric GFT text never reveal this value.
-Diagnostics may report it. Reaching it escalates the exact actor. Damage from
+Diagnostics may report it. Reaching it requests promotion of the exact actor
+through the official catalog, with the same level, region, elite and budget
+gates as a fresh hunt. Normal composition can add eligible companions at
+verified off-camera positions; the primary is never respawned or teleported.
+Admission is rechecked after asynchronous initialization, including current
+scene, Hero, threat, exposure, budget, retirement and the dawn cutoff. Only
+confirmed native combat transfers ownership and spends the plan budget once.
+Failure cleans up new companions while leaving the source watcher tracked;
+a combat-entry failure can leave it an ordinary hostile watcher. An ineligible
+primary commits to safe retreat instead of bypassing the catalog.
+
+Damage from
 the exact Hero escalates immediately before damage resolution and applies the
 configured provocation threat once per stalker; later hits cannot repeat that
 threat input.
@@ -409,15 +512,26 @@ watch interval, and returns to Observe at a 20-metre buffer before crowding the
 Hero. Deliberate
 pursuit requires the Hero to face the stalker, move quickly, and measurably
 close distance across a sample window; proximity alone is insufficient. That
-transition uses native `Flee`, then returns to Observe after gaining distance
-or exhausting the bounded flee interval. A completed flee has a five-active-
-second rearm delay. If the Hero closes within 8 metres while the stalker is
+transition uses native `Flee`. The first deliberate pursuit checks a hidden
+disposition sampled once at creation against a default 50% chance at zero threat,
+falling linearly to zero at 100. The decision is cached, so repeated approaches
+cannot reroll it. Success commits to safe retreat. Failure retains evasive
+movement and returns to Observe after gaining distance or exhausting the
+bounded flee interval, with a five-active-second rearm delay. If the Hero closes within 8 metres while the stalker is
 still fleeing, the exact actor releases its passive guards and turns hostile;
 this defensive escalation does not award attack-only provocation threat.
 
 On escalation Eyes disposes its damage listener, releases its owned movement
 state and both passive guards, and calls native `EnterCombatWith(hero)`. It may
 reassert exact Hero acquisition at most three times at half-second intervals.
+If no combat engagement was ever established, thirty active seconds of failed
+engagement enables safe recovery: the entire living actor tree must then remain
+at least 25 metres away, disengaged and off-camera for ten continuous active
+seconds before retirement. Any confirmed native combat target permanently
+disables this failed-engagement recovery for that stalker. A safety interruption
+restarts the ten-second window; pauses and loading do not advance it. Cleanup
+failure retains tracked ownership for retry. Resolution logs the recovery and
+releases the hunt lane only after cleanup; it grants no threat relief or budget.
 Eyes never changes factions, guards, global perception, or general AI.
 
 ### Placement, camera lifecycle, and volatility
@@ -437,13 +551,15 @@ The spawned Location is `MarkedNotSaved`. Visibility uses every renderer's
 bounds corners and center, with a short continuous on-screen confirmation
 before a sighting is reported. A passive actor may be discarded only when it
 has been continuously outside the camera for the configured interval, is at
-least the configured distance away, and was previously seen or has reached its
-bounded ambient lifetime. A hostile stalker never disappears or releases its
-lane because of distance. Death, native discard, dawn, feature shutdown,
-gameplay load, an interior, or a scene transition may still perform required
-volatile cleanup.
+least the configured distance away, and has committed to retreat or reached its
+bounded ambient lifetime. A mere sighting or failed chase cannot remove it. A hostile stalker may resolve after staying at least
+80 metres away, disengaged and off-camera for ten active seconds. Its exact
+actor tree then enters tracked departure; distance alone never releases the lane.
+Feature shutdown, gameplay load, an interior or a scene transition still force
+required volatile cleanup.
 
-A ready official hunt requests native Flee from the passive watcher. Handoff
+Successful intimidation, dawn, an ineligible promotion or an interrupted-rest
+hunt can request native Flee from a passive watcher. Committed retreat
 permits departure at the smaller of the configured distance and 25 metres,
 after the configured continuous off-camera interval. It does not require a
 previous sighting or lifetime expiry. Movement, escalation and handoff cleanup
@@ -477,19 +593,22 @@ overwhelmed by many individually weak enemies.
 ### Weighted selection
 
 Affordable regional candidates normally lead official hunts. After a regional
-primary, a ten-percent selection opportunity may choose the universal profile;
+primary below 75 threat, a ten-percent selection opportunity may choose the universal profile;
 it cannot repeat immediately while regional choices exist. With multiple
 regional choices, the last primary is excluded for that selection. Regional
 sidecars are preferred whenever an allowed one is affordable. Ambient selection
 uses regional profiles exclusively when available and avoids immediate repeats
-when it has alternatives.
+when it has alternatives. At 75+ threat, a new hunt retains tier-two-or-higher
+leaders when any remain in the safety-filtered regional pool. Lower tiers
+remain a fallback when stronger leads are unavailable or unaffordable. Watcher
+promotion preserves its existing lead instead of substituting a stronger actor.
 
 If safe regional profiles exist but none is affordable, selection ends with no
 encounter; the director uses the minimum eligible regional cost for its pressure
 gate. Below regional level floors or when no safe regional template remains,
 the universal fallback is still allowed. Level safety is never bypassed to
 manufacture variety. The first extra-member chance is the configured maximum
-times `0.35 + 0.65 * threat / 100`; third-member chance receives a further 0.55
+times `0.35 + 0.65 * min(threat / 75, 1)`; third-member chance receives a further 0.55
 multiplier. All existing copy, elite and pack-safety limits still apply.
 
 Weight eligible candidates by:
@@ -520,8 +639,10 @@ Carry these rules into the core director:
 - cap pack size by level, preset, and available danger budget.
 
 One primary actor is the official hunter. Killing it resolves the official hunt
-and grants the main threat reduction. Surviving sidecars become ordinary
-enemies and do not keep the director locked indefinitely.
+and grants the main threat reduction. Surviving sidecars retain native combat
+and exact transient ownership. They keep the encounter lane occupied until
+death or safe departure; visible or fighting survivors are never removed to
+make room for another hunt.
 
 ## Hunt resolution
 
@@ -538,12 +659,15 @@ Exact escape distance and duration require playtesting. Entering an interior
 counts as escape rather than a kill and therefore grants less threat relief.
 Target invalidation is a failed encounter and does not spend danger budget.
 
-For the initial 0.5.0 candidate, outdoor escape requires at least `80` meters
-for `10` active real-time seconds. Killing the exact official hunter removes
-`35` threat and grants `90` active real-time seconds of recovery. Outdoor or
-interior escape removes `15` threat and grants `180` seconds of Recently
-Pursued recovery. These are explicit beta-tuning values to validate and refine
-in the consolidated 0.8.3 in-game pass.
+Outdoor escape requires at least `80` meters for `10` active real-time seconds.
+Under Watchful, killing the exact official hunter rolls `20-30` threat relief
+and `45-75` active real-time seconds of recovery. Outdoor or interior escape
+removes `15` threat and rolls `60-90` seconds of Recently Pursued recovery.
+Each result is rolled uniformly once at resolution; pause and settings changes
+do not reroll it. Explicit min/max settings replace fixed outcomes. Equal bounds
+restore fixed values; reversed bounds collapse to the configured minimum.
+The named presets use 45-to-90-second recovery as listed below. Native pacing
+and dawn acceptance remain tracked in the current test matrix.
 
 The reviewed universal profile is the tier-one native Wyrdspirit
 `Spec_EnemyMonster_T1_Wyrdspirit`
@@ -680,21 +804,21 @@ The preset values are:
 
 | Setting | Uneasy Night | Watchful Night | Cursed Night |
 | --- | ---: | ---: | ---: |
-| Passive threat/night | 14 | 20 | 28 |
+| Passive threat/night | 14 | 25 | 28 |
 | Sprint threat/minute | 3 | 4 | 5.5 |
 | Combat threat/window | 1.5 | 2 | 3 |
 | Wyrd kill threat | 3 | 5 | 7 |
 | Corpse-ritual threat at average quality | 6 | 8 | 11 |
 | Base danger budget | 36 | 52 | 72 |
 | Long-night scale/cap | 0.25 / 0.5 | 0.35 / 0.75 | 0.45 / 1.0 |
-| Base/threat/progress hazard | 0.025 / 0.35 / 0.08 | 0.07 / 0.60 / 0.14 | 0.10 / 0.80 / 0.18 |
+| Base/threat/progress hazard | 0.025 / 0.35 / 0.08 | 0.14 / 0.60 / 0.14 | 0.10 / 0.80 / 0.18 |
 | Hazard target | 1.05-1.35 | 0.85-1.15 | 0.70-0.95 |
 | Warning seconds | 8 | 6 | 4 |
 | Maximum pack / sidecar chance | 1 / 0 | 2 / 0.75 | 3 / 0.8 |
 | Elite enemies above 75 threat | off | off | on |
 | Ambient cooldown min / max / near-50 max | 75 / 210 / 105 | 55 / 165 / 70 | 40 / 125 / 55 |
 | Stalker provocation threat | 4 | 6 | 8 |
-| Kill / escape / failed recovery | 120 / 240 / 45 | 90 / 180 / 30 | 60 / 120 / 20 |
+| Kill / escape / failed recovery | 75-90 / 75-90 / 45 | 45-75 / 60-90 / 30 | 45-60 / 60-75 / 20 |
 
 ## Threat meter
 
@@ -705,12 +829,14 @@ Threat meter.
 - Hidden during daylight, indoors, loading, title screens, and when no playable
   hero exists.
 - Default placement is above the vanilla Hero HUD.
-- Default presentation is a `#8032FF` bar that approaches `#FF3028` as threat
-  rises, without an exact number.
+- Default base colors are `#1F003F` for Purple and `#3F1F00` for Orange,
+  approaching a `#320000` target with a maximum 0.8 linear-light blend. The
+  configured brightness applies a 3x RGB multiplier before the 0.8-to-1.2
+  threat brightness scale, without an exact number.
 - Purple and Orange base colors, red targets, brightness, exact value display,
-  and layout offsets are configurable. Standalone vanilla-HUD
-  placement adds an internal +9, -9 baseline while the exposed adjustments
-  remain 0, 0; Glorious UI placement does not use the standalone baseline.
+  and layout offsets are configurable. Automatic placement uses the visible
+  mirrored artwork edges and native resource gaps; exposed adjustments remain
+  0, 0. Obsolete individual-bar clone offsets are zero on the combined HUD.
 - Glorious UI may request placement below its bars through a small versioned
   Eyes in the Dark HUD API. Eyes in the Dark remains the sole meter owner.
 - While the standalone meter is visible, Eyes raises the vanilla summon
@@ -721,14 +847,32 @@ Threat meter.
   without changing the threat meter itself.
 - If the Glorious layout request disappears or fails, the meter returns to its
   default position.
-- The meter replaces inherited blue mana artwork with the game-owned neutral
-  `MP_Bar_white` sprite and sets its private animated material color to white,
-  so the configured palette remains visible without redistributing an asset.
-  The artwork remains mirrored horizontally and vertically to match the
-  intended Hero HUD layout. The private material reverses the known animated
-  shader's speed axes affected by that mirror so its visible movement retains
-  the vanilla Hero-bar direction without modifying shared resource-bar
-  materials. The private material is destroyed with the meter.
+- The meter owns its graphics and derives native mana shape, texture, bounds
+  and row gaps from the combined `VCHeroBars` image and its material. On HUD
+  attachment, bounded GPU copies provide readable source pixels. The mana
+  foreground is neutralized and its RGB detail lifted 2x with byte clamping
+  for independent colors; original intensity and alpha constrain a soft,
+  shaped dark background. Display thickness is 0.9 of the native mana band;
+  width follows native bounds, with a leftward calibration of 0.015 of the
+  native image width to match the old flipped white artwork. Mirrored padding is removed from placement
+  calculations so the visible gap follows native geometry at every HUD scale.
+  Separate fill and glow Images animate threat,
+  with a half-second glow delay after a loss. No native resource controllers,
+  stat listeners or removed individual bar types are cloned.
+  Artwork remains mirrored horizontally and vertically; filled Image origins
+  compensate for the mirror. Steady fill and loss glow use the ordinary UI
+  material to apply RGB once. A separate shimmer Image follows the steady
+  fill and uses a private copy of the retained `VFX_UI` material. Its vertex
+  RGB stays white, its material receives linear hue, its zero intensity floor
+  avoids a neutral color bias, and vertex alpha 0.35 produces approximately
+  0.12 effective overlay alpha. The material disables its Wyrd skill polar/radial
+  settings, applies horizontal noise/tiling settings and reverses the mirrored
+  speed axes. It never modifies the native material. Static shaped artwork is available if animation is
+  unavailable. Owned sprites, textures and material copies are released on
+  detach or failed creation; texture copying stays outside steady-state updates.
+  Native artwork incompatibility is logged and leaves threat gameplay active.
+  The research and visual acceptance limits are recorded in
+  [threat-meter-restoration-investigation.md](threat-meter-restoration-investigation.md).
 
 The existing Wyrd Threat meter implementation should be removed from Glorious
 UI when this integration replaces it.
@@ -764,7 +908,65 @@ scale and red-shift curve affect ring brightness and hue; organic pulse remains
 independent. Threat never changes ring thickness or radius. Boundary settings
 never change protection, native mask intensity, or other gameplay rules.
 
+The three-ring pass uses the actual weather-clock night state and the native
+physical repeller query, independently of optional sight mods' Hero night
+getters and events. It is hidden in daylight, protected areas, interiors,
+unsupported scenes, loading/travel transitions, and unknown state. Opening
+the rest UI or pausing does not hide an otherwise valid night boundary.
+Visibility changes at the sampled phase/protection boundary; the environment
+palette's longer dusk/dawn fade does not delay the ground rings. Single Ring
+and disabled customization retain native visibility ownership.
+
+After HDRP cleanup, source-material changes, or target replacement, the
+controller validates and recreates its three materials before rendering.
+Native intensity is not cached or treated as visibility authority. The
+executable boundary fixture covers visibility and resource recovery using
+renderer doubles; native visual verification remains in the in-game matrix.
+
 ## Wyrdnight environment palette
+
+### Settlement borders
+
+The Horns and Allmother use the native `VFX_WyrdNight_Runes_Wall` spline
+repeller effect. Its only exposed properties are `Spawn` and `VisibilityRange`;
+the two orange gradients and one orange output color are compiled constants.
+Bonfire material tint controls cannot affect this graph.
+
+The 1.6.3 candidate creates a private in-memory copy from the installed game
+bundle, guarded by an exact source SHA-256 and target-object fingerprint.
+An authored bounded UnityFS/LZ4 reader changes only five RGB triples and the
+private bundle identities. Gradient alpha, key timing, curves, geometry,
+emission data, shaders, and external texture dependencies remain intact.
+No game assets are distributed or written back to the installation. An
+unsupported source or failed load leaves the native effect and logs a warning.
+
+`TintSettlementBorders` defaults to enabled. During Purple Wyrdnight,
+`SettlementBorderColor` defaults to `#B050FF`, with the existing Purple
+saturation adjustment; `SettlementBorderIntensity` defaults to `1` with a
+`0..3` range, preserving original HDR peaks at `1`. These controls appear
+under Advanced - Visual Layers and remain independent of bonfire bubbles.
+They adjust brightness, not opacity. Orange Wyrdness, disabled tint, daylight,
+and teardown restore the native graph, retaining the current spawn/range
+values and pause state. Only native spline repellers using the verified graph
+are targeted; protection queries and repeller geometry are never changed.
+
+Unlike the ordinary material palette layers, settlement colors do not track
+threat shifts or interpolate through the dusk/dawn blend. The graph swaps at
+the active presentation boundary. Color, saturation, or intensity edits are
+coalesced before preparing a replacement and briefly restart the effect.
+The previous variant stays active until the new one is ready. Restoration
+checks graph ownership before changing an instance; owned assets are unloaded
+only after affected instances have been restored. Inactive or empty scenes
+release the private graph. A newly loaded native graph invalidates older
+variants and pending loads so travel cannot reuse stale external textures.
+
+Automated bundle reconstruction and lifecycle checks do not establish Unity's
+native gradient-atlas rebaking or rendered appearance. The Horns/Allmother
+visual, transition, and protection checks remain Pending in TEST-MATRIX.md.
+Local-only source research and reproduction commands are retained under
+`.codex-temp/settlement-effect-research-20261114-01/`.
+
+### Environment and bonfire palette
 
 Eyes fully incorporates Purple Moon Test rather than depending on or loading
 its standalone configuration. The integrated runtime owns the visible moon
@@ -789,6 +991,13 @@ The promoted Purple defaults are moon surface `#3200FF`, tint `0.75`, intensity
 tint `#7133AF`, strength `1`; and protection bubble `#B050FF`, body/border
 intensity `1 / 1`.
 
+`MaximumThreatMoonSurfaceIntensityMultiplier` defaults to `2`, with a range
+of `0` to `8`. In both palettes, the moon disc alone multiplies its surface
+intensity and world brightness by a linear `1`-to-configured curve over the
+smoothed `0`-to-`100` threat value. Setting it to `1` disables the extra scaling.
+The existing visual blend fades the result at dusk and dawn; the corona and
+moonlight keep their independent brightness controls.
+
 One palette-aware `WyrdnightBrightness` control defaults to `0.75`, supports `0`
 through `2`, remains independent of threat, and interpolates through the same
 visual blend used by natural dusk, dawn, load, and disable transitions. At
@@ -801,8 +1010,12 @@ Light Control continues to own its settings and runs before Eyes. Eyes does not
 modify HDRP post-exposure, gamma, colors, indirect diffuse lighting, direct
 moonlight, reflections, or global volumes.
 
-The world threat-brightness range interpolates linearly from configurable `3`
-at zero threat down to `1` at 100 threat, darkening the world as danger rises.
+The world threat-brightness setting defaults to `2` at zero threat and `1.5`
+at 100 threat. Purple multiplies only the low-threat endpoint by `1.5`, retaining
+an effective `3 -> 1.5` curve. Orange uses the configured low endpoint
+directly, yielding `2 -> 1.5`. World effects and the boundary share the calibrated
+endpoint; the HUD meter does not. Schema 29 resets the low-threat setting to `2`,
+including older customized values, while preserving other compatible settings.
 A separate world color-shift control blends the moon surface, corona,
 moonlight, protection bubble, and boundary
 toward configurable world target `#FF0000`, reaching a default maximum blend
@@ -816,9 +1029,10 @@ lighting, or reflections.
 
 The threat meter has separately configurable Purple and Orange base and target
 colors, constant brightness, and maximum color-shift strengths. Base colors
-default to `#1F003F` for Purple and `#3F1F00` for Orange; both target `#3C0000`. It
+default to `#1F003F` for Purple and `#3F1F00` for Orange; both target `#320000`. It
 automatically selects the active palette's settings and uses the game-owned
-neutral white mana-bar artwork as its tintable source. Every constant-brightness
+neutral white bar artwork, with an owned white fallback, as its tintable source.
+Every constant-brightness
 point applies `3` times RGB before independent configurable `0.8`-to-`1.2`
 meter brightness scaling, brightening the warning as the world dims. The
 meter and world use the same threat curve but have separate brightness
@@ -957,8 +1171,8 @@ farming, so this source has no additional diminishing-return window.
 
 Eyes filters the native `HeroDevelopment.CanRest` result without writing or
 owning that property. Native denials remain authoritative. A fueled protective
-boundary always bypasses Eyes' additional active-night gate and interruption
-risk.
+boundary bypasses Eyes' additional active-night gate and interruption risk.
+Current native combat still prevents rest.
 
 The gameplay presets own the default unprotected-rest model:
 
@@ -972,7 +1186,7 @@ The gameplay presets own the default unprotected-rest model:
 
 Eyes patches the native time-skip interruption check. A native interruption
 wins without modification. Otherwise Eyes uses one chance roll and one hidden
-exposure threshold per Wyrdnight. Only accepted unprotected rest accumulates
+exposure threshold per risk cycle. Only accepted unprotected rest accumulates
 the fraction of the Wyrdnight actually slept, so canceling the menu adds no
 exposure and repeated short rests cannot create fresh rolls. A successful Eyes
 interruption returns through the native wake presentation, then requests one
@@ -980,16 +1194,26 @@ official hunt after the rest transition is stable. Normal region, player level,
 elite, encounter budget, atomic placement, and zero-cost failure rules remain
 authoritative. Native interruptions never create a duplicate Eyes hunt.
 
-Any interruption that occurs during unprotected Wyrdnight exposure marks the
-Hero disturbed and prevents further unprotected rest until dawn. Protected
-rest remains available. Rest begun during daylight may cross nightfall on every
+Any interruption that occurs during unprotected Wyrdnight exposure completes
+the current risk cycle. The next accepted exposed rest rearms it, so later
+attempts remain risky without rerolling ordinary completed short rests or menu
+visits. Rest is blocked by current native combat, pending/initializing outdoor
+interruption danger, or nearby engaged official hunters targeting the Hero.
+Defeating or escaping that immediate danger permits another attempt. Retained
+distant encounter members and departure cleanup alone do not block rest.
+Protected rest bypasses the pending exposed-night hunt gate. Rest begun during daylight may cross nightfall on every
 preset. Cursed makes that attempt highly likely, but not absolutely guaranteed,
 to be interrupted before dawn.
 
 `ShowWyrdnightRestAvailability` is enabled by default. When enabled, Eyes
 applies its native greyed-out REST-button availability. When disabled, the
 CanRest presentation filter returns the native result. The final
-`RestPopupUI.Rest` guard still enforces gameplay policy silently.
+`RestPopupUI.Rest` guard still enforces gameplay policy silently. The existing
+fireplace description shows "Enemies nearby." or "Unprotected rest is disabled
+during Wyrdnight." only while its blocked REST control is hovered or focused.
+Polling native internal hover and Focus ownership supports disabled controls;
+restoring/hiding our text never overwrites another action's description. No
+popup or notification is added.
 
 Once allowed rest begins, atmosphere is suppressed until the first stable
 post-rest context. Eyes then adopts the final daylight or Wyrdnight phase and
@@ -1073,7 +1297,8 @@ retired companion addon or standalone boundary visual plugin.
 
 ## Save and transition behavior
 
-The first release should not write custom save data. When loading during a Wyrd
+Threat and temporary encounters do not write custom save data. The Wyrdknight
+return timer is the explicit exception, using a native string fact per playthrough. When loading during a Wyrd
 Night, reconstruct a modest minimum threat from current night progress, grant a
 short load grace period, and begin without restoring an active hunt. This
 reduces reload-to-zero abuse without taking ownership of the save format.

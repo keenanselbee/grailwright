@@ -25,8 +25,8 @@ function Get-Block {
     return $match.Value
 }
 
-if ($plugin -notmatch 'private const int ConfigSchemaVersion = 26;') {
-    throw 'Applied gameplay presets require config schema 26 after the encounter-improvement refresh.'
+if ($plugin -notmatch 'private const int ConfigSchemaVersion = 30;') {
+    throw 'Applied gameplay presets require config schema 30 after the visual default changes.'
 }
 if ($catalog -notmatch
     'internal enum GameplayTuningPreset\s*\{\s*UneasyNight,\s*WatchfulNight,\s*CursedNight,\s*Custom\s*\}') {
@@ -63,8 +63,10 @@ $governedFields = @(
     '_stalkerMaximumCooldown',
     '_stalkerMaximumCooldownAtFiftyThreat',
     '_stalkerProvocationThreat',
-    '_killRecoverySeconds',
-    '_escapeRecoverySeconds',
+    '_killRecoveryMinimumSeconds',
+    '_killRecoveryMaximumSeconds',
+    '_escapeRecoveryMinimumSeconds',
+    '_escapeRecoveryMaximumSeconds',
     '_failedPlacementRecoverySeconds')
 
 $settingsBlock = Get-Block $plugin `
@@ -89,6 +91,13 @@ foreach ($field in $governedFields) {
     if ($occurrences -ne 3) {
         throw "$field must be assigned exactly once by each of the three named presets; found $occurrences assignments."
     }
+}
+
+foreach ($expected in @(
+    'case GameplayTuningPreset\.UneasyNight:[\s\S]*?_killRecoveryMinimumSeconds\.Value = 75f;[\s\S]*?_killRecoveryMaximumSeconds\.Value = 90f;[\s\S]*?_escapeRecoveryMinimumSeconds\.Value = 75f;[\s\S]*?_escapeRecoveryMaximumSeconds\.Value = 90f;',
+    'case GameplayTuningPreset\.WatchfulNight:[\s\S]*?_killRecoveryMinimumSeconds\.Value = 45f;[\s\S]*?_killRecoveryMaximumSeconds\.Value = 75f;[\s\S]*?_escapeRecoveryMinimumSeconds\.Value = 60f;[\s\S]*?_escapeRecoveryMaximumSeconds\.Value = 90f;',
+    'case GameplayTuningPreset\.CursedNight:[\s\S]*?_killRecoveryMinimumSeconds\.Value = 45f;[\s\S]*?_killRecoveryMaximumSeconds\.Value = 60f;[\s\S]*?_escapeRecoveryMinimumSeconds\.Value = 60f;[\s\S]*?_escapeRecoveryMaximumSeconds\.Value = 75f;')) {
+    if ($applyBlock -notmatch $expected) { throw "Gameplay preset randomized recovery values are stale: $expected" }
 }
 
 foreach ($contract in @(

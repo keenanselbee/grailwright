@@ -8,9 +8,11 @@ using Awaken.TG.Graphics.Transitions;
 using Awaken.TG.MVC;
 using Awaken.TG.MVC.Domains;
 using Awaken.TG.MVC.Events;
+using Awaken.TG.MVC.UI.Handlers.Focuses;
 using Awaken.TG.Main.AI.Fights.Projectiles;
 using Awaken.TG.Main.Character;
 using Awaken.TG.Main.Crafting.Fireplace;
+using Awaken.TG.Main.Fights;
 using Awaken.TG.Main.Fights.DamageInfo;
 using Awaken.TG.Main.Fights.NPCs;
 using Awaken.TG.Main.General.Configs;
@@ -21,6 +23,7 @@ using Awaken.TG.Main.Heroes.Items;
 using Awaken.TG.Main.Heroes.Resting;
 using Awaken.TG.Main.Locations;
 using Awaken.TG.Main.Locations.Actions;
+using Awaken.TG.Main.Localization;
 using Awaken.TG.Main.Saving;
 using Awaken.TG.Main.Saving.SaveSlots;
 using Awaken.TG.Main.Scenes;
@@ -28,20 +31,23 @@ using Awaken.TG.Main.Timing;
 using Awaken.TG.Main.UI.TitleScreen;
 using Awaken.TG.Main.UI.TitleScreen.Loading;
 using Awaken.TG.Main.UI.Components;
+using Awaken.TG.Main.Utility.UI;
 using Awaken.TG.Main.Wyrdnessing;
+using Awaken.TG.Utility;
 using Awaken.Utility;
 using BepInEx;
 using BepInEx.Configuration;
 using HarmonyLib;
+using TMPro;
 using UnityEngine;
 
 [assembly: AssemblyTitle("Eyes in the Dark - Wyrdnight Overhaul")]
 [assembly: AssemblyDescription("A timescale-aware Wyrdnight threat and encounter overhaul")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Eyes in the Dark - Wyrdnight Overhaul")]
-[assembly: AssemblyVersion("1.4.7.0")]
-[assembly: AssemblyFileVersion("1.4.7.0")]
-[assembly: AssemblyInformationalVersion("1.4.7")]
+[assembly: AssemblyVersion("1.6.3.0")]
+[assembly: AssemblyFileVersion("1.6.3.0")]
+[assembly: AssemblyInformationalVersion("1.6.3")]
 
 namespace EyesInTheDark
 {
@@ -115,7 +121,7 @@ namespace EyesInTheDark
     {
         public const string PluginGuid = "ks.tgfoa.eyes-in-the-dark";
         public const string PluginName = "Eyes in the Dark";
-        public const string PluginVersion = "1.4.7";
+        public const string PluginVersion = "1.6.3";
         private static readonly FieldInfo FireplaceRestControlField =
             AccessTools.Field(typeof(VFireplaceUI), "goToSleep");
         private static readonly PropertyInfo FireplaceRestButtonProperty =
@@ -124,10 +130,16 @@ namespace EyesInTheDark
                 : AccessTools.Property(
                     FireplaceRestControlField.FieldType,
                     "Button");
+        private static readonly FieldInfo RestButtonHoverField =
+            AccessTools.Field(typeof(ARButton), "_internalHovering");
+        private static readonly FieldInfo FireplaceDescriptionField =
+            AccessTools.Field(typeof(VFireplaceUI), "descriptionLabel");
+        private static readonly MethodInfo FireplaceShowDescription =
+            AccessTools.Method(typeof(VFireplaceUI), "ShowDescription");
         private const string GloriousUiPluginGuid =
             "ks.tgfoa.glorious-ui";
 
-        private const int ConfigSchemaVersion = 26;
+        private const int ConfigSchemaVersion = 30;
         private const int ConfigRecoveryBaselineSchema = 1;
         private static readonly Grailwright.Shared.ConfigRecoveryKeepCurrentDefaultRule[]
             ConfigRecoveryKeepCurrentDefaultRules =
@@ -163,6 +175,11 @@ namespace EyesInTheDark
                         "7. Threat Meter",
                         "OrangeThreatMeterBrightness",
                         "The recalibrated brightness control gives 1.0 a new 3x RGB meaning, so older same-name values are unsafe to preserve."),
+                    new Grailwright.Shared.ConfigRecoveryKeepCurrentDefaultRule(
+                        29,
+                        "Wyrd Visuals",
+                        "MinimumWorldThreatBrightnessScale",
+                        "The low-threat default is now 2 with a Purple-only 1.5x calibration; older customized values must adopt the new baseline."),
                     new Grailwright.Shared.ConfigRecoveryKeepCurrentDefaultRule(
                         24,
                         "7. Threat Meter",
@@ -206,7 +223,7 @@ namespace EyesInTheDark
         private const float DefaultRestInterruptionChanceAtZeroThreat = 45f;
         private const float DefaultRestInterruptionChanceAtMaximumThreat = 75f;
 
-        private const float DefaultPassiveThreatPerNight = 20.0f;
+        private const float DefaultPassiveThreatPerNight = 25.0f;
         private const float DefaultSprintThreatPerMinute = 4.0f;
         private const float DefaultCombatThreatPerWindow = 2.0f;
         private const float DefaultCombatResponseSeconds = 1.5f;
@@ -220,7 +237,7 @@ namespace EyesInTheDark
         private const float DefaultBaseDangerBudget = 52.0f;
         private const float DefaultLongNightBonusScale = 0.35f;
         private const float DefaultMaximumLongNightBonus = 0.75f;
-        private const float DefaultBaseHazardPerMinute = 0.07f;
+        private const float DefaultBaseHazardPerMinute = 0.14f;
         private const float DefaultThreatHazardPerMinute = 0.60f;
         private const float DefaultNightProgressHazardPerMinute = 0.14f;
         private const float DefaultMinimumHazardTarget = 0.85f;
@@ -234,10 +251,13 @@ namespace EyesInTheDark
         private const int DefaultMaximumAssistingGuards = 4;
         private const float DefaultEscapeDistance = 80.0f;
         private const float DefaultEscapeSustainSeconds = 10.0f;
-        private const float DefaultKillThreatRelief = 35.0f;
+        private const float DefaultKillThreatReliefMinimum = 20.0f;
+        private const float DefaultKillThreatReliefMaximum = 30.0f;
         private const float DefaultEscapeThreatRelief = 15.0f;
-        private const float DefaultKillRecoverySeconds = 90.0f;
-        private const float DefaultEscapeRecoverySeconds = 180.0f;
+        private const float DefaultKillRecoveryMinimumSeconds = 45.0f;
+        private const float DefaultKillRecoveryMaximumSeconds = 75.0f;
+        private const float DefaultEscapeRecoveryMinimumSeconds = 60.0f;
+        private const float DefaultEscapeRecoveryMaximumSeconds = 90.0f;
         private const float DefaultFailedPlacementRecoverySeconds = 30.0f;
         private const float DefaultStalkerMinimumCooldownSeconds = 55.0f;
         private const float DefaultStalkerMaximumCooldownSeconds = 165.0f;
@@ -248,8 +268,8 @@ namespace EyesInTheDark
         private const float DefaultStalkerMaximumSpawnDistance = 70.0f;
         private const float DefaultStalkerPassiveDespawnDistance = 65.0f;
         private const float DefaultStalkerOffCameraDespawnSeconds = 2.5f;
-        private const float StandaloneMeterBaselineOffsetX = 9.0f;
-        private const float StandaloneMeterBaselineOffsetY = -9.0f;
+        private const float StandaloneMeterBaselineOffsetX = 0.0f;
+        private const float StandaloneMeterBaselineOffsetY = 0.0f;
         private const string DefaultBoundaryColor = "#B878FF";
         private const float BoundaryVanillaHdrBaseline = 271.529f;
         private const float DefaultBoundaryBrightness = 1.0f;
@@ -268,8 +288,8 @@ namespace EyesInTheDark
         private const float DefaultGftCooldownSeconds = 8.0f;
         private const float DefaultBattlecryResponseCooldownSeconds = 15.0f;
         private const float DefaultDiagnosticGftCooldownSeconds = 1.0f;
-        private const float DefaultMinimumWorldThreatBrightnessScale = 3.0f;
-        private const float DefaultMaximumWorldThreatBrightnessScale = 1.0f;
+        private const float DefaultMinimumWorldThreatBrightnessScale = 2.0f;
+        private const float DefaultMaximumWorldThreatBrightnessScale = 1.5f;
         private const float DefaultWyrdnightBrightness = 0.75f;
         private const float DefaultPurpleWyrdnessSaturation = 0.7f;
         private const float DefaultThreatVisualSmoothingSeconds = 2.0f;
@@ -283,6 +303,7 @@ namespace EyesInTheDark
         private const string DefaultMoonSurfaceColor = "#3200FF";
         private const float DefaultMoonSurfaceTintStrength = 0.75f;
         private const float DefaultMoonSurfaceIntensity = 1.5f;
+        private const float DefaultMaximumThreatMoonSurfaceIntensityMultiplier = 2.0f;
         private const string DefaultMoonCoronaColor = "#8000FF";
         private const float DefaultMoonCoronaIntensity = 1.5f;
         private const string DefaultMoonlightColor = "#3F007F";
@@ -292,6 +313,8 @@ namespace EyesInTheDark
         private const string DefaultProtectionBubbleColor = "#B050FF";
         private const float DefaultProtectionBubbleIntensity = 1.0f;
         private const float DefaultProtectionBubbleBorderIntensity = 1.0f;
+        private const string DefaultSettlementBorderColor = "#B050FF";
+        private const float DefaultSettlementBorderIntensity = 1.0f;
         private const float DefaultWyrdVisualTransitionSeconds = 60.0f;
 
         internal static EyesInTheDarkPlugin Instance { get; private set; }
@@ -394,10 +417,13 @@ namespace EyesInTheDark
         private ConfigEntry<float> _hunterSpawnDistance;
         private ConfigEntry<float> _escapeDistance;
         private ConfigEntry<float> _escapeSustainSeconds;
-        private ConfigEntry<float> _killThreatRelief;
+        private ConfigEntry<float> _killThreatReliefMinimum;
+        private ConfigEntry<float> _killThreatReliefMaximum;
         private ConfigEntry<float> _escapeThreatRelief;
-        private ConfigEntry<float> _killRecoverySeconds;
-        private ConfigEntry<float> _escapeRecoverySeconds;
+        private ConfigEntry<float> _killRecoveryMinimumSeconds;
+        private ConfigEntry<float> _killRecoveryMaximumSeconds;
+        private ConfigEntry<float> _escapeRecoveryMinimumSeconds;
+        private ConfigEntry<float> _escapeRecoveryMaximumSeconds;
         private ConfigEntry<float> _failedPlacementRecoverySeconds;
         private ConfigEntry<bool> _boundaryEnabled;
         private ConfigEntry<BoundaryRenderMode> _boundaryRenderMode;
@@ -428,6 +454,7 @@ namespace EyesInTheDark
         private ConfigEntry<string> _moonSurfaceColor;
         private ConfigEntry<float> _moonSurfaceTintStrength;
         private ConfigEntry<float> _moonSurfaceIntensity;
+        private ConfigEntry<float> _maximumThreatMoonSurfaceIntensityMultiplier;
         private ConfigEntry<bool> _tintMoonCorona;
         private ConfigEntry<string> _moonCoronaColor;
         private ConfigEntry<float> _moonCoronaIntensity;
@@ -440,6 +467,9 @@ namespace EyesInTheDark
         private ConfigEntry<string> _protectionBubbleColor;
         private ConfigEntry<float> _protectionBubbleIntensity;
         private ConfigEntry<float> _protectionBubbleBorderIntensity;
+        private ConfigEntry<bool> _tintSettlementBorders;
+        private ConfigEntry<string> _settlementBorderColor;
+        private ConfigEntry<float> _settlementBorderIntensity;
         private ConfigEntry<float> _wyrdVisualTransitionSeconds;
         private ConfigEntry<bool> _gftEnabled;
         private ConfigEntry<GftNotificationPreset> _gftPreset;
@@ -459,6 +489,8 @@ namespace EyesInTheDark
         private BoundaryController _boundary;
         private GrailFloatingTextBridge _gft;
         private FirstHunterRuntime _hunterRuntime;
+        private EncounterDepartureRuntime _departures;
+        private string _departureSceneName = string.Empty;
         private GuardAwarenessCoordinator _guardAwareness;
         private Func<NpcElement, NpcElement, bool>
             _isAssistedGuardEngagement;
@@ -519,6 +551,8 @@ namespace EyesInTheDark
         private float _pendingProtectedDecayDiagnostic;
         private float _pendingInteriorDecayDiagnostic;
         private double _nextContinuousThreatDiagnosticSeconds;
+        private float _huntSummarySeconds;
+        private float _ambientSummarySeconds;
         private bool _restAtmosphereReconciliationPending;
         private RestPopupUI _activeRestRiskPopup;
         private RestRiskWindow _activeRestRiskWindow;
@@ -527,6 +561,10 @@ namespace EyesInTheDark
         private bool _pendingRestHunt;
         private bool _restAvailabilityFailureLogged;
         private VFireplaceUI _activeFireplaceView;
+        private string _restAvailabilityReason;
+        private string _ownedRestDescription;
+        private readonly List<NpcElement> _restThreats =
+            new List<NpcElement>();
         private bool _visualLoadContinuityPending;
         private int _battlecriesSinceResponse;
         private int _battlecriesUntilResponse;
@@ -563,15 +601,16 @@ namespace EyesInTheDark
                         "The optional Wyrdnight environment presentation is unavailable; gameplay remains active: "
                         + visualException.GetBaseException().Message);
                 }
+                _departures = new EncounterDepartureRuntime(Logger);
                 _hunterRuntime = new FirstHunterRuntime(
                     Logger,
-                    unchecked(Environment.TickCount * 911));
+                    unchecked(Environment.TickCount * 911), _departures);
                 _guardAwareness = new GuardAwarenessCoordinator(Logger);
                 _isAssistedGuardEngagement =
                     _guardAwareness.IsAssistedEngagement;
                 _stalkerRuntime = new AmbientStalkerRuntime(
                     Logger,
-                    unchecked(Environment.TickCount * 1013));
+                    unchecked(Environment.TickCount * 1013), _departures);
                 _worldTimescale = new WorldTimescaleController(Logger);
                 PatchGame();
                 BindGftBuiltInEventClaims();
@@ -594,6 +633,7 @@ namespace EyesInTheDark
         {
             Grailwright.Shared.BorrowedHeroContext.Update(false);
             RefreshFoaModManagerIfPending();
+            TickShelterRest();
             if (Grailwright.Shared.BorrowedHeroContext.IsActive)
                 return;
 
@@ -684,6 +724,7 @@ namespace EyesInTheDark
             }
             else
             {
+                ObserveWyrdknight(nextContext);
                 AdvanceThreat(nextContext, activeDelta);
                 AdvanceHunt(nextContext, activeDelta);
             }
@@ -724,6 +765,7 @@ namespace EyesInTheDark
         private void OnDestroy()
         {
             NativeWyrdspawnControl.Release();
+            WyrdknightReturnRuntime.Release();
             Grailwright.Shared.BorrowedHeroContext.Shutdown();
             _activeFireplaceView = null;
             Config.SettingChanged -= OnConfigSettingChanged;
@@ -851,6 +893,7 @@ namespace EyesInTheDark
                         context.Observation,
                         context.IsPaused),
                 NightProgress = context.NightProgress,
+                PassiveGainMultiplier = WatchingThreatMultiplier(),
                 ActiveSeconds = activeDelta
             };
             bool threatOverrideActive = IsKnownValidWyrdNight(context)
@@ -886,14 +929,15 @@ namespace EyesInTheDark
                 ResetBattlecryState();
                 if (update.Cause == ThreatChangeCause.DawnReset)
                 {
-                    ResolveHunt(
-                        HuntResolution.Dawn,
-                        "Wyrdnight ended at dawn",
-                        false,
-                        true);
-                    ResetHuntRuntime(
-                        "Wyrdnight ended at dawn",
-                        true);
+                    _hunterRuntime.RetireAtDawn();
+                    _stalkerRuntime.RetireAtDawn();
+                    _huntDirector.ResetNight(CurrentHuntTuning());
+                    _pendingHuntPlan = null;
+                    _activeHuntBudgetSpent = false;
+                    _activeHuntDangerCost = 0f;
+                    _activeHuntSceneName = string.Empty;
+                    _liveOfficialHunters.Clear();
+                    Logger.LogInfo("Dawn ended encounter admission; surviving encounters retain ownership until safe departure.");
                     _pacing.Reset();
                     _notificationCooldowns.Reset();
                     ResetRestRisk();
@@ -955,7 +999,7 @@ namespace EyesInTheDark
             ThreatChangeCause cause)
         {
             ThreatUpdateResult result = _threat.AddActivity(
-                amount,
+                amount * WatchingThreatMultiplier(),
                 cause);
             if (!result.Changed)
             {
@@ -1494,6 +1538,7 @@ namespace EyesInTheDark
             if (_hunterRuntime != null
                 && _hunterRuntime.IsOfficialHunter(killedNpc))
             {
+                HandleHunterRuntimeEvents(_hasContext ? _currentContext.SceneName : null);
                 _hunterRuntime.ConfirmOfficialKill();
                 HandleHunterRuntimeEvents();
                 return;
@@ -1502,8 +1547,11 @@ namespace EyesInTheDark
             if (_stalkerRuntime != null
                 && _stalkerRuntime.IsExactStalker(killedNpc))
             {
+                _activity.RecordWyrdKill(ModelId(killedNpc));
                 _stalkerRuntime.ConfirmKilled(killedNpc);
+                ApplyEarlyWatcherKillRelief();
                 HandleAmbientStalkerRuntimeEvents();
+                return;
             }
 
             if (!_threat.CanAcceptActivity)
@@ -1917,16 +1965,10 @@ namespace EyesInTheDark
             _activeHuntDangerCost = 0f;
             _pendingHuntPlan = null;
             _activeHuntSceneName = string.Empty;
-            if (_stalkerRuntime != null && _stalkerRuntime.IsBusy)
-            {
-                _stalkerRuntime.Cancel(
-                    "a new Wyrdnight initialized",
-                    true);
-            }
             _stalkerDirector.ResetNight();
             _pendingStalkerSelection = null;
-            _activeStalkerSceneName = string.Empty;
-            _activeStalkerWasSighted = false;
+            if (_stalkerRuntime == null || !_stalkerRuntime.IsBusy)
+                ClearAmbientStalkerTracking();
             float maximumConfiguredNightMultiplier =
                 WorldTimescalePolicy.PhaseDurationMultiplier(
                     VanillaCycleMinutes(),
@@ -1982,8 +2024,7 @@ namespace EyesInTheDark
             float activeDelta)
         {
             if (_hunterRuntime == null
-                || _stalkerRuntime == null
-                || !_pacing.IsInitialized)
+                || _stalkerRuntime == null)
             {
                 return;
             }
@@ -1994,6 +2035,18 @@ namespace EyesInTheDark
                 || observation.IsTransitioning
                 || observation.IsTraveling
                 || observation.IsResting;
+
+            if (!transient && observation.SceneKnown && observation.SceneInitialized)
+            {
+                if (!observation.HeroAlive || !observation.IsOutdoor
+                    || (!string.IsNullOrEmpty(_departureSceneName)
+                        && !string.Equals(_departureSceneName, context.SceneName, StringComparison.Ordinal)))
+                    _departures.Cancel();
+                _departureSceneName = context.SceneName;
+                _departures.Tick(_trackedHero, context.IsPaused ? 0f : activeDelta);
+                if (!_departures.IsBusy && !_hunterRuntime.IsActive)
+                    _guardAwareness.Reset("surviving encounter members resolved");
+            }
 
             if (_pendingRestHunt && !transient)
             {
@@ -2014,6 +2067,8 @@ namespace EyesInTheDark
                         && pendingHero.HeroCombat != null
                         && pendingHero.HeroCombat.IsHeroInFight;
                     if (pendingHeroInCombat
+                        || IsWyrdknightEncounterBusy()
+                        || _departures.IsBusy
                         || _hunterRuntime.IsInitializing
                         || _hunterRuntime.IsActive)
                     {
@@ -2058,6 +2113,10 @@ namespace EyesInTheDark
                 context,
                 activeDelta,
                 transient);
+            // Consume asynchronous placement results before admitting a retry
+            // or allowing a death to replace the confirmation event.
+            HandleHunterRuntimeEvents(context.SceneName);
+            TryPromoteWatcher(context, transient);
 
             if ((_hunterRuntime.IsInitializing
                     || _hunterRuntime.IsActive)
@@ -2171,12 +2230,14 @@ namespace EyesInTheDark
                 HeroInUnrelatedCombat = heroInCombat
                     && _huntDirector.State
                         != DirectorState.ActiveHunt,
-                EncounterLaneBusy = _stalkerRuntime.IsBusy,
+                EncounterLaneBusy = _stalkerRuntime.IsBusy || _departures.IsBusy
+                    || IsWyrdknightEncounterBusy(),
                 PassiveStalkerOwnsLane = _stalkerRuntime.IsPassive,
                 CanAdvance = activeDelta > 0f && !transient,
                 ActiveSeconds = activeDelta,
                 Threat = _threat.Value,
                 NightProgress = context.NightProgress,
+                RemainingNightSeconds = RemainingNightSeconds(context),
                 RemainingDangerBudget = _pacing.RemainingBudget
             };
             HuntTuning tuning = CurrentHuntTuning();
@@ -2185,12 +2246,21 @@ namespace EyesInTheDark
             HuntDirective directive = _huntDirector.Tick(
                 frame,
                 tuning);
-            if (_huntDirector.WantsEncounterLane
-                && frame.IsValidWyrdNight && frame.IsExposed
-                && !frame.HeroInUnrelatedCombat && frame.CanAdvance)
+            if (frame.IsValidWyrdNight && frame.CanAdvance)
             {
-                _stalkerRuntime.RequestHuntHandoff();
+                _huntSummarySeconds += activeDelta;
+                if (_huntSummarySeconds >= 30f)
+                {
+                    _huntSummarySeconds = 0f;
+                    Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                        "Hunt pacing: state={0}; reason={1}; threat={2:0.0}; pressure={3:0.###}/{4:0.###}; recovery={5:0.0}s; warning={6:0.0}s; budget={7:0.##}; nightRemaining={8:0.0}s.",
+                        _huntDirector.State, _huntDirector.DescribeStatus(frame, tuning),
+                        frame.Threat, _huntDirector.HazardPressure, _huntDirector.HazardTarget,
+                        _huntDirector.RecoveryRemainingSeconds, _huntDirector.WarningRemainingSeconds,
+                        frame.RemainingDangerBudget, frame.RemainingNightSeconds));
+                }
             }
+            else if (!frame.IsValidWyrdNight) _huntSummarySeconds = 0f;
             switch (directive.Kind)
             {
                 case HuntDirectiveKind.WarningCommitted:
@@ -2304,9 +2374,7 @@ namespace EyesInTheDark
                             ? "Hero entered an interior"
                             : sceneChanged
                                 ? "active exterior scene changed"
-                                : !IsKnownValidWyrdNight(context)
-                                    ? "Wyrdnight ended"
-                                    : string.Empty;
+                                : string.Empty;
                 if (!string.IsNullOrEmpty(cleanupReason))
                 {
                     _stalkerRuntime.Cancel(cleanupReason, true);
@@ -2317,8 +2385,11 @@ namespace EyesInTheDark
                 }
             }
 
+            _stalkerRuntime.SetIntimidationChance(ValueOrDefault(_watcherIntimidationChance, 50f));
             _stalkerRuntime.Tick(
-                transient ? 0f : activeDelta,
+                transient || context.IsPaused
+                    || (!IsKnownValidWyrdNight(context) && !IsKnownDaylight(context))
+                        ? 0f : activeDelta,
                 hero,
                 _threat.Value,
                 ValueOrDefault(
@@ -2328,6 +2399,9 @@ namespace EyesInTheDark
                     _stalkerOffCameraDespawnSeconds,
                     DefaultStalkerOffCameraDespawnSeconds));
             HandleAmbientStalkerRuntimeEvents(context.SceneName);
+
+            if (!CanAdmitEncounter(context))
+                return;
 
             bool heroInCombat = hero != null
                 && !hero.HasBeenDiscarded
@@ -2344,7 +2418,9 @@ namespace EyesInTheDark
                 IsProtected = context.IsProtected,
                 HeroInCombat = heroInCombat,
                 OfficialEncounterLaneBusy =
-                    _hunterRuntime.IsInitializing
+                    _departures.IsBusy
+                    || IsWyrdknightEncounterBusy()
+                    || _hunterRuntime.IsInitializing
                     || _hunterRuntime.IsActive
                     || _huntDirector.WantsEncounterLane
                     || _huntDirector.State == DirectorState.Warning
@@ -2358,6 +2434,19 @@ namespace EyesInTheDark
             };
             AmbientStalkerDirective directive =
                 _stalkerDirector.Tick(frame, tuning);
+            if (frame.IsValidWyrdNight && frame.CanAdvance)
+            {
+                _ambientSummarySeconds += activeDelta;
+                if (_ambientSummarySeconds >= 30f)
+                {
+                    _ambientSummarySeconds = 0f;
+                    Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                        "Ambient pacing: reason={0}; threat={1:0.0}; cooldown={2:0.0}s; watcher=[{3}].",
+                        directive.Reason, frame.Threat, directive.CooldownRemainingSeconds,
+                        _stalkerRuntime.DescribeObservation(hero)));
+                }
+            }
+            else if (!frame.IsValidWyrdNight) _ambientSummarySeconds = 0f;
             if (directive.Kind
                 == AmbientStalkerDirectiveKind.RequestPlacement)
             {
@@ -2542,10 +2631,11 @@ namespace EyesInTheDark
                             AtmosphereEventKind.StalkerSighted,
                             _threat.Stage,
                             "eyes-in-the-dark-stalker-sighted");
-                        LogDiagnostic(
+                        Logger.LogInfo(
                             "Ambient stalker entered the Hero camera: "
                             + runtimeEvent.ProfileId
-                            + ".");
+                            + "; distance=" + runtimeEvent.DistanceMeters.ToString("0.0", CultureInfo.InvariantCulture)
+                            + "m (camera bounds, not a line-of-sight guarantee).");
                         break;
                     case AmbientStalkerRuntimeEventKind.Fled:
                         ShowAtmosphere(
@@ -2654,7 +2744,7 @@ namespace EyesInTheDark
                         ShowDiagnosticSystem(
                             "EITD - Stalker lane resolved: "
                             + runtimeEvent.Kind
-                            + "; relief 0; budget untouched");
+                            + "; official relief 0; budget untouched");
                         ClearAmbientStalkerTracking();
                         break;
                 }
@@ -2696,10 +2786,37 @@ namespace EyesInTheDark
                 };
         }
 
+        private static float RemainingNightSeconds(RuntimeContext context)
+        {
+            if (!IsKnownValidWyrdNight(context))
+                return 0f;
+            GameRealTime clock = World.Any<GameRealTime>();
+            if (clock == null || clock.HasBeenDiscarded)
+                return 0f;
+            float remaining = WorldTimescalePolicy.RemainingNightRealSeconds(
+                context.NightProgress, clock.WeatherSecondsPerRealSecond);
+            return float.IsNaN(remaining) || float.IsInfinity(remaining) ? 0f : remaining;
+        }
+
+        private bool CanAdmitEncounter(RuntimeContext context)
+        {
+            return !IsWyrdknightEncounterBusy()
+                && _pacing.IsInitialized && context.Observation.IsOutdoor
+                && context.IsExposed && !context.IsProtected && !context.IsPaused
+                && RemainingNightSeconds(context) > HuntDirector.MinimumRemainingNightSeconds;
+        }
+
         private void RequestOfficialHunterPlacement(
             RuntimeContext context,
             HuntTuning tuning)
         {
+            if (!CanAdmitEncounter(context) || _departures.IsBusy)
+            {
+                _pendingHuntPlan = null;
+                _huntDirector.ResetNight(tuning);
+                Logger.LogInfo("Official placement cancelled: insufficient night remaining or an owned encounter is departing; no budget spent.");
+                return;
+            }
             Hero hero = _trackedHero;
             HuntRegion region = HuntRegionResolver.Resolve(context.SceneName);
             HunterSelectionContext selectionContext =
@@ -2837,13 +2954,19 @@ namespace EyesInTheDark
                 switch (runtimeEvent.Kind)
                 {
                     case HunterRuntimeEventKind.PlacementConfirmed:
+                        bool promotedWatcher = _hunterRuntime.HasPromotedWatcher;
+                        if (promotedWatcher)
+                        {
+                            _stalkerDirector.Resolve(_threat.Value, CurrentAmbientStalkerTuning());
+                            ClearAmbientStalkerTracking();
+                        }
                         HuntEncounterPlan confirmedPlan =
                             _pendingHuntPlan;
                         if (confirmedPlan == null)
                         {
                             _hunterRuntime.Cancel(
                                 "the pending encounter plan was lost",
-                                true);
+                                !promotedWatcher);
                             _huntDirector.FailPlacement(tuning);
                             ShowDiagnosticSystem(
                                 "EITD - Spawn cancelled: plan lost; cost 0");
@@ -2858,7 +2981,7 @@ namespace EyesInTheDark
                         {
                             _hunterRuntime.Cancel(
                                 "danger budget changed before placement confirmation",
-                                true);
+                                !promotedWatcher);
                             _huntDirector.FailPlacement(tuning);
                             Logger.LogWarning(
                                 "Confirmed native placement was cancelled because the danger budget no longer covered its cost; no budget was spent.");
@@ -2869,6 +2992,9 @@ namespace EyesInTheDark
                         }
 
                         _huntDirector.ConfirmPlacement();
+                        if (promotedWatcher)
+                            ShowAtmosphere(AtmosphereEventKind.StalkerAwakened, _threat.Stage,
+                                "eyes-in-the-dark-watcher-hunt");
                         _hunterCatalog.RecordConfirmed(
                             confirmedPlan);
                         _activeHuntBudgetSpent = true;
@@ -2997,9 +3123,7 @@ namespace EyesInTheDark
                 && resolution == HuntResolution.HunterKilled)
             {
                 relief = _threat.Reduce(
-                    ValueOrDefault(
-                        _killThreatRelief,
-                        DefaultKillThreatRelief),
+                    _huntDirector.ResolvedKillThreatRelief,
                     ThreatChangeCause.OfficialHunterKilled);
                 ObserveThreatUpdate(relief);
                 ShowAtmosphere(
@@ -3070,7 +3194,7 @@ namespace EyesInTheDark
             _pendingHuntPlan = null;
             _activeHuntSceneName = string.Empty;
             _liveOfficialHunters.Clear();
-            if (_guardAwareness != null)
+            if (_guardAwareness != null && !_departures.IsBusy)
             {
                 _guardAwareness.Reset("official hunt resolved");
             }
@@ -3080,6 +3204,9 @@ namespace EyesInTheDark
             string reason,
             bool discardLiveTarget)
         {
+            if (_departures != null && discardLiveTarget)
+                _departures.Cancel();
+            _departureSceneName = string.Empty;
             if (_hunterRuntime != null)
             {
                 _hunterRuntime.Cancel(reason, discardLiveTarget);
@@ -3722,6 +3849,14 @@ namespace EyesInTheDark
             return null;
         }
 
+        private float CurrentWorldLowThreatBrightness()
+        {
+            return WyrdVisualMath.WorldLowThreatBrightness(
+                CurrentWyrdnessPalette(),
+                ValueOrDefault(_minimumWorldThreatBrightnessScale,
+                    DefaultMinimumWorldThreatBrightnessScale));
+        }
+
         private WyrdVisualSettings CurrentWyrdVisualSettings()
         {
             return new WyrdVisualSettings
@@ -3739,9 +3874,7 @@ namespace EyesInTheDark
                 ThreatSmoothingHalfLifeSeconds = ValueOrDefault(
                     _threatVisualSmoothingSeconds,
                     DefaultThreatVisualSmoothingSeconds),
-                MinimumWorldThreatBrightnessScale = ValueOrDefault(
-                    _minimumWorldThreatBrightnessScale,
-                    DefaultMinimumWorldThreatBrightnessScale),
+                MinimumWorldThreatBrightnessScale = CurrentWorldLowThreatBrightness(),
                 MaximumWorldThreatBrightnessScale = ValueOrDefault(
                     _maximumWorldThreatBrightnessScale,
                     DefaultMaximumWorldThreatBrightnessScale),
@@ -3760,6 +3893,9 @@ namespace EyesInTheDark
                 MoonSurfaceIntensity = ValueOrDefault(
                     _moonSurfaceIntensity,
                     DefaultMoonSurfaceIntensity),
+                MaximumThreatMoonSurfaceIntensityMultiplier = ValueOrDefault(
+                    _maximumThreatMoonSurfaceIntensityMultiplier,
+                    DefaultMaximumThreatMoonSurfaceIntensityMultiplier),
                 TintMoonCorona = _tintMoonCorona == null
                     || _tintMoonCorona.Value,
                 MoonCoronaColor = _moonCoronaColor == null
@@ -3794,6 +3930,14 @@ namespace EyesInTheDark
                 ProtectionBubbleBorderIntensity = ValueOrDefault(
                     _protectionBubbleBorderIntensity,
                     DefaultProtectionBubbleBorderIntensity),
+                TintSettlementBorders = _tintSettlementBorders == null
+                    || _tintSettlementBorders.Value,
+                SettlementBorderColor = _settlementBorderColor == null
+                    ? DefaultSettlementBorderColor
+                    : _settlementBorderColor.Value,
+                SettlementBorderIntensity = ValueOrDefault(
+                    _settlementBorderIntensity,
+                    DefaultSettlementBorderIntensity),
                 TransitionSeconds = ValueOrDefault(
                     _wyrdVisualTransitionSeconds,
                     DefaultWyrdVisualTransitionSeconds)
@@ -3814,8 +3958,26 @@ namespace EyesInTheDark
                 && _boundaryEnabled.Value;
             try
             {
+                bool protectionKnown = false;
+                bool insideRepeller = true;
+                if (NightStateEvaluator.CanShowBoundary(
+                    context.Observation, true, false))
+                {
+                    WyrdnessService wyrdness =
+                        World.Services.TryGet<WyrdnessService>();
+                    Hero hero = Hero.Current;
+                    if (wyrdness != null && hero != null)
+                    {
+                        // Query physical repellers, without optional sight
+                        // effects changing the Hero's effective night state.
+                        insideRepeller = wyrdness.IsInRepeller(hero.Coords);
+                        protectionKnown = true;
+                    }
+                }
                 _boundary.Update(
                     enabled,
+                    NightStateEvaluator.CanShowBoundary(
+                        context.Observation, protectionKnown, insideRepeller),
                     CurrentBoundarySettings(),
                     _threat.Value,
                     context.Observation.HasPlayableHero
@@ -3904,9 +4066,7 @@ namespace EyesInTheDark
                 ThreatVisualScale = WyrdVisualMath.ThreatScale(
                     _threat.Value,
                     WyrdVisualResponseEnabled()
-                        ? ValueOrDefault(
-                            _minimumWorldThreatBrightnessScale,
-                            DefaultMinimumWorldThreatBrightnessScale)
+                        ? CurrentWorldLowThreatBrightness()
                         : 1f,
                     WyrdVisualResponseEnabled()
                         ? ValueOrDefault(
@@ -4031,6 +4191,8 @@ namespace EyesInTheDark
             PatchHeroHud();
             PatchGameplayLoad();
             PatchRest();
+            PatchShelter();
+            PatchWyrdknightReturn();
             try
             {
                 NativeWyrdspawnControl.Patch(
@@ -4189,6 +4351,7 @@ namespace EyesInTheDark
                     fireplaceDiscard,
                     postfix: new HarmonyMethod(
                         fireplaceDiscardPostfix));
+                _shelterRestHooksReady = true;
             }
             catch (Exception exception)
             {
@@ -4272,6 +4435,7 @@ namespace EyesInTheDark
 
         internal void NotifyGameplayLoad()
         {
+            ResetShelterRest();
             _visualLoadContinuityPending = true;
             ResolveHunt(
                 HuntResolution.GameplayLoad,
@@ -4314,6 +4478,7 @@ namespace EyesInTheDark
             if (_activeFireplaceView == view)
             {
                 _activeFireplaceView = null;
+                _ownedRestDescription = null;
             }
         }
 
@@ -4348,6 +4513,7 @@ namespace EyesInTheDark
                 {
                     restButton.Interactable = interactable;
                 }
+                RefreshRestDescription(view, restButton);
                 _restAvailabilityFailureLogged = false;
             }
             catch (Exception exception)
@@ -4359,6 +4525,44 @@ namespace EyesInTheDark
                         "Could not refresh the fireplace REST control; the silent final rest guard remains active: "
                         + exception.GetBaseException().Message);
                 }
+            }
+        }
+
+        private void RefreshRestDescription(VFireplaceUI view, ARButton restButton)
+        {
+            if (RestButtonHoverField == null || FireplaceDescriptionField == null
+                || FireplaceShowDescription == null)
+            {
+                return;
+            }
+            TMP_Text label = FireplaceDescriptionField.GetValue(view) as TMP_Text;
+            if (label == null) return;
+            Focus focus = World.Any<Focus>();
+            bool inspected = view.Target != null && view.Target.UiVisible
+                && restButton.gameObject.activeInHierarchy
+                && (RewiredHelper.IsGamepad
+                    ? focus != null && focus.Focused == restButton
+                    : (bool)RestButtonHoverField.GetValue(restButton));
+            string reason = restButton.Interactable ? null : _restAvailabilityReason;
+            if (inspected && !string.IsNullOrEmpty(reason))
+            {
+                FireplaceShowDescription.Invoke(view, new object[] { true, reason });
+                _ownedRestDescription = reason;
+            }
+            else if (_ownedRestDescription != null)
+            {
+                // Another action may already own this shared description area.
+                if (label.text == _ownedRestDescription)
+                {
+                    // Native ShowDescription(false, ...) can retain its old text.
+                    label.text = inspected ? LocTerms.RestDescription.Translate() : string.Empty;
+                    FireplaceShowDescription.Invoke(view, new object[]
+                    {
+                        inspected,
+                        label.text
+                    });
+                }
+                _ownedRestDescription = null;
             }
         }
 
@@ -4389,9 +4593,6 @@ namespace EyesInTheDark
             }
 
             bool safelyResting;
-            bool allowUnprotectedWyrdnightRest =
-                _allowUnprotectedWyrdnightRest != null
-                && _allowUnprotectedWyrdnightRest.Value;
             try
             {
                 safelyResting = restPopup.IsSafelyResting;
@@ -4404,23 +4605,11 @@ namespace EyesInTheDark
                 return true;
             }
 
-            bool activeUnprotectedWyrdnight =
-                NightStateEvaluator.IsActiveWyrdnightPhaseForRest(
-                    context.Observation)
-                && !safelyResting;
-            if (!NightStateEvaluator.CanBeginRest(
-                true,
-                allowUnprotectedWyrdnightRest,
-                context.Observation,
-                safelyResting)
-                || (activeUnprotectedWyrdnight
-                    && _restRisk.Disturbed))
+            string restriction = GetRestRestriction(context, safelyResting);
+            if (restriction != null)
             {
                 restPopup.Close();
-                LogDiagnostic(
-                    _restRisk.Disturbed
-                        ? "Rest remained disabled because unprotected sleep had already been interrupted during this Wyrdnight."
-                        : "Rest remained disabled during the active Wyrdnight because the Hero was outside a protective boundary.");
+                LogDiagnostic("Rest remained disabled: " + restriction);
                 return false;
             }
 
@@ -4453,6 +4642,7 @@ namespace EyesInTheDark
 
         internal bool CanUseNativeRest(bool nativeCanRest)
         {
+            _restAvailabilityReason = null;
             if (!nativeCanRest)
             {
                 return nativeCanRest;
@@ -4476,21 +4666,6 @@ namespace EyesInTheDark
                 Logger.LogWarning(
                     "Could not evaluate Wyrdnight rest availability; the native rest result remains authoritative: "
                     + exception.GetBaseException().Message);
-                return nativeCanRest;
-            }
-
-            if (!NightStateEvaluator.IsActiveWyrdnightPhaseForRest(
-                context.Observation))
-            {
-                return nativeCanRest;
-            }
-
-            bool allowUnprotectedWyrdnightRest =
-                _allowUnprotectedWyrdnightRest != null
-                && _allowUnprotectedWyrdnightRest.Value;
-            if (allowUnprotectedWyrdnightRest
-                && !_restRisk.Disturbed)
-            {
                 return nativeCanRest;
             }
 
@@ -4519,12 +4694,51 @@ namespace EyesInTheDark
                 return nativeCanRest;
             }
 
-            return NightStateEvaluator.CanBeginRest(
+            _restAvailabilityReason = GetRestRestriction(context, insideProtectiveBoundary);
+            return _restAvailabilityReason == null;
+        }
+
+        private string GetRestRestriction(RuntimeContext context, bool safelyResting)
+        {
+            Hero hero = Hero.Current;
+            if (hero == null || hero.HasBeenDiscarded) return null;
+            if (hero.HeroCombat != null && hero.HeroCombat.IsHeroInFight)
+            {
+                return "Enemies nearby.";
+            }
+
+            bool exposedNight = !safelyResting
+                && NightStateEvaluator.IsActiveWyrdnightPhaseForRest(context.Observation);
+            if (exposedNight)
+            {
+                // Cover the wake-to-spawn gap, but never lock on distant actors
+                // retained solely for encounter departure/cleanup.
+                if (_pendingRestHunt || (_hunterRuntime != null && _hunterRuntime.IsInitializing))
+                {
+                    return "Enemies nearby.";
+                }
+                if (_hunterRuntime != null)
+                {
+                    _hunterRuntime.CopyLiveMembers(_restThreats);
+                    foreach (NpcElement npc in _restThreats)
+                    {
+                        if (npc.IsOnSceneWithDomain(Domain.CurrentScene())
+                            && npc.NpcAI != null && npc.NpcAI.InCombat
+                            && !npc.NpcAI.InReturningToSpawn
+                            && npc.GetCurrentTarget() == hero
+                            && (npc.Coords - hero.Coords).sqrMagnitude <= 35f * 35f)
+                        {
+                            return "Enemies nearby.";
+                        }
+                    }
+                }
+            }
+            bool allowed = NightStateEvaluator.CanBeginRest(
                 true,
-                allowUnprotectedWyrdnightRest
-                    && !_restRisk.Disturbed,
+                _allowUnprotectedWyrdnightRest != null && _allowUnprotectedWyrdnightRest.Value,
                 context.Observation,
-                insideProtectiveBoundary);
+                safelyResting);
+            return allowed ? null : "Unprotected rest is disabled during Wyrdnight.";
         }
 
         private bool ShowsWyrdnightRestAvailability()
@@ -4607,7 +4821,7 @@ namespace EyesInTheDark
                 && decision.ExposureAfter > decision.ExposureBefore)
             {
                 Logger.LogInfo(
-                    "Native sleep interruption occurred during unprotected Wyrdnight exposure; Eyes added no duplicate hunt and locked further exposed rest until dawn.");
+                    "Native sleep interruption occurred during unprotected Wyrdnight exposure; Eyes added no duplicate hunt. Rest may resume once immediate danger clears.");
             }
             else
             {
@@ -5051,12 +5265,12 @@ namespace EyesInTheDark
                 WarningSeconds = ValueOrDefault(
                     _warningSeconds,
                     DefaultWarningSeconds),
-                KillRecoverySeconds = ValueOrDefault(
-                    _killRecoverySeconds,
-                    DefaultKillRecoverySeconds),
-                EscapeRecoverySeconds = ValueOrDefault(
-                    _escapeRecoverySeconds,
-                    DefaultEscapeRecoverySeconds),
+                KillThreatReliefMinimum = ValueOrDefault(_killThreatReliefMinimum, DefaultKillThreatReliefMinimum),
+                KillThreatReliefMaximum = ValueOrDefault(_killThreatReliefMaximum, DefaultKillThreatReliefMaximum),
+                KillRecoveryMinimumSeconds = ValueOrDefault(_killRecoveryMinimumSeconds, DefaultKillRecoveryMinimumSeconds),
+                KillRecoveryMaximumSeconds = ValueOrDefault(_killRecoveryMaximumSeconds, DefaultKillRecoveryMaximumSeconds),
+                EscapeRecoveryMinimumSeconds = ValueOrDefault(_escapeRecoveryMinimumSeconds, DefaultEscapeRecoveryMinimumSeconds),
+                EscapeRecoveryMaximumSeconds = ValueOrDefault(_escapeRecoveryMaximumSeconds, DefaultEscapeRecoveryMaximumSeconds),
                 FailedPlacementRecoverySeconds = ValueOrDefault(
                     _failedPlacementRecoverySeconds,
                     DefaultFailedPlacementRecoverySeconds),
@@ -5214,8 +5428,10 @@ namespace EyesInTheDark
                 _stalkerMaximumCooldown,
                 _stalkerMaximumCooldownAtFiftyThreat,
                 _stalkerProvocationThreat,
-                _killRecoverySeconds,
-                _escapeRecoverySeconds,
+                _killRecoveryMinimumSeconds,
+                _killRecoveryMaximumSeconds,
+                _escapeRecoveryMinimumSeconds,
+                _escapeRecoveryMaximumSeconds,
                 _failedPlacementRecoverySeconds
             };
         }
@@ -5260,8 +5476,10 @@ namespace EyesInTheDark
                         _stalkerMaximumCooldown.Value = 210f;
                         _stalkerMaximumCooldownAtFiftyThreat.Value = 105f;
                         _stalkerProvocationThreat.Value = 4f;
-                        _killRecoverySeconds.Value = 120f;
-                        _escapeRecoverySeconds.Value = 240f;
+                        _killRecoveryMinimumSeconds.Value = 75f;
+                        _killRecoveryMaximumSeconds.Value = 90f;
+                        _escapeRecoveryMinimumSeconds.Value = 75f;
+                        _escapeRecoveryMaximumSeconds.Value = 90f;
                         _failedPlacementRecoverySeconds.Value = 45f;
                         break;
                     case GameplayTuningPreset.WatchfulNight:
@@ -5310,10 +5528,10 @@ namespace EyesInTheDark
                             DefaultStalkerMaximumCooldownAtFiftyThreatSeconds;
                         _stalkerProvocationThreat.Value =
                             DefaultStalkerProvocationThreat;
-                        _killRecoverySeconds.Value =
-                            DefaultKillRecoverySeconds;
-                        _escapeRecoverySeconds.Value =
-                            DefaultEscapeRecoverySeconds;
+                        _killRecoveryMinimumSeconds.Value = 45f;
+                        _killRecoveryMaximumSeconds.Value = 75f;
+                        _escapeRecoveryMinimumSeconds.Value = 60f;
+                        _escapeRecoveryMaximumSeconds.Value = 90f;
                         _failedPlacementRecoverySeconds.Value =
                             DefaultFailedPlacementRecoverySeconds;
                         break;
@@ -5343,8 +5561,10 @@ namespace EyesInTheDark
                         _stalkerMaximumCooldown.Value = 125f;
                         _stalkerMaximumCooldownAtFiftyThreat.Value = 55f;
                         _stalkerProvocationThreat.Value = 8f;
-                        _killRecoverySeconds.Value = 60f;
-                        _escapeRecoverySeconds.Value = 120f;
+                        _killRecoveryMinimumSeconds.Value = 45f;
+                        _killRecoveryMaximumSeconds.Value = 60f;
+                        _escapeRecoveryMinimumSeconds.Value = 60f;
+                        _escapeRecoveryMaximumSeconds.Value = 75f;
                         _failedPlacementRecoverySeconds.Value = 20f;
                         break;
                 }
@@ -5448,12 +5668,15 @@ namespace EyesInTheDark
                         Order = 0,
                         Hidden = true
                     }));
+            BindShelterConfig();
+            BindWatcherConfig();
+            BindWyrdknightConfig();
             _featureEnabled = Config.Bind(
                 "General",
                 "Enabled",
                 true,
                 UiDescription(
-                    "Master switch for Eyes in the Dark world timescale, threat, official hunts, meter, boundary presentation, pacing, and notifications.",
+                    "Master switch for Eyes in the Dark world timescale, threat, official hunts, rest and refuge, meter, boundary presentation, pacing, and notifications.",
                     "General",
                     "Enable Eyes in the Dark",
                     0,
@@ -5473,7 +5696,7 @@ namespace EyesInTheDark
                 "AllowUnprotectedWyrdnightRest",
                 true,
                 UiDescription(
-                    "Allow starting rest during an active outdoor Wyrdnight while outside a fueled protective boundary. Presets control this gameplay rule. A rest interruption still locks further exposed rest until dawn; protected and daylight rest remain available under the game's normal rules.",
+                    "Allow starting rest during an active outdoor Wyrdnight while outside a fueled protective boundary. Presets control this gameplay rule. After an interruption, rest may resume once immediate danger clears; later exposed attempts still carry interruption risk.",
                     "Preset - Rest and Threat",
                     "Allow Unprotected Wyrdnight Rest",
                     12,
@@ -5578,7 +5801,7 @@ namespace EyesInTheDark
                 DefaultSprintThreatPerMinute,
                 0f,
                 30f,
-                "Threat gained per minute of sustained exposed sprinting or fast swimming, committed in non-spammable intervals.",
+                "Threat gained per minute of actual exposed sprinting or fast swimming. Short bursts count proportionally; walking, stopping and paused time add nothing.",
                 "Preset - Rest and Threat",
                 "Sprint Threat per Minute",
                 12,
@@ -5767,7 +5990,7 @@ namespace EyesInTheDark
                 "SidecarChance",
                 DefaultSidecarChance,
                 UiDescription(
-                    "Maximum chance to add each weaker curated sidecar. Actual chance rises smoothly with Wyrd Threat and is capped by level, preset, profile safety, and budget.",
+                    "Maximum chance to add each weaker curated sidecar, reached at 75 Wyrd Threat for the first companion. Actual chance rises smoothly with threat and is capped by level, preset, profile safety, and budget.",
                     "Preset - Hunt Pressure", "Additional Hunter Chance", 13, 110,
                     new AcceptableValueRange<float>(0f, 1f)));
             _allowEliteEnemies = Config.Bind(
@@ -5775,7 +5998,7 @@ namespace EyesInTheDark
                 "AllowEliteEnemies",
                 false,
                 UiDescription(
-                    "Allow reviewed high-pressure ambient stalkers from 50% to below 75% threat and reviewed elite official hunters only above 75%. Bosses, minibosses, story actors, summons, and challenge or trial variants remain excluded.",
+                    "Allow reviewed high-pressure ambient stalkers from 50% to below 75% threat and reviewed elite official hunters only above 75%. When disabled, ordinary watchers remain available below 75% threat. Bosses, minibosses, story actors, summons, and challenge or trial variants remain excluded.",
                     "Preset - Hunt Pressure", "Allow Elite Enemies", 13, 120));
             _enableGuardAssistance = Config.Bind(
                 "Encounters",
@@ -5824,13 +6047,21 @@ namespace EyesInTheDark
                     "Active real-time seconds the escape distance must be sustained.",
                     "Advanced - Hunt Outcomes", "Escape Sustain Duration (Seconds)", 230, 20,
                     new AcceptableValueRange<float>(1f, 60f)));
-            _killThreatRelief = Config.Bind(
+            _killThreatReliefMinimum = Config.Bind(
                 "Encounters",
-                "OfficialHunterKillThreatRelief",
-                DefaultKillThreatRelief,
+                "OfficialHunterKillThreatReliefMinimum",
+                DefaultKillThreatReliefMinimum,
                 UiDescription(
-                    "Wyrd Threat removed when the exact official hunter dies. This should remain greater than escape relief.",
-                    "Advanced - Hunt Outcomes", "Kill Threat Relief", 230, 30,
+                    "Minimum threat removed when the official hunter dies. Rolled uniformly once per resolved hunt; equal bounds disable variation. If maximum is below minimum, minimum is used.",
+                    "Advanced - Hunt Outcomes", "Minimum Kill Threat Relief", 230, 30,
+                    new AcceptableValueRange<float>(0f, 100f)));
+            _killThreatReliefMaximum = Config.Bind(
+                "Encounters",
+                "OfficialHunterKillThreatReliefMaximum",
+                DefaultKillThreatReliefMaximum,
+                UiDescription(
+                    "Maximum threat removed when the official hunter dies. Rolled uniformly once per resolved hunt; equal bounds disable variation. If maximum is below minimum, minimum is used.",
+                    "Advanced - Hunt Outcomes", "Maximum Kill Threat Relief", 230, 35,
                     new AcceptableValueRange<float>(0f, 100f)));
             _escapeThreatRelief = Config.Bind(
                 "Encounters",
@@ -5840,21 +6071,37 @@ namespace EyesInTheDark
                     "Wyrd Threat removed after a sustained outdoor escape or interior escape.",
                     "Advanced - Hunt Outcomes", "Escape Threat Relief", 230, 40,
                     new AcceptableValueRange<float>(0f, 100f)));
-            _killRecoverySeconds = Config.Bind(
+            _killRecoveryMinimumSeconds = Config.Bind(
                 "Encounters",
-                "KillRecoverySeconds",
-                DefaultKillRecoverySeconds,
+                "KillRecoveryMinimumSeconds",
+                DefaultKillRecoveryMinimumSeconds,
                 UiDescription(
-                    "Active real-time recovery after killing the official hunter.",
-                    "Preset - Stalkers and Recovery", "Kill Recovery (Seconds)", 14, 60,
+                    "Minimum active real-time seconds after a kill. Rolled uniformly once per resolved hunt; equal bounds disable variation. If maximum is below minimum, minimum is used.",
+                    "Preset - Stalkers and Recovery", "Minimum Kill Recovery (Seconds)", 14, 60,
                     new AcceptableValueRange<float>(10f, 600f)));
-            _escapeRecoverySeconds = Config.Bind(
+            _killRecoveryMaximumSeconds = Config.Bind(
                 "Encounters",
-                "EscapeRecoverySeconds",
-                DefaultEscapeRecoverySeconds,
+                "KillRecoveryMaximumSeconds",
+                DefaultKillRecoveryMaximumSeconds,
                 UiDescription(
-                    "Longer active real-time Recently Pursued recovery after escaping the official hunter.",
-                    "Preset - Stalkers and Recovery", "Escape Recovery (Seconds)", 14, 70,
+                    "Maximum active real-time seconds after a kill. Rolled uniformly once per resolved hunt; equal bounds disable variation. If maximum is below minimum, minimum is used.",
+                    "Preset - Stalkers and Recovery", "Maximum Kill Recovery (Seconds)", 14, 65,
+                    new AcceptableValueRange<float>(10f, 600f)));
+            _escapeRecoveryMinimumSeconds = Config.Bind(
+                "Encounters",
+                "EscapeRecoveryMinimumSeconds",
+                DefaultEscapeRecoveryMinimumSeconds,
+                UiDescription(
+                    "Minimum active real-time seconds after an escape. Rolled uniformly once per resolved hunt; equal bounds disable variation. If maximum is below minimum, minimum is used.",
+                    "Preset - Stalkers and Recovery", "Minimum Escape Recovery (Seconds)", 14, 70,
+                    new AcceptableValueRange<float>(10f, 900f)));
+            _escapeRecoveryMaximumSeconds = Config.Bind(
+                "Encounters",
+                "EscapeRecoveryMaximumSeconds",
+                DefaultEscapeRecoveryMaximumSeconds,
+                UiDescription(
+                    "Maximum active real-time seconds after an escape. Rolled uniformly once per resolved hunt; equal bounds disable variation. If maximum is below minimum, minimum is used.",
+                    "Preset - Stalkers and Recovery", "Maximum Escape Recovery (Seconds)", 14, 75,
                     new AcceptableValueRange<float>(10f, 900f)));
             _failedPlacementRecoverySeconds = Config.Bind(
                 "Encounters",
@@ -6334,7 +6581,7 @@ namespace EyesInTheDark
                 "MinimumWorldThreatBrightnessScale",
                 DefaultMinimumWorldThreatBrightnessScale,
                 UiDescription(
-                    "Brightness and effect-strength multiplier for the moon, moonlight, protection bubble, Wyrd boundary, and Wyrdnight sky at zero Wyrd Threat. Defaults fall from 3 at zero threat to 1 at maximum threat, darkening the world as danger rises. This does not affect the HUD meter.",
+                    "Low-threat brightness for the moon, moonlight, protection bubble, Wyrd boundary, and Wyrdnight sky. Defaults to 2. Purple applies a 1.5x palette calibration, so 2 retains its previous brightness of 3; Orange uses the value directly. Brightness approaches the maximum-threat setting as danger rises. This does not affect the HUD meter.",
                     "Wyrdnight Appearance",
                     "World Brightness at No Threat",
                     90,
@@ -6345,7 +6592,7 @@ namespace EyesInTheDark
                 "MaximumWorldThreatBrightnessScale",
                 DefaultMaximumWorldThreatBrightnessScale,
                 UiDescription(
-                    "Brightness and effect-strength multiplier for world Wyrdnight visuals at 100 Wyrd Threat. The default 1 is darker than the zero-threat default 3; the threat meter independently grows brighter as danger rises.",
+                    "Brightness and effect-strength multiplier for world Wyrdnight visuals at 100 Wyrd Threat. The default 1.5 is darker than the zero-threat default 2. Purple's low-threat palette calibration does not change this endpoint; the threat meter independently grows brighter as danger rises.",
                     "Wyrdnight Appearance",
                     "World Brightness at Maximum Threat",
                     90,
@@ -6403,6 +6650,17 @@ namespace EyesInTheDark
                     "Moon Surface Intensity",
                     260,
                     30,
+                    new AcceptableValueRange<float>(0f, 8f)));
+            _maximumThreatMoonSurfaceIntensityMultiplier = Config.Bind(
+                "Wyrd Visuals",
+                "MaximumThreatMoonSurfaceIntensityMultiplier",
+                DefaultMaximumThreatMoonSurfaceIntensityMultiplier,
+                UiDescription(
+                    "Extra moon-disc brightness multiplier at 100 Wyrd Threat, smoothly scaled from 1 at zero threat. Multiplies Moon Surface Intensity and the world threat-brightness scale. Set to 1 to disable; does not affect the corona or moonlight.",
+                    "Advanced - Visual Layers",
+                    "Moon Surface Multiplier at Maximum Threat",
+                    260,
+                    35,
                     new AcceptableValueRange<float>(0f, 8f)));
             _tintMoonCorona = Config.Bind(
                 "Wyrd Visuals",
@@ -6528,6 +6786,38 @@ namespace EyesInTheDark
                     "Bubble Border Intensity",
                     260,
                     150,
+                    new AcceptableValueRange<float>(0f, 3f)));
+
+            _tintSettlementBorders = Config.Bind(
+                "Wyrd Visuals",
+                "TintSettlementBorders",
+                true,
+                UiDescription(
+                    "Recolor supported settlement safe-zone borders during Purple Wyrdnight. Orange Wyrdness and disabling this setting restore the native effect. Protection and safe-zone size remain unchanged.",
+                    "Advanced - Visual Layers",
+                    "Tint Settlement Borders",
+                    260,
+                    160));
+            _settlementBorderColor = Config.Bind(
+                "Wyrd Visuals",
+                "SettlementBorderColor",
+                DefaultSettlementBorderColor,
+                UiDescription(
+                    "HTML color for settlement safe-zone borders during Purple Wyrdnight, adjusted by Purple Wyrdness Saturation. Independent of bonfire bubbles and threat color shifts. Changes briefly restart the border effect.",
+                    "Advanced - Visual Layers",
+                    "Settlement Border Color",
+                    260,
+                    170));
+            _settlementBorderIntensity = Config.Bind(
+                "Wyrd Visuals",
+                "SettlementBorderIntensity",
+                DefaultSettlementBorderIntensity,
+                UiDescription(
+                    "Brightness multiplier for settlement borders during Purple Wyrdnight: 1 preserves the original HDR peaks. Independent of bonfires and world threat brightness. This is brightness, not opacity; changes briefly restart the effect.",
+                    "Advanced - Visual Layers",
+                    "Settlement Border Intensity",
+                    260,
+                    180,
                     new AcceptableValueRange<float>(0f, 3f)));
 
             _gftEnabled = Config.Bind(
@@ -6823,6 +7113,17 @@ namespace EyesInTheDark
                         ConfigRecoveryPermanentExclusions);
 
             CapturePreservedValue<bool>(profile, "1. Core", "Enabled");
+            CapturePreservedValue<float>(profile, "Ambient Stalkers", "WatchingThreatMultiplier");
+            CapturePreservedValue<float>(profile, "Ambient Stalkers", "IntimidationChanceAtZeroThreat");
+            CapturePreservedValue<float>(profile, "Ambient Stalkers", "EarlyKillReliefMinimum");
+            CapturePreservedValue<float>(profile, "Ambient Stalkers", "EarlyKillReliefMaximum");
+            CapturePreservedValue<bool>(profile, "Wyrdknight", "EnableReturn");
+            CapturePreservedValue<float>(profile, "Wyrdknight", "ReturnCooldownDays");
+            CapturePreservedValue<bool>(profile, "Rest and Refuge", "IndoorCamping");
+            CapturePreservedValue<bool>(profile, "Rest and Refuge", "LocalRestDanger");
+            CapturePreservedValue<bool>(profile, "Rest and Refuge", "CombatDoorEscape");
+            CapturePreservedValue<float>(profile, "Rest and Refuge", "LocalRestChancePerHour");
+            CapturePreservedValue<float>(profile, "Rest and Refuge", "LocalRestRadius");
             CapturePreservedValue<bool>(profile, "1. Core", "ShowWyrdnightRestAvailability");
             CapturePreservedValue<GameplayTuningPreset>(
                 profile,
@@ -6865,10 +7166,10 @@ namespace EyesInTheDark
             CapturePreservedValue<int>(profile, "4. Encounters", "MaximumAssistingGuards");
             CapturePreservedValue<float>(profile, "4. Encounters", "EscapeDistanceMeters");
             CapturePreservedValue<float>(profile, "4. Encounters", "EscapeSustainSeconds");
-            CapturePreservedValue<float>(profile, "4. Encounters", "OfficialHunterKillThreatRelief");
+            CapturePreservedValue<float>(profile, "4. Encounters", "OfficialHunterKillThreatReliefMaximum");
             CapturePreservedValue<float>(profile, "4. Encounters", "OfficialHunterEscapeThreatRelief");
-            CapturePreservedValue<float>(profile, "4. Encounters", "KillRecoverySeconds");
-            CapturePreservedValue<float>(profile, "4. Encounters", "EscapeRecoverySeconds");
+            CapturePreservedValue<float>(profile, "4. Encounters", "KillRecoveryMaximumSeconds");
+            CapturePreservedValue<float>(profile, "4. Encounters", "EscapeRecoveryMaximumSeconds");
             CapturePreservedValue<float>(profile, "4. Encounters", "FailedPlacementRecoverySeconds");
             CapturePreservedValue<bool>(profile, "5. Ambient Stalkers", "EnableAmbientStalkers");
             CapturePreservedValue<float>(profile, "5. Ambient Stalkers", "MinimumCooldownSeconds");
@@ -6924,6 +7225,7 @@ namespace EyesInTheDark
             CapturePreservedValue<string>(profile, "8. Wyrd Visuals", "MoonSurfaceColor");
             CapturePreservedValue<float>(profile, "8. Wyrd Visuals", "MoonSurfaceTintStrength");
             CapturePreservedValue<float>(profile, "8. Wyrd Visuals", "MoonSurfaceIntensity");
+            CapturePreservedValue<float>(profile, "8. Wyrd Visuals", "MaximumThreatMoonSurfaceIntensityMultiplier");
             CapturePreservedValue<bool>(profile, "8. Wyrd Visuals", "TintMoonCorona");
             CapturePreservedValue<string>(profile, "8. Wyrd Visuals", "MoonCoronaColor");
             CapturePreservedValue<float>(profile, "8. Wyrd Visuals", "MoonCoronaIntensity");
@@ -7010,6 +7312,15 @@ namespace EyesInTheDark
             int clamped = 0;
             int invalid = 0;
             RestorePreservedValue(_featureEnabled, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_watcherThreatMultiplier, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_watcherIntimidationChance, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_watcherKillReliefMinimum, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_watcherKillReliefMaximum, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_indoorCamping, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_localRestDanger, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_combatDoorEscape, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_localRestChance, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_localRestRadius, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_showWyrdnightRestAvailability, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_gameplayPreset, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_allowUnprotectedWyrdnightRest, ref restored, ref clamped, ref invalid);
@@ -7049,10 +7360,13 @@ namespace EyesInTheDark
             RestorePreservedValue(_maximumAssistingGuards, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_escapeDistance, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_escapeSustainSeconds, ref restored, ref clamped, ref invalid);
-            RestorePreservedValue(_killThreatRelief, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_killThreatReliefMinimum, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_killThreatReliefMaximum, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_escapeThreatRelief, ref restored, ref clamped, ref invalid);
-            RestorePreservedValue(_killRecoverySeconds, ref restored, ref clamped, ref invalid);
-            RestorePreservedValue(_escapeRecoverySeconds, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_killRecoveryMinimumSeconds, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_killRecoveryMaximumSeconds, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_escapeRecoveryMinimumSeconds, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_escapeRecoveryMaximumSeconds, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_failedPlacementRecoverySeconds, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_enableAmbientStalkers, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_stalkerMinimumCooldown, ref restored, ref clamped, ref invalid);
@@ -7096,6 +7410,7 @@ namespace EyesInTheDark
             RestorePreservedValue(_moonSurfaceColor, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_moonSurfaceTintStrength, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_moonSurfaceIntensity, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(_maximumThreatMoonSurfaceIntensityMultiplier, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_tintMoonCorona, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_moonCoronaColor, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(_moonCoronaIntensity, ref restored, ref clamped, ref invalid);
@@ -7254,8 +7569,16 @@ namespace EyesInTheDark
             internal static bool BeforeRest(RestPopupUI __instance)
             {
                 EyesInTheDarkPlugin instance = Instance;
-                return instance == null
-                    || instance.TryBeginRest(__instance);
+                if (instance == null) return true;
+                if (!instance.TryBeginRest(__instance)) return false;
+                try { instance.PrepareShelterRest(__instance); }
+                catch (Exception exception)
+                {
+                    instance.ResetShelterRest();
+                    instance.Logger.LogWarning("Indoor rest check left native: "
+                        + exception.GetBaseException().Message);
+                }
+                return true;
             }
 
             internal static void AfterWillBeSurprised(

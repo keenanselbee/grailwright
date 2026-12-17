@@ -31,7 +31,7 @@ Assert-Contains $plugin 'case BalanceProfile\.GravePact:\s*return new SoulBalanc
 Assert-Contains $plugin 'case BalanceProfile\.Dominion:\s*return new SoulBalanceTuning\(1\.20f, 0\.80f, 1\.15f, 5\.00f\);' 'Dominion relative tuning changed unexpectedly.'
 Assert-Contains $plugin 'case BalanceProfile\.SoulFamine:\s*default:\s*return new SoulBalanceTuning\(0\.80f, 1\.20f, 0\.85f, -5\.00f\);' 'Soul Famine relative tuning changed unexpectedly.'
 Assert-Contains $plugin 'GravePactSoulVigorRewardBaseline = 1\.25f' 'Grave Pact reward baseline must remain x1.25.'
-Assert-Contains $plugin 'GravePactServantUpkeepBaseline = 1\.00f' 'Grave Pact upkeep baseline must match its documented x1.00 value.'
+Assert-Contains $plugin 'GravePactServantUpkeepBaseline = 0\.50f' 'Grave Pact upkeep baseline must halve active and rest upkeep while visible preset values remain relative.'
 Assert-Contains $plugin '"SoulVigorRewardMultiplier",\s*1\.00f,' 'Grave Pact reward modifier must be stored as x1.00.'
 Assert-Contains $plugin '"ServantUpkeepMultiplier",\s*1\.00f,' 'Grave Pact upkeep modifier must be stored as x1.00.'
 Assert-Contains $plugin '"RaisedStartingHealthMultiplier",\s*1\.00f,' 'Grave Pact starting Health must be the stored custom default.'
@@ -127,3 +127,136 @@ Assert-Contains $plugin 'private string GetBalanceSummary\(\)[\s\S]{0,200}GetCon
 Assert-Contains $plugin 'balance="\s*\+ GetBalanceSummary\(\)' 'Startup logging must report the relative profile and values.'
 
 Write-Host 'Soul and Service balance preset contracts passed.'
+
+
+# Execute the production formulas with deterministic Power, behavior, and random
+# boundaries. The harness supplies only engine/config boundaries, not formulas.
+function Get-BalanceMethod {
+    param([string]$Source, [string]$Signature)
+
+    $start = $Source.IndexOf($Signature, [StringComparison]::Ordinal)
+    if ($start -lt 0) { throw "Missing production method: $Signature" }
+    $opening = $Source.IndexOf('{', $start)
+    $depth = 1
+    for ($index = $opening + 1; $index -lt $Source.Length; $index++) {
+        if ($Source[$index] -eq '{') { $depth++ }
+        if ($Source[$index] -eq '}') { $depth-- }
+        if ($depth -eq 0) { return $Source.Substring($start, $index - $start + 1) }
+    }
+    throw "Unclosed production method: $Signature"
+}
+
+$damage = Get-BalanceMethod $progression 'internal static float GetSummonDamageMultiplier('
+$taken = Get-BalanceMethod $progression 'internal static float GetSummonDamageTakenMultiplier('
+$health = Get-BalanceMethod $progression 'internal static float RollRaisedHealthFraction('
+$upkeep = Get-BalanceMethod $summon 'internal static float GetUpkeepPercentPerMinute('
+$rest = Get-BalanceMethod $summon 'internal static float GetRestAttritionPercent('
+$effective = Get-BalanceMethod $plugin 'internal static SoulBalanceTuning GetEffectiveBalanceTuning('
+$empower = Get-BalanceMethod $salvage 'private static void TryServeHeavyTarget('
+if ($empower -notmatch 'multiplier = 1\.30f;\s*empowered = SummonRuntime\.TryEmpowerSummon\(\s*summon,\s*multiplier\)' -or
+    $empower -match 'UnityEngine\.Random|Random\.Range') {
+    throw 'New paid Empowerment must pass a fixed 1.30 multiplier without rerolling; legacy recorded values retain their separate clamp path.'
+}
+
+$constants = [regex]::Matches($plugin + $progression + $summon,
+    '(?:private|internal) const float (?:GravePactSoulVigorRewardBaseline|GravePactServantUpkeepBaseline|BehaviorCommandPower|GuardDamageMultiplier|GuardDamageTakenMultiplier|HuntDamageMultiplier|BulwarkDamageTakenMultiplier|UpkeepThreeServantPowerZeroPercentPerMinute|UpkeepThreeServantPowerFiftyPercentPerMinute|UpkeepThreeServantPowerNinetyPercentPerMinute)\s*=\s*[^;]+;').Value -join "`n"
+$program = @"
+using System;
+namespace UnityEngine {
+    internal static class Random {
+        internal static bool Upper;
+        internal static float Range(float lower, float upper) { return Upper ? upper : lower; }
+    }
+}
+namespace BalanceFormulaHarness {
+    internal static class Mathf {
+        internal static float Clamp(float x, float lower, float upper) { return Math.Max(lower, Math.Min(upper, x)); }
+        internal static float Clamp01(float x) { return Clamp(x, 0, 1); }
+        internal static float Lerp(float a, float b, float t) { return a + (b - a) * Clamp01(t); }
+    }
+    internal enum SummonBehavior { Guard, Hunt, Bulwark }
+    internal struct SoulBalanceTuning {
+        internal float SoulVigorRewardMultiplier, ServantUpkeepMultiplier, RaisedStartingHealthMultiplier, SoulClaimThresholdAdjustment;
+        internal SoulBalanceTuning(float reward, float upkeep, float health, float claim) {
+            SoulVigorRewardMultiplier = reward; ServantUpkeepMultiplier = upkeep;
+            RaisedStartingHealthMultiplier = health; SoulClaimThresholdAdjustment = claim;
+        }
+    }
+    internal class SoulAndServicePlugin {
+        $constants
+        internal static SoulBalanceTuning Relative = new SoulBalanceTuning(1, 1, 1, 0);
+        private static SoulBalanceTuning GetConfiguredBalanceTuning() { return Relative; }
+        $effective
+    }
+    internal class Formulas {
+        $constants
+        internal static float Power;
+        internal static SummonBehavior Behavior;
+        private static float GetNecromanticPower() { return Power; }
+        private static SummonBehavior GetSummonBehavior() { return Behavior; }
+        $damage
+        $taken
+        $health
+        $upkeep
+        $rest
+    }
+    public static class Program {
+        private static void Equal(float expected, float actual, string scenario) {
+            if (float.IsNaN(actual) || Math.Abs(expected - actual) > 0.0001f)
+                throw new Exception(scenario + ": expected " + expected + ", got " + actual);
+        }
+        public static void Run() {
+            float[] powers = { 0, 50, 100, 150, 200 };
+            float[] outgoing = { .90f, .95f, 1, 1.125f, 1.25f };
+            float[] incoming = { 1.10f, 1.05f, 1, .875f, .75f };
+            float[] lowerHealth = { .60f, .70f, .80f, .90f, 1 };
+            float[] upperHealth = { .80f, .85f, .90f, .95f, 1 };
+            for (int i = 0; i < powers.Length; i++) {
+                Formulas.Power = powers[i];
+                Formulas.Behavior = SummonBehavior.Bulwark;
+                Equal(outgoing[i], Formulas.GetSummonDamageMultiplier(), "Outgoing Power curve");
+                Formulas.Behavior = SummonBehavior.Hunt;
+                Equal(incoming[i], Formulas.GetSummonDamageTakenMultiplier(), "Incoming Power curve");
+                UnityEngine.Random.Upper = false;
+                Equal(lowerHealth[i], Formulas.RollRaisedHealthFraction(powers[i]), "Raised Health lower bound");
+                UnityEngine.Random.Upper = true;
+                Equal(upperHealth[i], Formulas.RollRaisedHealthFraction(powers[i]), "Raised Health upper bound");
+            }
+            Formulas.Power = 100;
+            Formulas.Behavior = SummonBehavior.Guard;
+            Equal(1.05f, Formulas.GetSummonDamageMultiplier(), "Guard outgoing composition");
+            Equal(.95f, Formulas.GetSummonDamageTakenMultiplier(), "Guard incoming composition");
+            Formulas.Behavior = SummonBehavior.Hunt;
+            Equal(1.10f, Formulas.GetSummonDamageMultiplier(), "Hunt outgoing composition");
+            Formulas.Behavior = SummonBehavior.Bulwark;
+            Equal(.85f, Formulas.GetSummonDamageTakenMultiplier(), "Bulwark incoming composition");
+            foreach (float relative in new[] { .8f, 1f, 1.2f }) {
+                SoulAndServicePlugin.Relative = new SoulBalanceTuning(1, relative, 1, 0);
+                Equal(.5f * relative, SoulAndServicePlugin.GetEffectiveBalanceTuning().ServantUpkeepMultiplier, "Relative upkeep baseline");
+                Equal(100f / 6f * relative, Formulas.GetUpkeepPercentPerMinute(3, 0), "Power 0 active upkeep");
+                Equal(2.5f * relative, Formulas.GetUpkeepPercentPerMinute(3, 50), "Power 50 active upkeep");
+                Equal(1f * relative, Formulas.GetUpkeepPercentPerMinute(3, 90), "Power 90 active upkeep");
+                Equal(0, Formulas.GetUpkeepPercentPerMinute(3, 100), "Power 100 active upkeep");
+                Equal(22.5f * relative, Formulas.GetRestAttritionPercent(1, 8, 0), "Rest upkeep halved");
+                Equal(45f * relative, Formulas.GetRestAttritionPercent(7, 8, 0), "Rest host cap before relative multiplier");
+                Equal(0, Formulas.GetRestAttritionPercent(3, 8, 100), "Power 100 rest upkeep");
+            }
+            SoulAndServicePlugin.Relative = new SoulBalanceTuning(1, 1, 1, 0);
+            Equal(100f / 12f, Formulas.GetUpkeepPercentPerMinute(1, 0), "Single servant upkeep");
+            Equal(100f / 3f, Formulas.GetUpkeepPercentPerMinute(7, 0), "Seven servant upkeep");
+            Equal(100f / 3f, Formulas.GetUpkeepPercentPerMinute(99, 0), "Host size cap");
+            SoulAndServicePlugin.Relative = new SoulBalanceTuning(1, 1.2f, 1, 0);
+            Equal(90, Formulas.GetRestAttritionPercent(7, 16, 0), "Final rest cap");
+            SoulAndServicePlugin.Relative = new SoulBalanceTuning(1, 1, .5f, 0);
+            Equal(.5f, Formulas.RollRaisedHealthFraction(200), "Relative starting Health");
+            SoulAndServicePlugin.Relative = new SoulBalanceTuning(1, 1, 3, 0);
+            Equal(1, Formulas.RollRaisedHealthFraction(200), "Starting Health ceiling");
+            Equal(0, Formulas.GetUpkeepPercentPerMinute(0, 0), "Empty host");
+            Equal(0, Formulas.GetRestAttritionPercent(3, 0, 0), "No rest time");
+        }
+    }
+}
+"@
+Add-Type -TypeDefinition $program
+[BalanceFormulaHarness.Program]::Run()
+Write-Host 'Soul and Service production balance formula regressions passed.'

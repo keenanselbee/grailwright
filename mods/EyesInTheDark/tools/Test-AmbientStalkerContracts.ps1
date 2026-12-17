@@ -16,46 +16,7 @@ $threatSource = Get-Content -LiteralPath (
 $manifestSource = Get-Content -LiteralPath (
     Join-Path $modRoot "mod.json") -Raw
 
-$stubs = @'
-namespace EyesInTheDark
-{
-    internal enum HuntRegion
-    {
-        Unknown,
-        HornsOfTheSouth,
-        Cuanacht,
-        Forlorn,
-        Sarras
-    }
-
-    internal enum HunterFamily
-    {
-        Wyrdspirit,
-        Redcap,
-        CorpseEater,
-        Mistling,
-        Flamegobbler,
-        Grindylow,
-        Skeleton,
-        Zombie,
-        Swarm,
-        Sharg,
-        Ogre,
-        LostKnight,
-        Slugholder,
-        Barnaclator,
-        Nuckelavee,
-        Bonemask,
-        Frostbitten,
-        Finbled,
-        Drowned,
-        Tadpole,
-        Wailcap,
-        Tidewraith
-    }
-
-}
-'@
+$catalogSource = Get-Content -LiteralPath (Join-Path $modRoot "src\HunterCatalog.cs") -Raw
 
 $tests = @'
 namespace EyesInTheDark
@@ -65,9 +26,16 @@ namespace EyesInTheDark
         public static void Run()
         {
             AssertBandsAndThresholds();
+            Ensure(AmbientStalkerPolicy.IntimidationSucceeds(0f, 50f, 0.49d), "low-threat intimidation succeeds below roll boundary");
+            Ensure(!AmbientStalkerPolicy.IntimidationSucceeds(0f, 50f, 0.5d), "intimidation boundary is exclusive");
+            Ensure(!AmbientStalkerPolicy.IntimidationSucceeds(50f, 50f, 0.3d), "higher threat lowers chance");
+            Ensure(!AmbientStalkerPolicy.IntimidationSucceeds(100f, 100f, 0d), "maximum threat cannot be intimidated");
+            Ensure(!AmbientStalkerPolicy.IntimidationSucceeds(0f, 0f, 0d), "disabled intimidation never succeeds");
+            Ensure(!AmbientStalkerPolicy.IntimidationSucceeds(0f, 50f, double.NaN), "invalid disposition fails closed");
             AssertCooldowns();
             AssertMovementAndPursuit();
             AssertCameraAndCleanup();
+            AssertEngagementRecovery();
             AssertDirectorExclusivity();
             AssertRosterAndFailureGates();
         }
@@ -81,8 +49,12 @@ namespace EyesInTheDark
             Ensure(AmbientStalkerPolicy.TryResolveBand(49.999f, false, out band)
                 && band == AmbientStalkerBand.Ordinary,
                 "Below 50 ordinary band");
-            Ensure(!AmbientStalkerPolicy.TryResolveBand(50f, false, out band),
-                "High-pressure band requires elite permission");
+            Ensure(AmbientStalkerPolicy.TryResolveBand(50f, false, out band)
+                && band == AmbientStalkerBand.Ordinary,
+                "Threat 50 retains the ordinary catalog when high pressure is disabled");
+            Ensure(AmbientStalkerPolicy.TryResolveBand(74.999f, false, out band)
+                && band == AmbientStalkerBand.Ordinary,
+                "Below 75 retains the ordinary catalog when high pressure is disabled");
             Ensure(AmbientStalkerPolicy.TryResolveBand(50f, true, out band)
                 && band == AmbientStalkerBand.HighPressure,
                 "Threat 50 high-pressure band");
@@ -104,6 +76,24 @@ namespace EyesInTheDark
             Near(AmbientStalkerPolicy.AggressionThreshold(
                     AmbientStalkerBand.HighPressure, 1d),
                 80f, "High-pressure aggression maximum");
+
+            for (int seed = 0; seed < 80; seed++)
+            {
+                AmbientStalkerCatalogDirector ordinary =
+                    new AmbientStalkerCatalogDirector(seed);
+                AmbientStalkerSelection selection = ordinary.Select(
+                    Context(HuntRegion.HornsOfTheSouth, 30, 50f, false));
+                Ensure(selection.Success
+                        && selection.Profile.Band == AmbientStalkerBand.Ordinary,
+                    "High-threat disabled selection remains ordinary-only");
+                Ensure(selection.AggressionThreshold >= 70f
+                        && selection.AggressionThreshold <= 80f,
+                    "Ordinary catalog at 50+ threat uses high-pressure aggression range");
+            }
+            AmbientStalkerSelection ceiling = new AmbientStalkerCatalogDirector(91).Select(
+                Context(HuntRegion.HornsOfTheSouth, 30, 75f, false));
+            Ensure(!ceiling.Success && ceiling.Reason == "no ambient stalker band is active",
+                "Threat 75 excludes fresh watchers regardless of high-pressure setting");
             Ensure(AmbientStalkerPolicy.ShouldEscalate(
                     48f, 48f, false, false),
                 "Threat threshold escalates");
@@ -207,6 +197,57 @@ namespace EyesInTheDark
                 "Unseen unexpired stalker cannot clean up");
         }
 
+        private static void AssertEngagementRecovery()
+        {
+            AmbientStalkerEngagementRecovery recovery =
+                new AmbientStalkerEngagementRecovery();
+            Ensure(!recovery.Advance(29.9f, false, true),
+                "Recovery waits for 30 active seconds before its safe interval");
+            Ensure(!recovery.Advance(0.1f, false, true),
+                "Recovery safe interval begins after the initial 30 seconds");
+            Ensure(!recovery.Advance(9.9f, false, true),
+                "Recovery needs 10 consecutive safe seconds");
+            Ensure(recovery.Advance(0.1f, false, true),
+                "Recovery releases after 30 active seconds plus 10 safe seconds");
+
+            recovery.Reset();
+            Ensure(!recovery.Advance(30f, false, true),
+                "Reset restores the initial recovery wait");
+            Ensure(!recovery.Advance(5f, false, true),
+                "Partial safe interval remains pending");
+            Ensure(!recovery.Advance(1f, false, false),
+                "Unsafe state interrupts the safe interval");
+            Ensure(!recovery.Advance(9.9f, false, true),
+                "Interrupted recovery starts a fresh safe interval");
+            Ensure(recovery.Advance(0.1f, false, true),
+                "Fresh uninterrupted safe interval releases recovery");
+
+            recovery.Reset();
+            Ensure(!recovery.Advance(30f, false, true),
+                "Pause test reaches the recovery interval");
+            Ensure(!recovery.Advance(0f, false, true),
+                "Zero active time cannot advance recovery");
+            Ensure(!recovery.Advance(float.NaN, false, true),
+                "Invalid active time cannot advance recovery");
+            Ensure(!recovery.Advance(float.PositiveInfinity, false, true),
+                "Infinite active time cannot advance recovery");
+            Ensure(!recovery.Advance(9.9f, false, true),
+                "Paused recovery still requires its full safe interval");
+            Ensure(recovery.Advance(0.1f, false, true),
+                "Valid active time resumes recovery");
+
+            recovery.Reset();
+            Ensure(!recovery.Advance(1f, true, true),
+                "Confirmed combat engagement disables recovery immediately");
+            Ensure(!recovery.Advance(100f, false, true),
+                "Confirmed combat engagement remains latched until reset");
+            recovery.Reset();
+            Ensure(!recovery.Advance(30f, false, true),
+                "Reset clears the confirmed engagement latch");
+            Ensure(recovery.Advance(10f, false, true),
+                "Reset permits a later safe recovery");
+        }
+
         private static void AssertDirectorExclusivity()
         {
             AmbientStalkerTuning tuning = new AmbientStalkerTuning
@@ -300,8 +341,11 @@ namespace EyesInTheDark
             Ensure(!unknown.Success, "Unknown region fails closed");
             AmbientStalkerSelection lockedHigh = early.Select(
                 Context(HuntRegion.HornsOfTheSouth, 99, 60f, false));
-            Ensure(!lockedHigh.Success,
-                "High-pressure roster requires elite toggle");
+            Ensure(lockedHigh.Success
+                    && lockedHigh.Profile.Band == AmbientStalkerBand.Ordinary
+                    && lockedHigh.AggressionThreshold >= 70f
+                    && lockedHigh.AggressionThreshold <= 80f,
+                "High-pressure-disabled selection retains an ordinary stalker with elevated aggression");
             AmbientStalkerSelection sharg = early.Select(
                 Context(HuntRegion.HornsOfTheSouth, 15, 60f, true));
             Ensure(sharg.Success
@@ -394,12 +438,12 @@ $usings = "using System;" + [Environment]::NewLine `
     + "using System.Collections.Generic;" + [Environment]::NewLine `
     + "using System.Globalization;" + [Environment]::NewLine
 $source = $usings `
-    + $stubs `
+    + ($catalogSource -replace '(?m)^using .+;\r?\n', '') `
     + [Environment]::NewLine `
     + ($directorSource -replace '(?m)^using .+;\r?\n', '') `
     + [Environment]::NewLine `
     + $tests
-Add-Type -TypeDefinition $source -Language CSharp
+Add-Type -TypeDefinition ("#pragma warning disable 0649`n" + $source) -Language CSharp
 [EyesInTheDark.AmbientStalkerContractHarness]::Run()
 
 foreach ($required in @(
@@ -432,7 +476,7 @@ foreach ($required in @(
     "verifiedDistance < minimumDistance",
     "ReleasePassiveGuards()",
     "native combat AI",
-    "never make a hostile actor disappear")) {
+    "combat, camera visibility and every owned descendant.")) {
     if (!$runtimeSource.Contains($required)) {
         throw "Ambient runtime is missing contract token: $required"
     }
@@ -475,7 +519,7 @@ foreach ($required in @(
     "EncounterLaneBusy",
     "PassiveStalkerOwnsLane",
     "WantsEncounterLane",
-    "ambient stalker lane busy")) {
+    "passive watcher (pressure continues; admission blocked)")) {
     if (!$huntSource.Contains($required)) {
         throw "Official director exclusivity is missing token: $required"
     }
@@ -495,8 +539,8 @@ foreach ($required in @(
 if (!$threatSource.Contains("StalkerProvoked")) {
     throw "Threat causes do not include StalkerProvoked"
 }
-if (!$pluginSource.Contains("private const int ConfigSchemaVersion = 26;")) {
-    throw "Eyes config schema is not at the encounter-improvement boundary"
+if (!$pluginSource.Contains("private const int ConfigSchemaVersion = 30;")) {
+    throw "Eyes config schema is not at the encounter-pacing boundary"
 }
 foreach ($required in @(
     '"5. Ambient Stalkers"',

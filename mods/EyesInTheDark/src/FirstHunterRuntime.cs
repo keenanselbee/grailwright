@@ -61,6 +61,7 @@ namespace EyesInTheDark
 
         private readonly ManualLogSource _log;
         private readonly System.Random _random;
+        private readonly EncounterDepartureRuntime _departures;
         private readonly List<SpawnedMember> _members =
             new List<SpawnedMember>();
 
@@ -71,6 +72,9 @@ namespace EyesInTheDark
         private float _reacquisitionSeconds;
         private bool _initializing;
         private bool _active;
+        private AmbientStalkerRuntime _watcherSource;
+        private Func<bool> _watcherAdmission;
+        internal bool HasPromotedWatcher { get; private set; }
 
         public bool IsInitializing
         {
@@ -123,17 +127,28 @@ namespace EyesInTheDark
 
         public FirstHunterRuntime(
             ManualLogSource log,
-            int seed)
+            int seed,
+            EncounterDepartureRuntime departures)
         {
             _log = log;
             _random = new System.Random(seed);
+            _departures = departures;
+        }
+
+        public void RetireAtDawn()
+        {
+            if (_initializing || _active)
+                ReleaseReferences(false);
+            _pendingEvent = new HunterRuntimeEvent();
         }
 
         public bool TryStart(
             Hero hero,
             HuntEncounterPlan plan,
             float spawnDistanceMeters,
-            out string reason)
+            out string reason,
+            AmbientStalkerRuntime watcher = null,
+            Func<bool> watcherAdmission = null)
         {
             LastFailedProfileId = string.Empty;
             LastFailureRejectsProfile = false;
@@ -162,6 +177,8 @@ namespace EyesInTheDark
             }
 
             _plan = plan;
+            _watcherSource = watcher;
+            _watcherAdmission = watcherAdmission;
             float distance = Mathf.Clamp(
                 spawnDistanceMeters,
                 MinimumVerifiedDistanceMeters,
@@ -174,6 +191,22 @@ namespace EyesInTheDark
                 for (int index = 0; index < plan.Members.Count; index++)
                 {
                     HunterProfile profile = plan.Members[index];
+                    if (index == 0 && watcher != null)
+                    {
+                        Location existing;
+                        NpcElement existingNpc;
+                        if (!watcher.TryGetHuntCandidate(out existing, out existingNpc)
+                            || !string.Equals(watcher.TemplateGuid, profile.TemplateGuid, StringComparison.OrdinalIgnoreCase))
+                        {
+                            reason = "the exact passive watcher is no longer available";
+                            ClearReferences();
+                            return false;
+                        }
+                        _members.Add(new SpawnedMember(profile, existing,
+                            Vector3.Distance(hero.Coords, existing.Coords))
+                        { Npc = existingNpc, SourceOwned = true });
+                        continue;
+                    }
                     LastFailedProfileId = profile.Id;
                     LastFailureRejectsProfile = true;
                     LocationTemplate template = ResolveTemplate(profile);
@@ -228,11 +261,14 @@ namespace EyesInTheDark
                 for (int index = 0; index < _members.Count; index++)
                 {
                     SpawnedMember member = _members[index];
+                    if (member.SourceOwned) continue;
                     ModelUtils.AfterFullyInitialized(
                         member.Location,
                         delegate { OnLocationInitialized(member); },
                         null);
                 }
+                if (watcher != null && _initializing)
+                    TryActivateEncounter(hero);
 
                 if (!_initializing && !_active
                     && _pendingEvent.Kind
@@ -487,6 +523,11 @@ namespace EyesInTheDark
             {
                 CleanupLiveLocations();
             }
+            else
+            {
+                foreach (SpawnedMember member in _members)
+                    if (!member.SourceOwned) _departures.Track(member.Location);
+            }
             _log.LogInfo(
                 "Official hunter runtime cancelled: "
                 + (string.IsNullOrWhiteSpace(reason)
@@ -587,6 +628,13 @@ namespace EyesInTheDark
 
             try
             {
+                if (_watcherSource != null
+                    && (_watcherAdmission == null || !_watcherAdmission()
+                        || !_watcherSource.PrepareHuntTransfer(_members[0].Location, hero)))
+                {
+                    FailPlacement("watcher transfer admission changed", _members[0].Profile.Id);
+                    return;
+                }
                 for (int index = 0; index < _members.Count; index++)
                 {
                     _members[index].Npc.NpcAI.EnterCombatWith(hero);
@@ -601,6 +649,14 @@ namespace EyesInTheDark
                             _members[index].Profile.Id);
                         return;
                     }
+                }
+                if (_watcherSource != null)
+                {
+                    _watcherSource.CompleteHuntTransfer(_members[0].Location);
+                    _members[0].SourceOwned = false;
+                    _watcherSource = null;
+                    _watcherAdmission = null;
+                    HasPromotedWatcher = true;
                 }
             }
             catch (Exception exception)
@@ -691,6 +747,14 @@ namespace EyesInTheDark
                 {
                     continue;
                 }
+                if (_watcherSource != null)
+                {
+                    Camera camera = hero.VHeroController == null ? null : hero.VHeroController.MainCamera;
+                    if (camera == null) continue;
+                    Vector3 point = camera.WorldToViewportPoint(verified + Vector3.up);
+                    if (AmbientStalkerPolicy.IsViewportPointVisible(point.x, point.y, point.z, 0.1f))
+                        continue;
+                }
 
                 reason = string.Empty;
                 return true;
@@ -752,6 +816,11 @@ namespace EyesInTheDark
             {
                 CleanupLiveLocations();
             }
+            else
+            {
+                foreach (SpawnedMember member in _members)
+                    if (!member.SourceOwned) _departures.Track(member.Location);
+            }
             ClearReferences();
         }
 
@@ -759,6 +828,7 @@ namespace EyesInTheDark
         {
             for (int index = 0; index < _members.Count; index++)
             {
+                if (_members[index].SourceOwned) continue;
                 try
                 {
                     Location location = _members[index].Location;
@@ -784,6 +854,9 @@ namespace EyesInTheDark
             _escapeSeconds = 0f;
             _reacquisitionSeconds = 0f;
             _plan = null;
+            _watcherSource = null;
+            _watcherAdmission = null;
+            HasPromotedWatcher = false;
             _members.Clear();
         }
 
@@ -924,6 +997,7 @@ namespace EyesInTheDark
             public readonly float VerifiedDistance;
             public NpcElement Npc;
             public int ReacquisitionAttempts;
+            public bool SourceOwned;
 
             public SpawnedMember(
                 HunterProfile profile,

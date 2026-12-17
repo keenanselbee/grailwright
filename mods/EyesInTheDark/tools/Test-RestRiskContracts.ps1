@@ -53,7 +53,13 @@ namespace EyesInTheDark
                     < fullNight.OverlapStartHours + fullNight.OverlapHours,
                 "Eyes interruption occurs within Wyrdnight");
             Ensure(guaranteed.Disturbed,
-                "Eyes interruption locks further exposed rest");
+                "Eyes interruption completes the current risk cycle");
+            RestRiskDecision retry = guaranteed.Evaluate(
+                fullNight, 100f, 100f, 100f, false, 0f);
+            Ensure(retry.InterruptedByEyes,
+                "accepted retry after an interruption still carries Eyes risk");
+            Near(retry.ExposureBefore, 0f, 0.001f,
+                "only an interrupted cycle rearms for the accepted retry");
 
             RestRiskTracker nativeFirst = new RestRiskTracker(10);
             RestRiskDecision native = nativeFirst.Evaluate(
@@ -61,6 +67,17 @@ namespace EyesInTheDark
             Ensure(native.InterruptedByNative
                 && !native.InterruptedByEyes,
                 "native interruption remains authoritative");
+            Ensure(nativeFirst.Disturbed,
+                "native night interruption completes the current risk cycle");
+            RestRiskDecision nativeRetry = nativeFirst.Evaluate(
+                fullNight, 100f, 100f, 100f, false, 0f);
+            Ensure(nativeRetry.InterruptedByEyes,
+                "native interruption does not grant risk-free retry");
+
+            RestRiskTracker beforeNight = new RestRiskTracker(10);
+            beforeNight.Evaluate(fullNight, 100f, 100f, 100f, true, 0.5f);
+            Ensure(!beforeNight.Disturbed && beforeNight.Exposure == 0f,
+                "interruption before nightfall does not consume or rearm night risk");
 
             RestRiskTracker cumulative = new RestRiskTracker(20);
             RestRiskWindow quarter = new RestRiskWindow
@@ -77,6 +94,37 @@ namespace EyesInTheDark
                 "zero Eyes risk never interrupts");
             Near(cumulative.Exposure, 0.5f, 0.001f,
                 "segmented rests accumulate one shared exposure value");
+            Ensure(!cumulative.Disturbed,
+                "completed short rests do not start fresh risk cycles");
+
+            // The same seeded cycle must interrupt at the same total exposure
+            // whether a player requests one long sleep or many short sleeps.
+            RestRiskTracker whole = new RestRiskTracker(37);
+            RestRiskTracker split = new RestRiskTracker(37);
+            RestRiskWindow segment = new RestRiskWindow
+            {
+                RequestedHours = RestRiskPolicy.NightHours / 100f,
+                OverlapStartHours = 0f,
+                OverlapHours = RestRiskPolicy.NightHours / 100f
+            };
+            RestRiskDecision wholeDecision = whole.Evaluate(
+                fullNight, 100f, 100f, 100f, false, 0f);
+            bool splitInterrupted = false;
+            for (int i = 0; i < 100; i++)
+            {
+                if (split.Evaluate(segment, 100f, 100f, 100f, false, 0f).InterruptedByEyes)
+                {
+                    splitInterrupted = true;
+                    break;
+                }
+            }
+            Ensure(wholeDecision.InterruptedByEyes && splitInterrupted,
+                "splitting rest cannot avoid guaranteed risk");
+            Near(split.Exposure, whole.Exposure, 0.006f,
+                "short rests share the same roll and exposure threshold");
+            split.Reset();
+            Ensure(!split.Disturbed && split.Exposure == 0f,
+                "dawn/load reset clears interruption and exposure");
         }
 
         private static void Near(

@@ -111,6 +111,7 @@ namespace SoulAndService
         {
             NpcHeroSummon root;
             if (ally != null && SummonerRuntime.TryGetServingRoot(__instance.ParentModel.NpcElement, out root)
+                && ServantScopeRuntime.IsManagedSummon(root)
                 && root.ParentModel.ParentModel.MarkedNotSaved)
             {
                 TransientServantSaveRuntime.MarkDependent(ally, root.ParentModel.ParentModel);
@@ -121,7 +122,8 @@ namespace SoulAndService
         {
             SummonAllyBehaviour behaviour = __instance as SummonAllyBehaviour;
             NpcHeroSummon root;
-            if (behaviour != null && SummonerRuntime.TryGetServingRoot(behaviour.ParentModel.NpcElement, out root))
+            if (behaviour != null && SummonerRuntime.TryGetServingRoot(behaviour.ParentModel.NpcElement, out root)
+                && ServantScopeRuntime.IsManagedSummon(root))
             {
                 RememberCooldown(behaviour);
             }
@@ -147,9 +149,15 @@ namespace SoulAndService
 
         private static void AfterSummonConditions(SummonAllyBehaviour __instance, ref bool __result)
         {
+            if (EncounterHostRuntime.IsRecoveringNpc(__instance.ParentModel.NpcElement))
+            {
+                __result = false;
+                return;
+            }
             NpcHeroSummon root;
             if (SoulAndServicePlugin.Instance == null || !SoulAndServicePlugin.Instance.IsEnabled
-                || !__result || !SummonerRuntime.TryGetServingRoot(__instance.ParentModel.NpcElement, out root))
+                || !__result || !SummonerRuntime.TryGetServingRoot(__instance.ParentModel.NpcElement, out root)
+                || !ServantScopeRuntime.IsManagedSummon(root))
             {
                 return;
             }
@@ -159,9 +167,15 @@ namespace SoulAndService
         private static bool BeforeSpawnSummon(SummonAllyBehaviour __instance, ref Location __result)
         {
             NpcElement owner = __instance.ParentModel.NpcElement;
+            if (EncounterHostRuntime.IsRecoveringNpc(owner))
+            {
+                __result = null;
+                return false;
+            }
             NpcHeroSummon root;
             if (SoulAndServicePlugin.Instance == null || !SoulAndServicePlugin.Instance.IsEnabled
-                || !SummonerRuntime.TryGetOwnedRoot(owner, out root))
+                || !SummonerRuntime.TryGetOwnedRoot(owner, out root)
+                || !ServantScopeRuntime.IsManagedSummon(root))
             {
                 return true;
             }
@@ -279,7 +293,12 @@ namespace SoulAndService
             return JsonUtility.ToJson(snapshot);
         }
 
-        private static SummonerCooldownSnapshot[] CaptureCooldowns(NpcElement owner)
+        internal static bool HasPendingRecovery(NpcHeroSummon root)
+        {
+            return Recoveries.ContainsKey(root);
+        }
+
+        internal static SummonerCooldownSnapshot[] CaptureCooldowns(NpcElement owner)
         {
             foreach (SummonAllyBehaviour behaviour in World.All<SummonAllyBehaviour>())
             {
@@ -449,7 +468,7 @@ namespace SoulAndService
             }
         }
 
-        private static void RestoreCooldowns(NpcElement owner, SummonerCooldownSnapshot[] values)
+        internal static void RestoreCooldowns(NpcElement owner, SummonerCooldownSnapshot[] values)
         {
             Dictionary<string, float> deadlines = new Dictionary<string, float>(StringComparer.Ordinal);
             foreach (SummonerCooldownSnapshot value in values)

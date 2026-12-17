@@ -9,6 +9,10 @@ $glyph = Get-Content -LiteralPath (Join-Path $modRoot 'src\ReanimationGlyphRunti
 
 foreach ($required in @(
     'ConfigSchemaVersion = 30',
+    'public enum ServantInformationMode',
+    'ServantInformationMode.Compact,',
+    'CapturePreservedValue<ServantInformationMode>(profile, "Soulforged", "ServantInformation")',
+    'RestorePreservedValue(ServantInformation, ref restored, ref clamped, ref invalid)',
     'RestHostBehavior.Sustain',
     'SoulforgedRankOverride.Disabled',
     'public enum SoulforgedPromotionTarget',
@@ -38,7 +42,7 @@ foreach ($required in @(
     'internal static int PromoteActiveSummonsToRealRank(',
     'state.DamageDealt = currentRank <= 0',
     '"HP: "',
-    '"% | Rank: "',
+    '" | Rank: "',
     '"Unranked"',
     '"MAX"',
     '": Soulforged "')) {
@@ -61,7 +65,7 @@ if ($rank -notmatch '(?s)GetRankLabel\(int rank\).*?return clamped <= 0 \? "Base
     throw 'Soulforged rank-removal feedback does not label rank zero as Base.'
 }
 
-if ($summons -notmatch '(?s)AfterApplyDamageModifiers\(.*?GetSummonDamageTakenMultiplier\(\).*?SoulforgedRuntime\.GetMultiplier.*?GetSummonDamageMultiplier\(\).*?SoulforgedRuntime\.GetMultiplier') {
+if ($summons -notmatch '(?s)AfterApplyDamageModifiers\(.*?GetSummonDamageTakenMultiplier\(\).*?SoulforgedRuntime\.GetMultiplier.*?GetSummonDamageMultiplier\(\).*?SoulforgedRuntime\.GetDamageMultiplier') {
     throw 'Soulforged combat scaling is not composed with both outgoing and incoming summon scaling.'
 }
 if ($summons -notmatch '(?s)GetCombinedVisualSizeMultiplier\(.*?Mathf\.Min\(\s*1\.30f,\s*SoulforgedRuntime\.GetVisualSizeMultiplier\(summonId\)\s*\* GetEmpowermentSizeMultiplier\(summon\)\)' -or
@@ -123,7 +127,7 @@ foreach ($required in @(
 if ($salvage -notmatch '(?s)OnSummonInitialized\(NpcHeroSummon summon\).*?SetSummonSavedState\(summon, persistent\);.*?PendingLegacyRaisedRestores\.Add\(summon\).*?if \(!plugin\.SoulSalvageOverhaul\.Value\)') {
     throw 'Persistent host initialization still depends on the optional Soul Rend overhaul.'
 }
-if ($salvage -notmatch '(?s)SetSummonSavedState\(.*?if \(!persistent && location != null\).*?MarkedNotSaved = true' -or
+if ($salvage -notmatch '(?s)SetSummonSavedState\(NpcHeroSummon summon, bool persistent\).*?if \(!persistent && summon != null && summon\.ParentModel != null\s*&& summon\.ParentModel\.ParentModel != null\)\s*summon\.ParentModel\.ParentModel\.MarkedNotSaved = true;' -or
     $salvage -match '(?s)SetSummonSavedState\(.*?MarkedNotSaved = !persistent') {
     throw 'Ordinary persistent summons no longer remain entirely on the native save path.'
 }
@@ -162,6 +166,23 @@ if ($summons -notmatch '(?s)message = string\.Empty;.*?if \(showOrdinaryLoss \|\
     $summons -notmatch '(?s)FormatRestLossPercent\(float percent\).*?percent < 0\.1f.*?"<0\.1"' -or
     $summons.Contains('IndexOf("\nNecromantic "')) {
     throw 'Rest preview does not suppress zero loss, preserve tiny positive loss, and retire line-prefix cleanup.'
+}
+
+
+
+
+if ($plugin -notmatch '(?s)case "Soulforged":\s*return "Servant Progression";' -or
+    $plugin -notmatch '(?s)case "Servant Progression":\s*return 15;' -or
+    $plugin -notmatch '(?s)SoulforgedHealthPerRank = BindOrdered\(\s*"Soulforged",\s*"HealthPerRank",\s*2\.0f,.*?new AcceptableValueRange<float>\(0\.0f, 50\.0f\).*?"Maximum Health per Rank"\)' -or
+    $plugin -notmatch '(?s)SoulforgedDamagePerRank = BindOrdered\(\s*"Soulforged",\s*"DamagePercentPerRank",\s*2\.0f,.*?new AcceptableValueRange<float>\(0\.0f, 10\.0f\).*?"Damage per Rank \(%\)"\)') {
+    throw 'Soulforged tuning must expose independent Health and damage defaults/ranges in ordered Servant Progression controls.'
+}
+foreach ($required in @(
+    'CapturePreservedValue<float>(profile, "Soulforged", "HealthPerRank");',
+    'CapturePreservedValue<float>(profile, "Soulforged", "DamagePercentPerRank");',
+    'RestorePreservedValue(SoulforgedHealthPerRank, ref restored, ref clamped, ref invalid);',
+    'RestorePreservedValue(SoulforgedDamagePerRank, ref restored, ref clamped, ref invalid);')) {
+    if (!$plugin.Contains($required)) { throw "Soulforged tuning must participate in typed durable recovery: $required" }
 }
 
 Write-Host 'Soul and Service Soulforged, persistent-host, rest-attrition, and visual contracts passed.'

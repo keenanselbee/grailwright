@@ -22,6 +22,7 @@ namespace SoulAndService {
         private static int Main() {
             try {
                 SlotCostsAndWeightedOwnedRoots();
+                VanillaModeScopesCapacityAndChildManagementWithoutChangingOwnership();
                 NativeOwnerTraversalRejectsUnsafeChains();
                 BloodChildCallbackIsolatedOnlyForOwnedBloodRoot();
                 RootEndCleansDescendantsButDomainDropPreservesThem();
@@ -48,6 +49,7 @@ namespace SoulAndService {
             };
             Time.time = 100f;
             SummonerPersistenceRuntime.Shutdown();
+            EncounterHostRuntime.Recovering = null;
         }
         private static NpcTemplate Template(string guid, NpcType type) {
             return new NpcTemplate {
@@ -111,6 +113,29 @@ namespace SoulAndService {
             discarded.Discard();
             Check(SummonerRuntime.GetOccupiedSlots(hero) == 7, "weighted count must include only live roots owned by this hero and exclude pets/foreign/discarded roots");
             Check(!SummonerRuntime.IsRegisteredServant(pet, hero), "pet must not be registered as a servant");
+        }
+        private static void VanillaModeScopesCapacityAndChildManagementWithoutChangingOwnership() {
+            Reset();
+            SoulAndServicePlugin.Instance.KeepVanillaSummonsEffective = true;
+            NpcHeroSummon ordinary = Root(Hero.Current, Template(Dryad, NpcType.Elite));
+            NpcHeroSummon raised = Root(Hero.Current, Template(SkeletonMage, NpcType.Elite));
+            raised.RaisedForTest = true;
+            NpcAISummon ordinaryChild = Child(ordinary.ParentModel, Template(Wolf, NpcType.Normal));
+            NpcAISummon raisedChild = Child(raised.ParentModel, Template(Wolf, NpcType.Normal));
+            Check(SummonerRuntime.GetOccupiedSlots(Hero.Current) == 2,
+                "vanilla mode must exclude ordinary roots from weighted managed capacity");
+            NpcHeroSummon found;
+            Check(SummonerRuntime.TryGetOwnedRoot(ordinaryChild.ParentModel, out found)
+                && ReferenceEquals(found, ordinary), "unmanaged ordinary descendants must retain broad allied ownership");
+            Check((bool)Call("BeforeChildInitialized", ordinaryChild)
+                && !ordinaryChild.ParentModel.HasElement<NpcAlly>(),
+                "ordinary descendants must retain native child behavior");
+            Check((bool)Call("BeforeChildInitialized", raisedChild)
+                && raisedChild.ParentModel.HasElement<NpcAlly>(),
+                "raised descendants must retain managed child following");
+            SoulAndServicePlugin.Instance.KeepVanillaSummonsEffective = false;
+            Check(SummonerRuntime.GetOccupiedSlots(Hero.Current) == 4,
+                "disabled vanilla mode must retain existing shared weighted capacity");
         }
         private static void NativeOwnerTraversalRejectsUnsafeChains() {
             Reset();
@@ -427,6 +452,13 @@ namespace SoulAndService {
             Reset();
             NpcHeroSummon root = Root(Hero.Current, Template(Dryad, NpcType.Elite));
             SummonAllyBehaviour behaviour = Behaviour(root.ParentModel, Wolf, 2);
+            EncounterHostRuntime.Recovering = root.ParentModel;
+            Check(!Conditions(behaviour), "native encounter snapshot recovery must deny summoning before cooldowns return");
+            object[] spawnArguments = { behaviour, null };
+            bool maySpawn = (bool)typeof(SummonerPersistenceRuntime).GetMethod("BeforeSpawnSummon", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, spawnArguments);
+            Check(!maySpawn && spawnArguments[1] == null, "encounter recovery must block a direct native spawn too");
+            EncounterHostRuntime.Recovering = null;
+            Check(Conditions(behaviour), "completed encounter recovery must release normal native spawning");
             string pending = Json(new SummonerSnapshot {
                 Children = new[] {
                     ValidChild()

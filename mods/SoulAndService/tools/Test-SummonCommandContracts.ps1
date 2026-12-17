@@ -139,7 +139,9 @@ foreach ($required in @(
     'class SummonCommandInteractable',
     'SetInteractionOverride(_commandInteractable)',
     'RemoveInteractionOverride(_commandInteractable)',
-    'public string DefaultActionName => string.IsNullOrEmpty(_actionName)',
+    'public string DefaultActionName => _feedbackOnly && _kind == SummonCommandState.None',
+    '? _actionName ?? string.Empty',
+    ': string.IsNullOrEmpty(_actionName)',
     'CommandSummons(hero, target)',
     'BattlecryVoiceTuner.BattlecryVoiceTunerApi',
     'TryPlayCommandVoice(plugin, commandId);',
@@ -340,7 +342,8 @@ foreach ($required in @(
         throw "Hybrid attack-collision behavior is missing: $required"
     }
 }
-if ($runtimeSource -notmatch '(?s)AfterToggleWalkThroughColliders\(.*?ApplyPlayerPassThrough\(__instance, true\).*?ApplyPlayerPassThrough\(.*?if \(state != null\)\s*\{\s*return;\s*\}.*?RefreshPlayerPassThroughColliders\(state\).*?RefreshPlayerPassThroughColliders\(\s*CollisionState state\).*?CollisionColliderBuffer\.Clear\(\).*?GetComponentsInChildren<Collider>\(\s*true,\s*CollisionColliderBuffer\).*?SummonColliderIds\.Add\(collider\.GetInstanceID\(\)\).*?IgnoreCollision\(state\.HeroCollider, collider, true\)') {
+if (!$runtimeSource.Contains('RequireMethod(typeof(NpcController), "ToggleWalkThroughColliders")') -or
+    $runtimeSource -notmatch '(?s)AfterToggleWalkThroughColliders\(NpcController __instance\).*?__instance\.Npc.*?TryGetElement<NpcHeroSummon>\(\).*?ApplyPlayerPassThrough\(summon, true\).*?ApplyPlayerPassThrough\(.*?if \(state != null\)\s*\{\s*return;\s*\}.*?RefreshPlayerPassThroughColliders\(state\).*?RefreshPlayerPassThroughColliders\(\s*CollisionState state\).*?CollisionColliderBuffer\.Clear\(\).*?GetComponentsInChildren<Collider>\(\s*true,\s*CollisionColliderBuffer\).*?SummonColliderIds\.Add\(collider\.GetInstanceID\(\)\).*?IgnoreCollision\(state\.HeroCollider, collider, true\)') {
     throw 'Player pass-through does not limit allocation-free hierarchy discovery to initialization and forced native collider refreshes.'
 }
 if ($runtimeSource.Contains('.GetComponentsInChildren<Collider>(true)')) {
@@ -827,7 +830,7 @@ if ($runtimeSource -notmatch '(?s)AfterNpcControllerUpdate\(NpcController __inst
     throw "Per-controller summon presentation work is not bounded to its refresh cadence."
 }
 if (($runtimeSource -notmatch '(?s)RequireMethod\(typeof\(NpcAlly\), "UnityUpdate"\).*?BeforeNpcAllyUnityUpdate.*?TranspileAiTick') -or
-    ($runtimeSource -notmatch '(?s)AfterSummonInit\(NpcHeroSummon __instance\).*?SpawnReadinessBySummon\[summonId\].*?EarliestReleaseAt = Time\.unscaledTime.*?GetSpawnRecoverySeconds\(\)') -or
+    ($runtimeSource -notmatch '(?s)AfterSummonInit\(NpcHeroSummon __instance\).*?SpawnReadinessBySummon\[summonId\].*?EarliestReleaseAt = Time\.unscaledTime.*?GetSpawnRecoverySeconds\(__instance\)') -or
     ($runtimeSource -notmatch '(?s)BeforeNpcAllyUnityUpdate\(NpcAlly __instance\).*?SpawnReadinessBySummon\.Count == 0.*?now < readiness\.EarliestReleaseAt.*?HasPlayingGeneralAnimation.*?MovementPreventedField\.SetValue\(__instance, true\).*?MovementPreventedField\.SetValue\(__instance, false\).*?SpawnReadinessBySummon\.Remove\(summonId\)')) {
     throw 'New summons are not held through both the configured minimum and native animation readiness.'
 }

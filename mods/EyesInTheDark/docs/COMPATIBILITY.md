@@ -21,7 +21,13 @@ EITD marks its descendants before native initialization and remembers weak
 child references. Forced encounter cleanup visits descendants before parents,
 continues after individual discard failures, and reports the first failure once
 after traversal, without wrapping it again for every ancestor.
-Normal death retains native corpse/loot behaviour and save protection.
+Normal death retains native corpse/loot behaviour and save protection. Dawn
+retains living fights, companions and descendants in tracked departure rather
+than discarding them immediately. Safe departure tests every living owned actor
+for combat, distance and camera visibility; missing evidence retains ownership.
+The encounter lane remains occupied until survivors resolve. Normal corpses and
+transferred loot retain native behavior; loading/scene/disable cleanup still
+releases living transient actors.
 Existing broken saves are not repaired or claimed safe by this change.
 
 ## Summons and passive stalkers
@@ -87,7 +93,14 @@ Eyes gates only new automatic `BaseLocationSpawner.CanSpawnWyrdSpawns`
 admission while its enabled director owns an initialized, supported outdoor
 night. Native false results remain false; unavailable ownership or callback
 failure retains the native answer. Ordinary respawns, existing actors and the
-soul-progression `HeroWyrdStalker` are outside this hook. Disabling Eyes permits
+soul-progression `HeroWyrdStalker` are outside this wave hook. Its independent
+Wyrdknight return feature replaces only active spawn admission's defeated-state
+read after a per-save weather-time cooldown; it preserves the native saved death
+flag, soul unlock, templates, loot, and death story. A native GameplayMemory string
+fact stores the last defeat, including native defeats while returns are disabled.
+No new serialized type is added. The active creature and Eyes encounters share
+admission exclusivity; passive native watchers and corpses are not adopted.
+Disabling Eyes permits
 future native waves; it does not recreate a nightfall event already handled.
 The pacing and handoff boundaries are recorded in
 [ENCOUNTER-IMPROVEMENT-GOAL.md](ENCOUNTER-IMPROVEMENT-GOAL.md).

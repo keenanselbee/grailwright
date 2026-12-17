@@ -28,6 +28,8 @@ namespace EyesInTheDark
                 SoulAndService.EyesEncounterCompatibility.Patch(new Harmony("sas.eyes.fixture"));
                 SaveAndDiscard();
                 Ownership();
+                Departure();
+                FailedEngagementDeparture();
                 Guards();
                 BorrowedHeroLifecycle();
                 EncounterInterop();
@@ -158,6 +160,297 @@ namespace EyesInTheDark
             NpcElement npc = new NpcElement();
             location.AddElement(npc);
             return npc;
+        }
+
+        private sealed class OtherCharacter : Awaken.TG.Main.Character.ICharacter
+        {
+        }
+
+        private static Hero DepartureHero()
+        {
+            return new Hero
+            {
+                Coords = new UnityEngine.Vector3(0f, 0f, 0f),
+                VHeroController = new VHeroController
+                {
+                    MainCamera = new UnityEngine.Camera()
+                }
+            };
+        }
+
+        private static Location DepartureLocation(string id, float x = 30f,
+            bool withView = true, bool withRenderer = true, bool visible = false)
+        {
+            Location location = Location(id);
+            location.Coords = new UnityEngine.Vector3(x, 0f, 0f);
+            if (withView)
+            {
+                location.MainView = new UnityEngine.GameObject();
+                if (withRenderer)
+                {
+                    location.MainView.transform.Renderers = new[]
+                    {
+                        new UnityEngine.Renderer
+                        {
+                            bounds = new UnityEngine.Bounds { Visible = visible }
+                        }
+                    };
+                }
+            }
+            Npc(location);
+            return location;
+        }
+
+        private static Location OwnedDepartureLocation(string id, float x = 30f,
+            bool withView = true, bool withRenderer = true, bool visible = false)
+        {
+            Location location = DepartureLocation(id, x, withView, withRenderer, visible);
+            TransientEncounterRuntime.Mark(location);
+            return location;
+        }
+
+        private static void FailedEngagementDeparture()
+        {
+            Hero hero = DepartureHero();
+            Location root = OwnedDepartureLocation("failed-engagement");
+            Location child = DepartureLocation("failed-engagement-child", 24f);
+            TransientEncounterRuntime.MarkDependent(child, root);
+            EncounterDepartureRuntime runtime = new EncounterDepartureRuntime(new BepInEx.Logging.ManualLogSource());
+            runtime.Track(root);
+            Check(!runtime.TryCompleteSafeDeparture(root, hero) && runtime.IsBusy,
+                "failed engagement cannot remove a nearby descendant");
+            child.Coords = new UnityEngine.Vector3(30f, 0f, 0f);
+            NpcElement childNpc = child.TryGetElement<NpcElement>();
+            childNpc.NpcAI.InCombat = true;
+            childNpc.NpcAI.Target = hero;
+            Check(!runtime.TryCompleteSafeDeparture(root, hero) && !root.HasBeenDiscarded,
+                "failed engagement cannot remove a fighting descendant");
+            childNpc.NpcAI.InCombat = false;
+            childNpc.NpcAI.Target = null;
+            child.MainView.transform.Renderers[0].bounds = new UnityEngine.Bounds { Visible = true };
+            hero.VHeroController.MainCamera.SeesRenderers = true;
+            Check(!runtime.TryCompleteSafeDeparture(root, hero) && runtime.IsBusy,
+                "failed engagement rechecks visibility before cleanup");
+            hero.VHeroController.MainCamera.SeesRenderers = false;
+            child.ThrowOnDiscard = true;
+            Check(!runtime.TryCompleteSafeDeparture(root, hero) && runtime.IsBusy
+                && !child.HasBeenDiscarded,
+                "failed engagement cleanup retains ownership after a discard failure");
+            child.ThrowOnDiscard = false;
+            runtime.Tick(hero, 10f);
+            Check(!runtime.IsBusy && child.HasBeenDiscarded,
+                "failed engagement cleanup can retry through normal departure tracking");
+
+            Location safe = OwnedDepartureLocation("safe-failed-engagement");
+            runtime.Track(safe);
+            Location unrelated = OwnedDepartureLocation("other-departure");
+            runtime.Track(unrelated);
+            Check(runtime.TryCompleteSafeDeparture(safe, hero) && safe.HasBeenDiscarded
+                && !unrelated.HasBeenDiscarded && runtime.IsBusy,
+                "completed failed-engagement wait removes only its exact actor tree");
+            runtime.Tick(hero, 9f);
+            Check(!unrelated.HasBeenDiscarded,
+                "failed-engagement cleanup must not advance another departure's clock");
+            runtime.Cancel();
+        }
+
+        private static void Departure()
+        {
+            Hero hero = DepartureHero();
+            EncounterDepartureRuntime ignored = new EncounterDepartureRuntime(new BepInEx.Logging.ManualLogSource());
+            Location native = DepartureLocation("native-departure");
+            Location unowned = DepartureLocation("unowned-departure");
+            unowned.MarkedNotSaved = true;
+            ignored.Track(native);
+            ignored.Track(unowned);
+            ignored.Tick(hero, 10f);
+            Check(!ignored.IsBusy && !native.HasBeenDiscarded && !unowned.HasBeenDiscarded,
+                "departure tracking must reject native and unowned locations");
+
+            Awaken.TG.Main.Character.ICharacter[] targets =
+            {
+                hero,
+                new NpcElement(),
+                new NpcElement(),
+                new OtherCharacter()
+            };
+            string[] targetNames = { "hero", "summon", "guard", "other" };
+            for (int index = 0; index < targets.Length; index++)
+            {
+                EncounterDepartureRuntime combatRuntime = new EncounterDepartureRuntime(new BepInEx.Logging.ManualLogSource());
+                Location combat = OwnedDepartureLocation("combat-" + targetNames[index]);
+                NpcElement combatNpc = combat.TryGetElement<NpcElement>();
+                combatNpc.NpcAI.InCombat = true;
+                combatNpc.NpcAI.Target = targets[index];
+                combatRuntime.Track(combat);
+                combatRuntime.Tick(hero, 10f);
+                Check(combatRuntime.IsBusy && !combat.HasBeenDiscarded,
+                    "active native combat against " + targetNames[index] + " must retain the encounter");
+                combatNpc.NpcAI.InCombat = false;
+                combatRuntime.Tick(hero, 10f);
+                Check(!combat.HasBeenDiscarded,
+                    "an existing native target must retain ownership even before its combat flag updates");
+                combatRuntime.Cancel();
+            }
+
+            Location visible = OwnedDepartureLocation("visible-departure", visible: true);
+            EncounterDepartureRuntime visibleRuntime = new EncounterDepartureRuntime(new BepInEx.Logging.ManualLogSource());
+            visibleRuntime.Track(visible);
+            hero.VHeroController.MainCamera.SeesRenderers = true;
+            visibleRuntime.Tick(hero, 10f);
+            Check(visibleRuntime.IsBusy && !visible.HasBeenDiscarded,
+                "a visible owned actor must retain the encounter");
+            hero.VHeroController.MainCamera.SeesRenderers = false;
+            visibleRuntime.Cancel();
+
+            Location noCamera = OwnedDepartureLocation("no-camera-departure");
+            EncounterDepartureRuntime noCameraRuntime = new EncounterDepartureRuntime(new BepInEx.Logging.ManualLogSource());
+            noCameraRuntime.Track(noCamera);
+            hero.VHeroController.MainCamera = null;
+            noCameraRuntime.Tick(hero, 10f);
+            Check(noCameraRuntime.IsBusy && !noCamera.HasBeenDiscarded,
+                "missing native camera must retain the encounter");
+            hero.VHeroController.MainCamera = new UnityEngine.Camera();
+            noCameraRuntime.Cancel();
+
+            Location noView = OwnedDepartureLocation("no-view-departure", withView: false);
+            Location noRenderers = OwnedDepartureLocation("no-renderers-departure", withRenderer: false);
+            Location nullRenderer = OwnedDepartureLocation("null-renderer-departure");
+            nullRenderer.MainView.transform.Renderers = new UnityEngine.Renderer[] { null };
+            EncounterDepartureRuntime incompleteViewRuntime = new EncounterDepartureRuntime(new BepInEx.Logging.ManualLogSource());
+            incompleteViewRuntime.Track(noView);
+            incompleteViewRuntime.Track(noRenderers);
+            incompleteViewRuntime.Track(nullRenderer);
+            incompleteViewRuntime.Tick(hero, 10f);
+            Check(incompleteViewRuntime.IsBusy && !noView.HasBeenDiscarded && !noRenderers.HasBeenDiscarded
+                && !nullRenderer.HasBeenDiscarded,
+                "missing native view or renderer bounds must retain the encounter");
+            incompleteViewRuntime.Cancel();
+
+            Location near = OwnedDepartureLocation("near-departure", 24.99f);
+            EncounterDepartureRuntime nearRuntime = new EncounterDepartureRuntime(new BepInEx.Logging.ManualLogSource());
+            nearRuntime.Track(near);
+            nearRuntime.Tick(hero, 10f);
+            Check(nearRuntime.IsBusy && !near.HasBeenDiscarded,
+                "an owned actor inside the departure distance must remain");
+            nearRuntime.Cancel();
+
+            Location timed = OwnedDepartureLocation("timed-departure");
+            Location timedChild = DepartureLocation("timed-departure-child");
+            TransientEncounterRuntime.MarkDependent(timedChild, timed);
+            EncounterDepartureRuntime timedRuntime = new EncounterDepartureRuntime(new BepInEx.Logging.ManualLogSource());
+            timedRuntime.Track(timed);
+            timedRuntime.Tick(hero, 9.9f);
+            Check(!timed.HasBeenDiscarded && !timedChild.HasBeenDiscarded,
+                "departure must require a continuous ten active seconds");
+            timedRuntime.Tick(hero, 0.1f);
+            Check(!timedRuntime.IsBusy && timed.HasBeenDiscarded && timedChild.HasBeenDiscarded,
+                "distant off-camera disengaged living actors must depart at ten active seconds");
+
+            Location interrupted = OwnedDepartureLocation("interrupted-departure");
+            EncounterDepartureRuntime interruptedRuntime = new EncounterDepartureRuntime(new BepInEx.Logging.ManualLogSource());
+            interruptedRuntime.Track(interrupted);
+            interruptedRuntime.Tick(hero, 9f);
+            interrupted.Coords = new UnityEngine.Vector3(1f, 0f, 0f);
+            interruptedRuntime.Tick(hero, 1f);
+            interrupted.Coords = new UnityEngine.Vector3(30f, 0f, 0f);
+            interruptedRuntime.Tick(hero, 9.9f);
+            Check(!interrupted.HasBeenDiscarded,
+                "an unsafe interval must reset the continuous departure clock");
+            interruptedRuntime.Tick(hero, 0.1f);
+            Check(interrupted.HasBeenDiscarded,
+                "departure must resume only after a new ten-second safe interval");
+
+            Location paused = OwnedDepartureLocation("paused-departure");
+            EncounterDepartureRuntime pausedRuntime = new EncounterDepartureRuntime(new BepInEx.Logging.ManualLogSource());
+            pausedRuntime.Track(paused);
+            pausedRuntime.Tick(hero, 0f);
+            pausedRuntime.Tick(hero, 9.9f);
+            Check(!paused.HasBeenDiscarded,
+                "paused zero-time ticks must not advance departure");
+            pausedRuntime.Tick(hero, 0.1f);
+            Check(paused.HasBeenDiscarded, "active time after a pause must still require ten seconds");
+
+            Location corpse = OwnedDepartureLocation("corpse-root");
+            corpse.TryGetElement<NpcElement>().IsAlive = false;
+            Location livingDescendant = DepartureLocation("corpse-live-child");
+            TransientEncounterRuntime.MarkDependent(livingDescendant, corpse);
+            EncounterDepartureRuntime corpseRuntime = new EncounterDepartureRuntime(new BepInEx.Logging.ManualLogSource());
+            corpseRuntime.Track(corpse);
+            corpseRuntime.Tick(hero, 10f);
+            Check(!corpse.HasBeenDiscarded && livingDescendant.HasBeenDiscarded && !corpseRuntime.IsBusy,
+                "dead roots must retain their corpse while live owned descendants remain monitored and depart");
+
+            Location protectedRoot = OwnedDepartureLocation("protected-tree-root");
+            Location fightingChild = DepartureLocation("protected-tree-fighting-child");
+            TransientEncounterRuntime.MarkDependent(fightingChild, protectedRoot);
+            Location visibleRoot = OwnedDepartureLocation("visible-tree-root");
+            Location visibleChild = DepartureLocation("visible-tree-child", visible: true);
+            TransientEncounterRuntime.MarkDependent(visibleChild, visibleRoot);
+            fightingChild.TryGetElement<NpcElement>().NpcAI.InCombat = true;
+            fightingChild.TryGetElement<NpcElement>().NpcAI.Target = hero;
+            EncounterDepartureRuntime protectedRuntime = new EncounterDepartureRuntime(new BepInEx.Logging.ManualLogSource());
+            protectedRuntime.Track(protectedRoot);
+            protectedRuntime.Track(visibleRoot);
+            hero.VHeroController.MainCamera.SeesRenderers = true;
+            protectedRuntime.Tick(hero, 10f);
+            Check(protectedRuntime.IsBusy && !protectedRoot.HasBeenDiscarded && !visibleRoot.HasBeenDiscarded,
+                "a fighting or visible owned descendant must protect its entire tree");
+            fightingChild.TryGetElement<NpcElement>().NpcAI.InCombat = false;
+            fightingChild.TryGetElement<NpcElement>().NpcAI.Target = null;
+            hero.VHeroController.MainCamera.SeesRenderers = false;
+            protectedRuntime.Tick(hero, 10f);
+            Check(!protectedRuntime.IsBusy && protectedRoot.HasBeenDiscarded && visibleRoot.HasBeenDiscarded,
+                "protected trees must depart after every living descendant becomes safe");
+
+            Location orderedRoot = OwnedDepartureLocation("ordered-root");
+            Location orderedChild = DepartureLocation("ordered-child");
+            Location orderedGrandchild = DepartureLocation("ordered-grandchild");
+            TransientEncounterRuntime.MarkDependent(orderedChild, orderedRoot);
+            TransientEncounterRuntime.MarkDependent(orderedGrandchild, orderedChild);
+            Model.ClearDiscardHistory();
+            EncounterDepartureRuntime orderedRuntime = new EncounterDepartureRuntime(new BepInEx.Logging.ManualLogSource());
+            orderedRuntime.Track(orderedRoot);
+            orderedRuntime.Tick(hero, 10f);
+            Check(Model.DiscardedIds.IndexOf("ordered-grandchild") < Model.DiscardedIds.IndexOf("ordered-child")
+                && Model.DiscardedIds.IndexOf("ordered-child") < Model.DiscardedIds.IndexOf("ordered-root"),
+                "departure must discard owned descendants before their root");
+
+            Location failureRoot = OwnedDepartureLocation("departure-failure-root");
+            Location failedChild = DepartureLocation("departure-failed-child");
+            Location otherChild = DepartureLocation("departure-other-child");
+            TransientEncounterRuntime.MarkDependent(failedChild, failureRoot);
+            TransientEncounterRuntime.MarkDependent(otherChild, failureRoot);
+            failedChild.ThrowOnDiscard = true;
+            EncounterDepartureRuntime failureRuntime = new EncounterDepartureRuntime(new BepInEx.Logging.ManualLogSource());
+            failureRuntime.Track(failureRoot);
+            failureRuntime.Tick(hero, 10f);
+            Check(failedChild.DiscardAttempts == 1 && otherChild.HasBeenDiscarded && failureRoot.HasBeenDiscarded
+                && failureRuntime.IsBusy,
+                "a failed departure discard must continue other actors and retain the retry record");
+            failedChild.ThrowOnDiscard = false;
+            failureRuntime.Tick(hero, 9.9f);
+            Check(!failedChild.HasBeenDiscarded && failedChild.DiscardAttempts == 1,
+                "failed cleanup waits a new safe interval rather than retrying every poll");
+            failureRuntime.Tick(hero, 0.1f);
+            Check(failedChild.HasBeenDiscarded && !failureRuntime.IsBusy,
+                "a retained descendant can finish departure after its root was already discarded");
+
+            Location duplicate = OwnedDepartureLocation("duplicate-departure");
+            EncounterDepartureRuntime duplicateRuntime = new EncounterDepartureRuntime(new BepInEx.Logging.ManualLogSource());
+            duplicateRuntime.Track(duplicate);
+            duplicateRuntime.Track(duplicate);
+            duplicateRuntime.Tick(hero, 10f);
+            Check(duplicate.DiscardAttempts == 1 && !duplicateRuntime.IsBusy,
+                "tracking the same root twice must not duplicate departure cleanup");
+
+            Location cancelled = OwnedDepartureLocation("cancelled-departure");
+            cancelled.TryGetElement<NpcElement>().NpcAI.InCombat = true;
+            EncounterDepartureRuntime cancelRuntime = new EncounterDepartureRuntime(new BepInEx.Logging.ManualLogSource());
+            cancelRuntime.Track(cancelled);
+            cancelRuntime.Cancel();
+            Check(cancelled.HasBeenDiscarded && !cancelRuntime.IsBusy,
+                "cancel must clean up tracked living actors and clear lifecycle state");
         }
 
         private static void Ownership()

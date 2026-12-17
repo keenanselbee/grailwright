@@ -1,3 +1,85 @@
+Version 1.6.3
+Added a private purple color variant for supported settlement safe-zone borders, with independent tint, color, and brightness settings under Advanced - Visual Layers.
+Orange Wyrdness and disabling settlement tint restore the native effect. Recoloring preserves protection, geometry, emission, and alpha, and leaves installed game files untouched; unsupported effect data retains native visuals with a warning.
+Settlement colors remain independent of threat shifts, and changing their color or brightness briefly restarts the effect. Native visual acceptance at the Horns remains pending.
+
+Version 1.6.2
+Added recurring native Wyrdknight encounters after defeat, with an independent enable setting and a configurable cooldown defaulting to three in-game days.
+The cooldown follows the weather clock and is saved per playthrough. Existing defeated Wyrdknights start a full wait on first observation; rest and travel count toward the delay.
+Coordinated native Wyrdknight admission with Eyes hunts and watchers to prevent new overlapping encounters, retaining native soul requirements, strength, spawning, and rewards.
+
+Version 1.6.1
+Weaker regional creatures gradually become less common as hunt leaders and newly selected watchers at higher player levels, while remaining available as companions and fallback encounters.
+Selection preserves regional, level, elite and encounter-budget limits, and an existing watcher still becomes the same hunt leader when threat rises high enough.
+
+Version 1.6.0
+Removed the until-dawn lock after interrupted Wyrdnight rest. Defeating or escaping the immediate danger allows another attempt; current combat and incoming interruption hunts still prevent resting.
+Kept later exposed rest attempts risky by rearming interruption risk after an interrupted cycle. Ordinary completed short rests continue sharing their accumulated exposure and hidden roll.
+Added short blocked-rest explanations to the existing fireplace description when REST is hovered or selected, restoring the normal text when the restriction clears.
+
+Version 1.5.9
+Corrected threat-meter alignment against the previous HUD references: replaced obsolete clone offsets with a small native-width calibration, placed visible mirrored edges at native resource gaps, and reduced thickness by ten percent while retaining native mana width and HUD scaling.
+Restored brighter neutral fill detail and separated steady Purple/Orange color from the native animated shimmer, preventing repeated shader tint from darkening or distorting the configured colors. The dark empty track and delayed loss glow remain shaped to the native artwork.
+
+Version 1.5.8
+Restored the Wyrd Threat meter's native mana shape, textured fill, shaped dark background and both-axis mirroring on the updated combined Hero HUD.
+Added a delayed glow after threat falls and restored native UI animation with corrected horizontal-bar material settings. Purple and Orange colors remain independent of mana-blue artwork.
+Meter width, height, above/below placement and summon spacing now follow native mana artwork geometry instead of dividing the combined HUD into three equal rows. HUD rebuilds release owned textures, sprites and materials; attachment logs identify the rendering path and extraction time.
+
+Version 1.5.7
+Updated the Wyrd Threat meter for the combined Hero resource HUD in Steam build 25629220, removing references to deleted health, mana and stamina bar controller types.
+The meter now owns its graphics, anchors above or below the live resource bounds, and uses a neutral white sprite with a generated fallback. Compatible native animation materials remain private to the meter.
+
+Version 1.5.6
+Ordinary watchers remain available from 50 to below 75 threat when elite enemies are disabled, using the higher threat range's hidden aggression thresholds.
+Eligible outdoor combat builds hunt pressure at half speed, capped at one encounter opportunity. New hunts still wait for combat to end, eight active seconds of breathing room, and a fresh warning.
+At 75 or more threat, new hunts prefer stronger eligible regional leaders when affordable. The first companion's chance reaches its configured maximum at 75 threat; level, elite, pack-size and budget limits remain enforced.
+Added compact 30-active-second pacing logs with encounter blocking reasons, pressure, cooldowns, recovery, budget, watcher distance and camera bounds visibility. First watcher camera sightings are logged even with Diagnostics disabled.
+
+Version 1.5.5
+Passive watchers now double new threat from actions and exposure by default. The extra gain ends when the watcher leaves or fights.
+Chasing a watcher without attacking can drive it away, with one decision per creature. The default chance is 50 percent at zero threat and falls as threat rises; repeated approaches cannot reroll it, and crowding can still provoke a fight.
+Killing a watcher before it joins a hunt grants 5-10 threat relief once, without full hunt recovery or an additional generic Wyrd-kill threat charge.
+When threat reaches a watcher's hidden threshold, the same creature can lead an official hunt with eligible reinforcements. Promotion respects region, level, elite, night budget and dawn limits, preserves the original actor and temporary ownership, and awards normal hunt outcomes only after commitment.
+Added independent Watchers controls for threat amplification, intimidation and early-kill relief, preserving existing settings and gameplay presets.
+
+Version 1.5.4
+Added Rest and Refuge: use the ordinary portable bonfire in supported interiors and dungeons to sleep through dangerous Wyrdnights, retaining native placement, upgrades and saving.
+Existing nearby hostile inhabitants can interrupt indoor rest when they have a clear direct route. Clearing the area removes this added local danger until enemies return; no attackers are spawned. Native scripted interruptions retain priority.
+Added independent indoor-rest danger controls, defaulting to 20 percent per enemy per game hour for up to four eligible enemies within 35 metres. Fixed game-time checks prevent repeated rest attempts from generating fresh rolls.
+Added optional combat escape through ordinary doors between supported outdoor regions and interiors. Locks, item requirements and story portal overrides remain authoritative.
+Kept indoor camp companion conversation and pet recall unavailable to avoid placing companions through confined-room walls. Added an Interior Bonfire overlap notice and consolidated the full description around resting through Wyrdnight.
+
+Version 1.5.3
+Raised default world brightness at maximum threat from 1 to 1.5 and darkened both Purple and Orange threat-meter red targets from #3C0000 to #320000.
+Advanced ConfigSchemaVersion from 29 to 30 because the maximum-threat world brightness and both meter red-color defaults changed. Untouched old defaults adopt the new values; compatible customized settings remain recoverable.
+
+Version 1.5.2
+Added a moon-surface brightness multiplier at maximum threat, defaulting to 2x and scaling smoothly from 1x at zero threat in both palettes. Set it to 1 to retain the previous moon-disc brightness; corona and moonlight remain independently controlled.
+Added safe recovery for watchers that turn hostile but never establish combat. After 30 active seconds, they can retire once their whole living actor tree is at least 25 metres away, disengaged and off-camera for ten continuous active seconds, freeing the hunt slot. Established fights retain normal escape rules.
+Changed World Brightness at No Threat to default to 2. Purple applies a 1.5x low-threat calibration so the new 2 retains its previous default appearance of 3; Orange continues using the value directly. Both approach the unchanged maximum-threat endpoint.
+Advanced ConfigSchemaVersion from 28 to 29 because the low-threat brightness default and Purple meaning changed. That setting resets to 2, including older custom values; other compatible customizations remain recoverable.
+
+Version 1.5.1
+Fixed the three ground rings using stale Wyrdnight visibility. They now follow the actual night clock and native protection zones, hiding in daylight, protected areas, interiors and loading transitions even when optional sight effects change the Hero's reported night state.
+Fixed missing ground rings after renderer cleanup by rebuilding their materials and target when the effect returns.
+
+Version 1.5.0
+Shortened the new-encounter cutoff before dawn from 90 to 60 estimated real seconds. Existing fights can still continue after sunrise.
+
+Version 1.4.9
+Randomized official-kill threat relief to 20-30 by default. Watchful recovery now rolls 45-75 seconds after a kill and 60-90 seconds after escape, once when the hunt resolves.
+Uneasy recovery rolls 75-90 seconds for either outcome; Cursed rolls 45-60 after a kill and 60-75 after escape. Pauses and later setting changes do not reroll an active recovery.
+Added explicit minimum/maximum settings for kill relief and kill/escape recovery. Equal bounds restore fixed outcomes; a maximum below minimum uses the minimum.
+Advanced ConfigSchemaVersion from 27 to 28 because the three fixed-outcome settings were replaced with range settings. Old customized fixed outcomes do not migrate into the new ranges; unrelated compatible customizations remain recoverable.
+
+Version 1.4.8
+Watchful hunts build pressure earlier, passive exposure adds 25 threat per night, and short sprint or fast-swim bursts now count proportionally.
+Retuned kill/escape recovery to 90/90 seconds for Uneasy, 60/90 for Watchful and 45/60 for Cursed. Official kills now relieve 25 threat.
+Passive watchers begin yielding before hunts are ready. Escaped hostile stalkers can release their encounter slot after distant, disengaged, off-camera departure checks.
+New encounters stop during the final 90 estimated real seconds of Wyrdnight. Dawn lets existing fights finish; living companions and summoned descendants remain tracked and unsaved until safe off-camera cleanup, while normal corpses and transferred loot retain native behavior.
+Advanced ConfigSchemaVersion from 26 to 27 because passive threat, encounter pressure, kill relief and preset recovery defaults changed. Untouched defaults adopt the new tuning; compatible customizations remain eligible for recovery as Custom.
+
 Version 1.4.7
 Eyes now controls new automatic Wyrdspawn night batches in supported, initialized outdoor play, leaving ordinary world spawns, existing actors and soul-progression stalkers native.
 Regional creatures lead hunts and ambient encounters when eligible. Hunts avoid immediate primary repeats when alternatives exist, favor regional companions, and stop when the remaining budget cannot afford a regional encounter instead of repeatedly spending it on Wyrdspirits.

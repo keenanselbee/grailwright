@@ -34,6 +34,7 @@ try {
   "/r:$framework\System.Core.dll", "/r:$harmony",
   (Join-Path $PSScriptRoot 'EncounterRuntimeHarness\NativeTestDoubles.cs'),
   (Join-Path $modRoot 'src\TransientEncounterRuntime.cs'),
+  (Join-Path $modRoot 'src\EncounterDepartureRuntime.cs'),
   (Join-Path $modRoot 'src\SummonOwnership.cs'),
   (Join-Path $modRoot 'src\GuardAwarenessCoordinator.cs'),
   (Join-Path $modRoot 'src\BorrowedHeroRuntime.cs'),

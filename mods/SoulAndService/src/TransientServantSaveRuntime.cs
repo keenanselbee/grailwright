@@ -56,16 +56,25 @@ namespace SoulAndService
                 && Copies.TryGetValue(location, out marker);
         }
 
+        internal static bool IsRaisedCopy(Location location)
+        {
+            object marker;
+            return location != null && Copies.TryGetValue(location, out marker);
+        }
+
         internal static bool ShouldExclude(Model model)
         {
             // Item elements may be prepared before their parent in an unusual
             // world ordering. Classify them explicitly instead of inheriting a
             // stale IsBeingSaved value from the preceding serialization.
             Model root = GetRoot(model);
+            if (OrdinarySummonSaveRuntime.ShouldExclude(root as Location))
+                return true;
             Item item = root as Item;
             if (item == null)
                 return false;
-            return IsCopy(GetRoot(item.Owner as Model) as Location);
+            Location owner = GetRoot(item.Owner as Model) as Location;
+            return IsCopy(owner) || OrdinarySummonSaveRuntime.ShouldExclude(owner);
         }
 
         private static Model GetRoot(Model model)

@@ -1,3 +1,71 @@
+Version 4.0.4
+Added Servant Information under Servant Progression. Compact is the default and restores the short Health-percentage and rank-progress display; Detailed shows the expanded stats, while Off keeps only the name and rank.
+Display changes apply immediately without changing combat stats, command prompts, or Soul Rend interactions. Existing configuration is retained without a reset.
+
+Version 4.0.3
+Retuned early servants to deal 90% damage and take 110% damage at zero Necromantic Power, retaining weakness while preserving the later mastery bonuses.
+Halved active and rest upkeep across balance presets. Newly raised ordinary servants start at 60-80% Health at zero Power, rising to 80-90% at Power 100 and full Health at Power 200 before preset scaling.
+Soulforged ranks now add 2 maximum Health and 2% damage per rank by default. New Servant Progression settings independently control both bonuses; rank resistance and progression requirements remain unchanged.
+Expanded focused servant information with current and maximum Health, rank progress, rank damage and damage reduction, Empower, and upkeep.
+New Empower rituals give a predictable 1.30x combat bonus. Existing saved Empower bonuses retain their values, and investment costs and refunds remain unchanged.
+Existing settings are retained; the two new rank controls are added without a configuration reset.
+
+Version 4.0.2
+Persistent Servants now controls ordinary summon save/load continuity independently of Keep Vanilla Summons. Leave it enabled to keep vanilla gameplay with save persistence; native duration and rest dismissal still apply.
+Changing persistence now affects existing ordinary summons on the next save. Save exclusions are temporary and include still-owned equipment, while transferred items remain saved.
+Preserved paid summon investments when persistence is enabled after summoning, without charging again on restoration.
+
+Version 4.0.1
+Fixed Soul Rend being interrupted by an unrelated ordinary summon expiring or dying while the spell is charging with Keep Vanilla Summons enabled. Native sacrifice handling now applies only during spell execution, with cleanup after failed casts.
+
+Version 4.0.0
+Added Keep Vanilla Summons under Core. Enable it and restart to keep ordinary summoning under native gameplay rules while retaining the full overhaul for raised and claimed servants.
+Ordinary summons keep native save continuity, Mana reservation, duration, rest behavior, and learned-talent compatibility repairs without Soul Vigor costs, upkeep, commands, ranks, or Empowerment.
+Separate ordinary and servant capacity prevents normal summon replacement from dismissing raised servants. Existing ordinary overflow is preserved until space becomes available.
+Mode changes preserve existing investment records without repeated charges or refunds, and freely adopted summons cannot generate base unbinding rewards. Soul Rend and Blood Magic servant interactions respect the selected scope.
+
+Version 3.9.9
+Added Servant Size Growth, a 0-100% setting for combined Soulforged and Empowerment visual growth. Set 0% to retain original body sizes without reducing bonuses; 100% preserves the existing appearance. Applies to existing servants without resetting configuration.
+Preserves the original servant host through all three Fire of the Mind Afterimages and Cairn's two forced-removal duels in Fists of Fury, restoring servants after the original character returns or the duel ends.
+Encounter preservation retains native equipment, saved status and duration state, dependent creatures, Health, rank progress, Empowerment, and Soul Vigor investments independently of Persistent Servants. Summoning cooldowns resume after restoration, and temporary removal does not end miniboss service.
+Protects the return save window until the entire host is restored. Failed recovery stops saving with a reload message, and loading another game clears the old encounter snapshot.
+
+Version 3.9.8
+Corrected missing or internal Green Knight summon names, including The_Green_Knight, to the game's localized Sir Bertilak name while preserving valid custom names.
+
+Version 3.9.7
+Updated the collision hook for Steam build 25629220 to the native NPC controller, preserving servant-only player pass-through and Questing Beast exclusion.
+Updated visual-root access for the native AlivePrefab getter becoming private, retaining corpse recovery and collision behavior.
+Failed initialization now removes installed patches and cleans up partially initialized runtimes.
+
+Version 3.9.6
+Added Summon Chatter under Audio, defaulting to Reduced: one spoken summon line at a time across the host, at least 20 seconds apart. Choose Normal for native chatter or Off to silence new lines.
+
+Version 3.9.5
+Added the missing portraits for Deranged Archers and the Stronghold archer and infantry variants. Eligible servants use the matching human archer, melee, or heavy-weapon portrait instead of the generic skeleton fallback.
+
+Version 3.9.4
+Bulwark reserves Sprint for servant commands while Advance is enabled, the Target Command Modifier is Sprint, and a living servant is active. The hero no longer sprints while using that formation control.
+Existing and toggled sprint stop cleanly. Normal sprinting remains available in Guard or Hunt, with no living servants, with Advance disabled, or with the modifier set to None. Native pets alone do not suppress sprint.
+
+Version 3.9.3
+Fixed raised Deranged Infantrymen showing the generic skeleton icon. One-handed and two-handed variants now use their matching human weapon-role portraits.
+
+Version 3.9.2
+Attack is available only for NPCs already hostile to the player. Friendly and neutral NPCs no longer show the prompt, and issuing a command no longer creates hostility.
+Initiate combat with the player first; once an NPC becomes hostile, servants can engage under their normal behavior and range rules. Commands recheck hostility before execution, and protected targets remain excluded if an NPC becomes friendly again.
+Native pets, including the Questing Beast, now retain their original AI update and movement recovery timing even when servant responsiveness settings are customized.
+
+Version 3.9.1
+Servants and their dependent creatures no longer automatically fight NPCs who are friendly or neutral to the player, and those NPCs no longer target the host solely because of servant faction relationships.
+Explicit Attack orders can provoke a selected NPC using native temporary combat hostility. Retaliation remains possible after canceling or replacing the order, until the NPC returns to idle.
+Blocked target overrides can no longer keep selecting protected NPC-servant pairs. Unrelated NPC combat and native pet behavior remain outside servant targeting.
+
+Version 3.9.0
+Excluded native pets, including the Questing Beast's NPC form, from servant Vigor costs, persistence, Soulforged progression, formation control, and Soul Rend or blood-servant targeting.
+Pet feeding and transformations retain their native lifecycle instead of being rejected and destroyed for insufficient Soul Vigor.
+Existing Soul Vigor gain and refund messages now include the current total when a compatible Deeds of Avalon integration is unavailable. Covers corpse harvests, servant unbinding, Soulforged rank removal, and Empowerment refunds without adding notifications.
+
 Version 3.8.9
 Fixed an empty-listener error that disabled existing-counter repairs for Restoring Order and Forge Extinguished at startup, and made quest-listener cleanup safe before initialization.
 Temporary scene-listener setup failures now retry with a delay and roll back partial subscriptions. Repairs still wait for the scene's story initialization, and diagnostics retain the full exception when setup or counter repair fails.

@@ -48,6 +48,7 @@ namespace EyesInTheDark
             AssertPauseProtectionAndCombatReplay(tuning, eligible);
             AssertPassiveWatcherHandoff(tuning, eligible);
             AssertBoundedPlacementFailures(tuning, eligible);
+            AssertRandomizedOutcomes();
 
             HuntDirector director = new HuntDirector(23);
             HuntDirective warning = default(HuntDirective);
@@ -92,14 +93,14 @@ namespace EyesInTheDark
             director.Resolve(HuntResolution.HunterKilled, tuning);
             Ensure(director.State == DirectorState.Recovery,
                 "Kill enters recovery");
-            Near(director.RecoveryRemainingSeconds, 90f,
+            Near(director.RecoveryRemainingSeconds, 60f,
                 "Kill recovery");
 
             director.ConfirmPlacement();
             director.Resolve(HuntResolution.Escaped, tuning);
-            Near(director.RecoveryRemainingSeconds, 180f,
+            Near(director.RecoveryRemainingSeconds, 90f,
                 "Escape recovery is longer");
-            Ensure(director.RecoveryRemainingSeconds > 90f,
+            Ensure(director.RecoveryRemainingSeconds > 60f,
                 "Escape residual pursuit exceeds kill recovery");
 
             director.FailPlacement(tuning);
@@ -108,6 +109,60 @@ namespace EyesInTheDark
                 "Failed placement outcome");
             Near(director.RecoveryRemainingSeconds, 30f,
                 "Failed placement retry protection");
+        }
+
+        private static void AssertRandomizedOutcomes()
+        {
+            HuntTuning tuning = Tuning();
+            tuning.KillRecoveryMinimumSeconds = 45f;
+            tuning.KillRecoveryMaximumSeconds = 75f;
+            tuning.EscapeRecoveryMinimumSeconds = 60f;
+            tuning.EscapeRecoveryMaximumSeconds = 90f;
+            tuning.KillThreatReliefMinimum = 20f;
+            tuning.KillThreatReliefMaximum = 30f;
+            float lowest = float.MaxValue, highest = 0f, reliefTotal = 0f;
+            for (int seed = 0; seed < 256; seed++)
+            {
+                HuntDirector director = new HuntDirector(seed);
+                director.Resolve(HuntResolution.HunterKilled, tuning);
+                float recovery = director.RecoveryRemainingSeconds;
+                float relief = director.ResolvedKillThreatRelief;
+                Ensure(recovery >= 45f && recovery <= 75f && relief >= 20f && relief <= 30f,
+                    "Kill recovery and relief stay within their independent configured ranges");
+                lowest = Math.Min(lowest, recovery);
+                highest = Math.Max(highest, recovery);
+                reliefTotal += relief;
+                HuntFrame paused = Frame(50f, 0.5f, 100f);
+                paused.CanAdvance = false;
+                HuntTuning changed = tuning;
+                changed.KillRecoveryMinimumSeconds = 200f;
+                changed.KillRecoveryMaximumSeconds = 300f;
+                director.Tick(paused, changed);
+                Near(director.RecoveryRemainingSeconds, recovery, "Pause and setting edits never reroll recovery");
+                Near(director.ResolvedKillThreatRelief, relief, "Resolved relief never rerolls during recovery");
+                paused.CanAdvance = true;
+                paused.ActiveSeconds = 1f;
+                director.Tick(paused, changed);
+                Near(director.RecoveryRemainingSeconds, recovery - 1f, "Stored recovery counts down normally");
+                director.Resolve(HuntResolution.Escaped, tuning);
+                Ensure(director.RecoveryRemainingSeconds >= 60f && director.RecoveryRemainingSeconds <= 90f,
+                    "Escape recovery uses its own range");
+                Near(director.ResolvedKillThreatRelief, 0f, "Escaping never awards rolled kill relief");
+                director.Resolve(HuntResolution.InteriorEscape, tuning);
+                Ensure(director.RecoveryRemainingSeconds >= 60f && director.RecoveryRemainingSeconds <= 90f,
+                    "Interior escape shares randomized escape recovery");
+            }
+            Ensure(highest - lowest > 25f && reliefTotal / 256f > 24f && reliefTotal / 256f < 26f,
+                "Seeded outcomes vary across the range around the intended average relief");
+            HuntDirector fixedDirector = new HuntDirector(99);
+            tuning.KillRecoveryMinimumSeconds = tuning.KillRecoveryMaximumSeconds = 60f;
+            tuning.KillThreatReliefMinimum = tuning.KillThreatReliefMaximum = 25f;
+            fixedDirector.Resolve(HuntResolution.HunterKilled, tuning);
+            Near(fixedDirector.RecoveryRemainingSeconds, 60f, "Equal recovery bounds give an exact duration");
+            Near(fixedDirector.ResolvedKillThreatRelief, 25f, "Equal relief bounds give exact relief");
+            tuning.KillRecoveryMaximumSeconds = 45f;
+            fixedDirector.Resolve(HuntResolution.HunterKilled, tuning);
+            Near(fixedDirector.RecoveryRemainingSeconds, 60f, "Reversed bounds collapse to configured minimum");
         }
 
         private static HuntTuning Tuning()
@@ -120,8 +175,8 @@ namespace EyesInTheDark
                 MinimumHazardTarget = 0.85f,
                 MaximumHazardTarget = 1.15f,
                 WarningSeconds = 6f,
-                KillRecoverySeconds = 90f,
-                EscapeRecoverySeconds = 180f,
+                KillRecoveryMinimumSeconds = 60f, KillRecoveryMaximumSeconds = 60f,
+                EscapeRecoveryMinimumSeconds = 90f, EscapeRecoveryMaximumSeconds = 90f,
                 FailedPlacementRecoverySeconds = 30f,
                 HunterDangerCost = 10f
             };
@@ -144,7 +199,8 @@ namespace EyesInTheDark
                 ActiveSeconds = 60f,
                 Threat = threat,
                 NightProgress = progress,
-                RemainingDangerBudget = budget
+                RemainingDangerBudget = budget,
+                RemainingNightSeconds = float.PositiveInfinity
             };
         }
 
@@ -220,14 +276,18 @@ namespace EyesInTheDark
             HuntFrame watcher = eligible;
             watcher.EncounterLaneBusy = true;
             watcher.PassiveStalkerOwnsLane = true;
-            for (int tick = 0; tick < 30 && !director.WantsEncounterLane; tick++)
+            watcher.ActiveSeconds = 1f;
+            for (int tick = 0; tick < 240 && !director.WantsEncounterLane; tick++)
             {
                 Ensure(director.Tick(watcher, tuning).Kind
                         == HuntDirectiveKind.None,
                     "Passive watcher defers placement while pressure accumulates");
             }
             Ensure(director.WantsEncounterLane,
-                "Ready pressure requests passive watcher handoff");
+                "Seventy-five-percent pressure requests passive watcher handoff");
+            Ensure(director.HazardPressure >= director.HazardTarget * 0.75f
+                    && director.HazardPressure < director.HazardTarget,
+                "Early watcher handoff occurs before warning pressure is ready");
             Ensure(director.State == DirectorState.Roaming,
                 "Passive watcher does not create an overlapping warning");
 
@@ -235,6 +295,64 @@ namespace EyesInTheDark
             Ensure(director.Tick(released, tuning).Kind
                     == HuntDirectiveKind.WarningCommitted,
                 "Released lane starts a fresh official warning");
+
+            HuntDirector cutoff = new HuntDirector(47);
+            HuntFrame nearDawn = eligible;
+            nearDawn.ActiveSeconds = 1f;
+            nearDawn.RemainingNightSeconds = 60f;
+            for (int tick = 0; tick < 240; tick++)
+            {
+                Ensure(cutoff.Tick(nearDawn, tuning).Kind
+                        != HuntDirectiveKind.WarningCommitted,
+                    "Sixty seconds remaining fails closed for a new warning");
+            }
+            Ensure(cutoff.State == DirectorState.Roaming,
+                "Near-dawn cutoff never enters warning state");
+
+            HuntTuning beyondCutoffTuning = tuning;
+            beyondCutoffTuning.BaseHazardPerMinute = 60f;
+            beyondCutoffTuning.ThreatHazardPerMinute = 0f;
+            beyondCutoffTuning.NightProgressHazardPerMinute = 0f;
+            HuntDirector beyondCutoff = new HuntDirector(53);
+            HuntFrame enoughNight = eligible;
+            enoughNight.ActiveSeconds = 1f;
+            enoughNight.RemainingNightSeconds = 60.1f;
+            HuntDirective beyondWarning = default(HuntDirective);
+            for (int tick = 0; tick < 3; tick++)
+            {
+                beyondWarning = beyondCutoff.Tick(enoughNight, beyondCutoffTuning);
+                if (beyondWarning.Kind == HuntDirectiveKind.WarningCommitted)
+                {
+                    break;
+                }
+            }
+            Ensure(beyondWarning.Kind == HuntDirectiveKind.WarningCommitted,
+                "More than sixty seconds remaining permits a new warning");
+            for (int tick = 0; tick < 5; tick++)
+            {
+                Ensure(beyondCutoff.Tick(enoughNight, beyondCutoffTuning).Kind
+                        != HuntDirectiveKind.RequestPlacement,
+                    "More-than-cutoff warning retains its full duration");
+            }
+            Ensure(beyondCutoff.Tick(enoughNight, beyondCutoffTuning).Kind
+                    == HuntDirectiveKind.RequestPlacement,
+                "More than sixty seconds remaining permits placement after warning");
+
+            HuntDirector crossing = new HuntDirector(59);
+            ReachWarning(crossing, eligible, tuning);
+            HuntFrame expired = eligible;
+            expired.RemainingNightSeconds = 59f;
+            Ensure(crossing.Tick(expired, tuning).Kind == HuntDirectiveKind.WarningCancelled,
+                "Warning crossing the actual-clock cutoff cancels instead of placing");
+            expired.RemainingNightSeconds = float.NaN;
+            Ensure(crossing.Tick(expired, tuning).Kind == HuntDirectiveKind.None,
+                "Unknown remaining time never admits a hunt");
+            crossing.ConfirmPlacement();
+            expired.IsValidWyrdNight = false;
+            expired.RemainingNightSeconds = 0f;
+            Ensure(crossing.Tick(expired, tuning).Kind == HuntDirectiveKind.None
+                    && crossing.State == DirectorState.ActiveHunt,
+                "Admission cutoff alone does not cancel a live fight");
         }
 
         private static void AssertBoundedPlacementFailures(

@@ -1,4 +1,4 @@
-Soul and Service - Summon Overhaul 3.8.9
+Soul and Service - Summon Overhaul 4.0.4
 ================================================
 
 Soul and Service makes hero summons responsive, close-following servants while
@@ -7,6 +7,30 @@ Soul Salvage spell as Soul Rend, giving it a focused necromantic role.
 
 Default behavior
 ----------------
+
+- Core -> Keep Vanilla Summons defaults to Off. Turn it On and restart the
+  game to keep ordinary spell summons under native gameplay rules. Raised and
+  claimed servants retain the overhaul. Persistent Servants still controls
+  ordinary save/load persistence independently and defaults to On. Ordinary
+  summons keep native Mana reservation, duration, rest dismissal, and learned-talent repairs; they
+  have no Soul Vigor costs, upkeep, commands, Soulforged ranks, or Empowerment.
+  Native summon capacity and managed servant capacity are separate, allowing a
+  larger combined host. Native talents can still count both groups. Existing
+  ordinary overflow is preserved and blocks new ordinary casts until space is
+  available. Mode changes do not refund old investments or retroactively charge
+  existing summons; freely adopted summons grant no base unbinding reward.
+  Soul Rend's native sacrifice can still dismiss an ordinary summon, without
+  adding the mod's rewards or healing. Blood Magic's managed-servant bridge
+  applies only to raised/claimed servants while this mode is enabled.
+
+- Servant Size Growth defaults to 100%. Set it to 0% under Host and Persistence
+  to keep original body sizes, or choose a value between them. It affects combined
+  Soulforged and Empowerment visual growth, including existing servants, without
+  reducing combat bonuses or resetting configuration.
+
+- Native pets such as the Questing Beast retain their own feeding, transformations,
+  following, and AI/movement timing, regardless of servant responsiveness settings.
+  They do not spend Soul Vigor or join the managed servant host.
 
 - Claimed and reanimated Restoring Order bandits no longer count as remaining
   enemies in the four Horns of the South camps, including restored servants.
@@ -80,8 +104,14 @@ Default behavior
   autonomous suggestion governed by the current behavior. Explicit Attack always
   wins. Once behavior control unlocks at Power 50, Guard grants +5% damage dealt
   and reduces damage taken by 5%.
+- Servants and their dependent creatures do not automatically fight NPCs who are
+  friendly or neutral to the player, and those NPCs do not target the host merely
+  because of a servant's faction. Friendly and neutral NPCs do not show Attack.
+  Initiate combat yourself; once the NPC becomes hostile to you, servants can
+  engage under their normal behavior and range rules. Commands do not change
+  NPC hostility or erase an existing fight.
 - At 10 Necromantic Power (65 Soul Vigor), hold the remappable Sprint action
-  and aim at a nearby hostile to show Attack; tap Interact to order every eligible
+  and aim at a nearby hostile NPC to show Attack; tap Interact to order every eligible
   owned summon onto that target. Targeting tolerates small gaps around the visible
   body and brief aim drift. Once given, the order remains authoritative until its
   target becomes invalid or another direct order replaces it; Recall always cancels it.
@@ -125,6 +155,11 @@ Default behavior
   within 30 m, raises them nearest-first until Summon Capacity or available Soul
   Vigor runs out, pays each corpse's current Power-scaled cost, and plays the
   summoning effect once at every corpse plus once around the hero.
+- With active servants in Bulwark, Enable Bulwark Advance on, and Target Command
+  Modifier set to Sprint, Sprint controls the host without making the hero sprint.
+  Entering this state ends an existing sprint and clears toggled sprint. Guard,
+  Hunt, an empty host, disabled Advance, or modifier None allow normal sprinting.
+  Native pets alone do not reserve Sprint.
 - Bulwark has two live stances. Holding the remappable Sprint action forms a predictive
   forward Advance wall 4.5 m ahead by default. Releasing Sprint normally
   moves the host immediately into a Close Guard across the sides and rear, leaving
@@ -193,14 +228,18 @@ Default behavior
   scripted ray spells retain their native behavior.
 - Persistent Servants is enabled by default and keeps ordinary summons plus each
   raised servant's source identity and progression through saving, loading, and
-  restarting. Ordinary summons stay
-  on the game's native save path. Raised copies are reconstructed from one
+  restarting, including with Keep Vanilla Summons enabled. Changes affect the
+  next save for existing ordinary summons too; turning it Off does not dismiss
+  them immediately. Turning it back On before saving preserves them normally.
+  Ordinary summons stay on the game's native save path with their remaining
+  duration and one Mana reservation. This does not restore summons already
+  missing from a save. Raised copies are reconstructed from one
   versioned save snapshot only after the main scene is ready, while their original
   corpses remain the sole native source of loot and scene state. Rest Host Behavior
-  defaults to Sustain: rest keeps the host but inflicts severe, lethal Health
+  applies to the managed host and defaults to Sustain: rest keeps that host but inflicts severe, lethal Health
   attrition based on host size, actual hours rested, and Necromantic Power. An
-  eight-hour rest at Power 0 removes 45% Health from one servant, plus 18% per
-  additional servant, capped at 90%; Power 100 removes the penalty. Dismiss
+  eight-hour rest at Power 0 removes 22.5% Health from one servant, plus 9% per
+  additional servant, capped at 45% under Grave Pact; Power 100 removes the penalty. Dismiss
   instead ends every servant's service safely on rest. Summon Capacity adds
   +1/+2/+3 to the native limit at Power 50/100/150; the configured flat bonus
   remains additional.
@@ -226,6 +265,9 @@ Default behavior
   shutdown, and other administrative cleanup discard the generated copy without
   synthesizing Worthy Sacrifice or Hold The Line.
 - Summon idle loops play at 60% volume; combat, hurt, and death sounds are untouched.
+- Audio -> Summon Chatter defaults to Reduced: one spoken summon line at a time,
+  at least 20 seconds apart across the whole host. Normal restores native chatter;
+  Off blocks new lines while allowing any current line to finish.
 - Soul Vigor is an uncapped, save-backed necromancy statistic. Necromantic
   Power follows Blood Magic Expansion's 0-200 mastery curve, reaching 100 at
   1,000 Soul Vigor and 200 at 5,000. Soul Vigor is an integer resource: spending
@@ -237,10 +279,19 @@ Default behavior
   10 Power through rank XVII at Power 200. Progress is measured against the
   servant's original maximum Health and banks behind locked ranks: rank I needs
   two original Health bars of damage, while rank XVII represents 54 total. Each
-  rank adds 1% damage and resistance plus 0.5% visible size. Earned ranks remain
+  rank adds 2 maximum Health and 2% damage by default, plus 0.5% visible size.
+  Servant Progression exposes independent Health and damage growth controls.
+  Rank resistance still divides incoming damage by 1 + 0.01 per rank: rank XVII
+  gives about 14.5% damage reduction. Health growth preserves current Health
+  percentage and does not increase the original-Health progression thresholds.
+  Earned ranks remain
   durable unless deliberately stripped by light Soul Rend. Aim at an otherwise
-  uncommanded servant to see `Name [V]` and `HP: 59% | Rank: 89%`; the last value
-  is progress toward the next unlocked rank. The diagnostic Soulforged override
+  uncommanded servant to see its name/rank, Health percentage, and rank progress
+  in the default Compact display. Servant Progression -> Servant Information
+  offers Detailed for current/maximum Health, rank progress, upkeep, rank damage
+  and damage reduction, and Empower; Off keeps only the name and rank.
+  Changes apply immediately without changing command or Soul Rend prompts.
+  The diagnostic Soulforged override
   previews any exact rank without changing saved progress.
 - Command control grows with Necromantic Power: Attack unlocks at Power 10
   (65 Soul Vigor), individual Hold and Follow at 20 (133), Hold All and Follow All
@@ -255,8 +306,8 @@ Default behavior
   order are ordinary Attack and cannot refresh the bonus. Misses do not consume
   an active first hit, and an order with no eligible servant does not consume the
   cooldown.
-- At Power 0/100/200, owned summons deal 0.75x/1.00x/1.25x damage and take
-  1.25x/1.00x/0.75x damage before behavior bonuses. Guard adds +5% damage and
+- At Power 0/100/200, owned summons deal 0.90x/1.00x/1.25x damage and take
+  1.10x/1.00x/0.75x damage before behavior bonuses. Guard adds +5% damage and
   5% mitigation, Bulwark adds 15% mitigation, and Hunt adds +10% damage plus
   +10% pursuit/combat movement. Normal summons receive the same benefits.
 - Guard evaluates candidates within 30 m but proactively engages them only inside
@@ -295,7 +346,7 @@ Default behavior
   one-copy loot-preserving simplified remains used by ordinary harvest; protected
   unique, presence, dialogue, merchant, and non-managed story bodies remain
   intact at `0 Soul Vigor` and cannot be bound.
-- Every summon costs Soul Vigor. Power-100
+- By default, every summon costs Soul Vigor. Power-100
   tier-one through tier-six summon spells cost 3/6/9/12/15/18; Power 0 doubles
   those costs and Power 200 halves them, rounded up, with smooth scaling between.
   Each spell shows its exact effective cost.
@@ -317,7 +368,11 @@ Default behavior
   result. Empower and rank removal use reliable high-priority per-servant Status
   lines, show `Base` below rank I, and omit zero-value resource segments. Corpse
   harvests and servant unbinding show their combined `+X Mana | +Y Soul Vigor`
-  return, or only the resource that actually changed. GFT has no separate
+  return, or only the resource that actually changed. Positive Vigor gains and
+  refunds include the current total, such as `+12 Soul Vigor (148 total)`, when
+  a compatible Deeds of Avalon integration is unavailable. With Deeds loaded,
+  these messages stay compact and the statistics panel provides the total.
+  GFT has no separate
   Mana-restoration event, so the combined line duplicates none.
   Successful summons and reanimations report the servant name and exact Vigor
   spent; unaffordable attempts show `Requires X Soul Vigor`.
@@ -362,12 +417,12 @@ Default behavior
 - Successful corpse harvests advance authoritative save-backed Meager, Worthy,
   Potent, and Prime counts. Deeds of Avalon can show one total or the default four
   Necrotic quality-icon rows. Old Souls Bound and binding-count data is not imported.
-- Before balance-profile scaling, raised servants begin at a randomized 40-60%
+- Before balance-profile scaling, raised servants begin at a randomized 60-80%
   health at Power 0; the range rises and narrows until Power 200 guarantees 100%.
 - Every active ordinary or reanimated servant shares lethal necromantic upkeep,
   scaled by the current balance-preset value.
-  At full Health, a three-servant host lasts about 3 minutes at Power 0,
-  20 minutes at Power 50, and 50 minutes at Power 90 before upkeep alone kills it.
+  At full Health, a three-servant host lasts about 6 minutes at Power 0,
+  40 minutes at Power 50, and 100 minutes at Power 90 before upkeep alone kills it.
   One servant receives half that drain and seven or more receive twice that
   drain, with intermediate host sizes scaling smoothly. Upkeep continues in
   combat, can deliver the killing blow without a floating-text warning, and ends
@@ -437,12 +492,13 @@ Default behavior
   The exact paid Vigor is recorded separately. Light Soul Rend can later sever
   Empowerment for a 75% refund before any Soulforged ranks or the servant itself
   can be removed.
-  One lower-biased 1.2x-1.5x roll still controls outgoing damage and
-  incoming-damage resistance. Visible Empower growth maps smoothly across a
+  New Empower rituals multiply outgoing damage by 1.30 and divide incoming
+  damage by 1.30 (about 23.1% damage reduction). Existing saved 1.2x-1.5x
+  Empower bonuses retain their exact values. Visible Empower growth maps across a
   1.05x-1.20x range; Soulforged adds 0.5% per rank and the combined body scale
   never exceeds 1.30x.
-  Reanimation VFX brightness scales by that exact combat roll, then by the
-  servant's Soulforged rank, capped at 20.0. The completion text reports the roll
+  Reanimation VFX brightness scales by that exact combat multiplier, then by the
+  servant's Soulforged rank, capped at 20.0. The completion text reports the multiplier
   and Vigor spent; movement and locomotion compensate
   for the larger stride, and active Empowerment cannot stack or reroll. After
   light Soul Rend severs it, the servant can undergo a new paid ritual. Heavy casting never
@@ -568,8 +624,8 @@ servant sustain, newly raised starting Health, and Soul Claim threshold. Progres
 milestones, capacity, damage scaling, corpse eligibility, persistence, commands,
 AI, safety rules, and investment refunds are unchanged.
 
-Grave Pact is the x1.00 baseline, with actual x1.25 Soul Vigor rewards and
-x1.00 upkeep. The visible preset values modify that baseline.
+Grave Pact is the x1.00 relative baseline, with actual x1.25 Soul Vigor rewards and
+x0.50 upkeep. The visible preset values modify that baseline.
 
                           Soul        Grave
 Relative modifier         Famine      Pact       Dominion
@@ -578,11 +634,11 @@ Active and rest upkeep    x1.20       x1.00      x0.80
 Raised starting Health    x0.85       x1.00      x1.15
 Soul Claim threshold      -5%         +0%        +5%
 
-Starting Health is capped at full Health. At Power 0, the ordinary 40-60% base
-roll becomes approximately 34-51% on Soul Famine, 40-60% on Grave Pact, and
-46-69% on Dominion. Claim adds the preset value to its Power-, hit-, and
+Starting Health is capped at full Health. At Power 0, the ordinary 60-80% base
+roll becomes approximately 51-68% on Soul Famine, 60-80% on Grave Pact, and
+69-92% on Dominion. Claim adds the preset value to its Power-, hit-, and
 quality-based threshold before the final 1-40% clamp. The reward and upkeep
-modifiers produce actual x1.00/x1.25/x1.50 rewards and x1.20/x1.00/x0.80
+modifiers produce actual x1.00/x1.25/x1.50 rewards and x0.60/x0.50/x0.40
 upkeep. Harvest rewards round to the nearest whole Vigor. Soul Vigor costs stay at x1.00,
 round up, and remain at least one.
 Greater-soul pools still lose one native portion per drain, and summon or servant
@@ -602,6 +658,8 @@ Config file: BepInEx/config/ks.tgfoa.soul-and-service.cfg
 
 FoA Mod Manager presents the everyday decisions first: Soul Rend, Host and
 Persistence, Commands and Targeting, Summon Behaviors, Following, and Collision.
+Servant Progression independently controls flat maximum Health and damage percent
+per Soulforged rank; these settings do not change when choosing a balance preset.
 Presentation sections for Reanimation VFX, the Soul Rend Hand Light, and Audio
 follow them. Advanced contains AI timing, spawn recovery, and the safe Invocations
 of Might repair. Diagnostics and Import Previous Settings remain the final tabs.
@@ -733,4 +791,8 @@ pass-through test DLL.
 
 Borrowed-hero encounters
 ------------------------
-During temporary preset-hero sequences such as Sarras Afterimages, this mod automatically uses native encounter rules. Your configured settings resume when your original character returns. Ordinary Sarras exploration keeps the mod active. With Grail Floating Text 2.7.0 or newer, a short explanation appears once.
+During temporary preset-hero sequences such as Sarras Afterimages, this mod automatically uses native encounter rules. All three Fire of the Mind Afterimages preserve your original servants while you control the borrowed character and restore them on return. Cairn's two forced-removal duels in Fists of Fury also preserve the host until the duel ends. This works independently of Persistent Servants and retains progression, investments, equipment, dependent creatures, and remaining duration state. Ordinary Sarras exploration keeps the mod active. With Grail Floating Text 2.7.0 or newer, a short explanation appears once.
+
+Saving stays paused until encounter restoration completes. If a recovery failure
+message appears, reload the previous save; do not continue that session with a
+partial host. Loading a save discards the old temporary encounter snapshot.

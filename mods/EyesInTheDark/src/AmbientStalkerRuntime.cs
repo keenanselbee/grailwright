@@ -93,6 +93,9 @@ namespace EyesInTheDark
 
         private readonly ManualLogSource _log;
         private readonly System.Random _random;
+        private readonly EncounterDepartureRuntime _departures;
+        private readonly AmbientStalkerEngagementRecovery _engagementRecovery =
+            new AmbientStalkerEngagementRecovery();
         private readonly Queue<AmbientStalkerRuntimeEvent> _events =
             new Queue<AmbientStalkerRuntimeEvent>();
 
@@ -124,6 +127,12 @@ namespace EyesInTheDark
         private bool _wasSeen;
         private bool _provocationThreatApplied;
         private bool _huntHandoffRequested;
+        private bool _intimidationDecided;
+        private double _intimidationDisposition;
+        private float _intimidationChance = 50f;
+        private float _currentThreat;
+        private bool _dawn;
+        private float _disengagedSeconds;
         private int _combatReassertions;
         private int _fleeCount;
         private AmbientMovementMode _movementMode;
@@ -140,7 +149,67 @@ namespace EyesInTheDark
 
         public bool IsPassive
         {
-            get { return _active && !_hostile; }
+            get { return _active && !_hostile && _npc != null
+                && !_npc.HasBeenDiscarded && _npc.IsAlive && !_npc.IsDying; }
+        }
+
+        internal bool WantsToLeadHunt(float threat)
+        {
+            return IsPassive && !_dawn && !_huntHandoffRequested
+                && threat >= _aggressionThreshold;
+        }
+
+        internal bool IsActivelyWatching { get { return IsPassive && !_dawn; } }
+
+        internal string DescribeObservation(Hero hero)
+        {
+            if (!IsBusy) return "none";
+            Camera camera = TryGetHeroCamera(hero);
+            return "profile=" + (_profile == null ? "pending" : _profile.Id)
+                + "; mode=" + _movementMode
+                + "; distance=" + DistanceToHero(hero).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
+                + "m; inCamera=" + (camera != null && IsLocationVisible(_location, camera, 0f))
+                + "; everInCamera=" + _wasSeen
+                + "; aggression=" + _aggressionThreshold.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        internal string TemplateGuid { get { return _profile == null ? null : _profile.TemplateGuid; } }
+
+        internal bool TryGetHuntCandidate(out Location location, out NpcElement npc)
+        {
+            location = _location;
+            npc = _npc;
+            return IsPassive && !_dawn && !_huntHandoffRequested
+                && location != null && !location.HasBeenDiscarded;
+        }
+
+        internal bool PrepareHuntTransfer(Location expected, Hero hero)
+        {
+            if (!IsPassive || _dawn || _huntHandoffRequested || expected != _location
+                || hero == null || hero.HasBeenDiscarded || !hero.IsAlive
+                || _npc.NpcAI == null || !_npc.NpcAI.Working || _npc.NpcAI.InCombat
+                || _npc.IsSummonOrAlly || !_npc.IsHostileToHero()) return false;
+            // Retain ownership until the receiving runtime confirms native combat.
+            // If activation fails, this remains an ordinary hostile watcher.
+            _hostile = true;
+            _movementMode = AmbientMovementMode.Hostile;
+            DisposeDamageListener();
+            ReleaseOwnedMovement();
+            ReleasePassiveGuards();
+            return true;
+        }
+
+        internal void CompleteHuntTransfer(Location expected)
+        {
+            if (!_active || expected != _location || !_hostile)
+                throw new InvalidOperationException("Watcher transfer identity changed.");
+            _events.Clear();
+            ClearReferences(); // No discard, departure tracking or second owner.
+        }
+
+        internal void SetIntimidationChance(float chance)
+        {
+            _intimidationChance = chance;
         }
 
         public bool IsHostile
@@ -191,10 +260,20 @@ namespace EyesInTheDark
 
         public AmbientStalkerRuntime(
             ManualLogSource log,
-            int seed)
+            int seed,
+            EncounterDepartureRuntime departures)
         {
             _log = log;
             _random = new System.Random(seed);
+            _departures = departures;
+        }
+
+        public void RetireAtDawn()
+        {
+            _dawn = true;
+            RequestHuntHandoff();
+            if (_initializing || IsHostile)
+                ReleaseReferences(false);
         }
 
         public bool TryStart(
@@ -284,6 +363,7 @@ namespace EyesInTheDark
 
                 TransientEncounterRuntime.Mark(_location);
                 _aggressionThreshold = selection.AggressionThreshold;
+                _intimidationDisposition = _random.NextDouble();
                 _initializing = true;
                 _initializationSeconds = 0f;
                 _approachStartDistance = verifiedDistance;
@@ -382,6 +462,11 @@ namespace EyesInTheDark
             }
             if (_hostile)
             {
+                if (_dawn)
+                {
+                    ReleaseReferences(false);
+                    return;
+                }
                 AdvanceHostile(
                     delta,
                     hero,
@@ -389,7 +474,7 @@ namespace EyesInTheDark
                 return;
             }
 
-            if (AmbientStalkerPolicy.ShouldEscalateFromClosePursuit(
+            if (!_dawn && AmbientStalkerPolicy.ShouldEscalateFromClosePursuit(
                 _movementMode,
                 distance))
             {
@@ -400,18 +485,9 @@ namespace EyesInTheDark
                 return;
             }
 
-            if (AmbientStalkerPolicy.ShouldEscalate(
-                threat,
-                _aggressionThreshold,
-                false,
-                _hostile))
-            {
-                Escalate(
-                    hero,
-                    "hidden threat threshold reached",
-                    AmbientStalkerEscalationCause.HiddenThreat);
-                return;
-            }
+            // Threat escalation is admitted by the official director, which owns
+            // the budget, group limits and transfer of this exact actor.
+            _currentThreat = threat;
 
             Camera camera = TryGetHeroCamera(hero);
             if (camera == null)
@@ -465,7 +541,8 @@ namespace EyesInTheDark
                 && _offscreenSeconds >= offCameraRequired;
             bool lifetimeExpired = _lifetimeSeconds
                 >= _maximumLifetimeSeconds;
-            if (AmbientStalkerPolicy.CanPassivelyDespawn(
+            if ((_huntHandoffRequested || lifetimeExpired)
+                && AmbientStalkerPolicy.CanPassivelyDespawn(
                 _hostile,
                 onScreen,
                 _offscreenSeconds,
@@ -473,12 +550,13 @@ namespace EyesInTheDark
                 distance,
                 minimumDistance,
                 _wasSeen,
-                lifetimeExpired || _huntHandoffRequested))
+                lifetimeExpired || _huntHandoffRequested)
+                && EncounterDepartureRuntime.CanDepart(_location, hero, minimumDistance))
             {
                 QueueEvent(
                     AmbientStalkerRuntimeEventKind.PassiveDespawned,
                     _huntHandoffRequested
-                        ? "passive stalker yielded off-camera to a ready hunt"
+                        ? "passive stalker completed its committed retreat off-camera"
                         : witnessedDeparture
                         ? "passive stalker left continuously outside the camera"
                         : "unseen passive stalker lifetime elapsed off-camera",
@@ -799,9 +877,18 @@ namespace EyesInTheDark
             AmbientMovementMode desired =
                 AmbientStalkerPolicy.NextPassiveMovementMode(
                     _movementMode,
-                    pursued,
+                pursued,
                     fleeComplete,
-                    observeElapsed);
+                observeElapsed);
+            if (pursued && !_intimidationDecided && !_huntHandoffRequested && !_dawn)
+            {
+                _intimidationDecided = true;
+                if (AmbientStalkerPolicy.IntimidationSucceeds(
+                    _currentThreat, _intimidationChance, _intimidationDisposition))
+                    _huntHandoffRequested = true;
+                _log.LogInfo("Watcher intimidation decided once: departing="
+                    + _huntHandoffRequested + "; threat=" + _currentThreat.ToString("0.0"));
+            }
             if (_huntHandoffRequested)
             {
                 desired = AmbientMovementMode.Flee;
@@ -847,7 +934,7 @@ namespace EyesInTheDark
                 QueueEvent(
                     AmbientStalkerRuntimeEventKind.Fled,
                     (_huntHandoffRequested
-                        ? "the passive stalker is retreating for an official hunt; flee "
+                        ? "the passive stalker is committed to leaving; flee "
                         : "the Hero deliberately closed on the passive stalker; flee ")
                     + _fleeCount,
                     distance);
@@ -876,6 +963,7 @@ namespace EyesInTheDark
             ReleaseOwnedMovement();
             ReleasePassiveGuards();
             bool acquired = TryEnterCombat(hero);
+            _engagementRecovery.Advance(0f, acquired, false);
             QueueEvent(
                 AmbientStalkerRuntimeEventKind.Escalated,
                 cause
@@ -893,7 +981,33 @@ namespace EyesInTheDark
             Hero hero,
             float distance)
         {
-            if (!HasExactHeroTarget(hero)
+            bool hasCombatEngagement = _npc.NpcAI != null
+                && _npc.NpcAI.InCombat && _npc.GetCurrentTarget() != null;
+            if (_engagementRecovery.Advance(
+                delta,
+                hasCombatEngagement,
+                EncounterDepartureRuntime.CanDepart(_location, hero, 25f)))
+            {
+                QueueEvent(AmbientStalkerRuntimeEventKind.LostTarget,
+                    "stalker failed to engage for 30 active seconds; safely retiring after 10 seconds distant, disengaged and off-camera",
+                    distance);
+                // The recovery already observed the full safe-departure window.
+                // Tracking retains ownership if native cleanup fails.
+                Location failedStalker = _location;
+                ReleaseReferences(false);
+                _departures.TryCompleteSafeDeparture(failedStalker, hero);
+                return;
+            }
+            _disengagedSeconds = EncounterDepartureRuntime.CanDepart(_location, hero, 80f)
+                ? _disengagedSeconds + delta : 0f;
+            if (_disengagedSeconds >= 10f)
+            {
+                QueueEvent(AmbientStalkerRuntimeEventKind.LostTarget,
+                    "hostile stalker escaped: distant, disengaged and off-camera", distance);
+                ReleaseReferences(false);
+                return;
+            }
+            if (distance < 80f && !HasExactHeroTarget(hero)
                 && !SummonOwnership.IsHeroOwned(_npc.GetCurrentTarget() as NpcElement, hero)
                 && _combatReassertions
                     < MaximumCombatReassertions)
@@ -902,15 +1016,15 @@ namespace EyesInTheDark
                 if (_combatReassertionRemainingSeconds <= 0f)
                 {
                     _combatReassertions++;
-                    TryEnterCombat(hero);
+                    bool acquired = TryEnterCombat(hero);
+                    _engagementRecovery.Advance(0f, acquired, false);
                     _combatReassertionRemainingSeconds =
                         CombatReassertionSeconds;
                 }
             }
 
-            // Hostile stalkers remain owned until death, native discard,
-            // dawn, loading, or a scene transition. Distance alone must
-            // never make a hostile actor disappear or free another lane.
+            // Distance alone never releases ownership. Departure also checks
+            // combat, camera visibility and every owned descendant.
         }
 
         private bool TryEnterCombat(Hero hero)
@@ -1284,6 +1398,12 @@ namespace EyesInTheDark
             {
                 CleanupLiveLocation();
             }
+            else
+            {
+                _departures.Track(_location);
+                ReleaseOwnedMovement();
+                ReleasePassiveGuards();
+            }
             ClearReferences();
         }
 
@@ -1374,6 +1494,12 @@ namespace EyesInTheDark
             _offscreenSeconds = 0f;
             _lifetimeSeconds = 0f;
             _huntHandoffRequested = false;
+            _intimidationDecided = false;
+            _intimidationDisposition = 0d;
+            _currentThreat = 0f;
+            _dawn = false;
+            _disengagedSeconds = 0f;
+            _engagementRecovery.Reset();
             _maximumLifetimeSeconds = 0f;
             _movementSeconds = 0f;
             _observeSeconds = 0f;

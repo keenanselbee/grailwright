@@ -37,7 +37,8 @@ namespace SoulAndService
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
             NpcHeroSummon root;
             if (plugin == null || !plugin.IsEnabled || __instance == null
-                || !TryGetRoot(__instance.Owner as NpcElement, false, out root))
+                || !TryGetRoot(__instance.Owner as NpcElement, false, out root)
+                || !ServantScopeRuntime.IsManagedSummon(root))
             {
                 return true;
             }
@@ -80,7 +81,8 @@ namespace SoulAndService
 
         internal static void OnRootInitialized(NpcHeroSummon summon)
         {
-            if (IsRegisteredServant(summon, Hero.Current) && summon.ParentModel != null)
+            if (IsRegisteredServant(summon, Hero.Current) && summon.ParentModel != null
+                && ServantScopeRuntime.IsManagedSummon(summon))
             {
                 ModelExtensions.ListenTo(summon.ParentModel, IAlive.Events.BeforeDeath,
                     () => EndDescendants(summon), summon);
@@ -89,7 +91,7 @@ namespace SoulAndService
 
         private static void BeforeRootDiscarded(NpcHeroSummon __instance, bool fromDomainDrop)
         {
-            if (!fromDomainDrop)
+            if (!fromDomainDrop && ServantScopeRuntime.IsManagedSummon(__instance))
             {
                 EndDescendants(__instance);
             }
@@ -163,7 +165,8 @@ namespace SoulAndService
             int slots = 0;
             foreach (NpcHeroSummon summon in World.All<NpcHeroSummon>())
             {
-                if (IsRegisteredServant(summon, hero))
+                if (IsRegisteredServant(summon, hero)
+                    && ServantScopeRuntime.IsManagedSummon(summon))
                 {
                     slots += GetSlotCost(summon);
                 }

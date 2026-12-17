@@ -28,6 +28,7 @@ namespace EyesInTheDark
         public string MoonSurfaceColor;
         public float MoonSurfaceTintStrength;
         public float MoonSurfaceIntensity;
+        public float MaximumThreatMoonSurfaceIntensityMultiplier;
         public bool TintMoonCorona;
         public string MoonCoronaColor;
         public float MoonCoronaIntensity;
@@ -40,11 +41,24 @@ namespace EyesInTheDark
         public string ProtectionBubbleColor;
         public float ProtectionBubbleIntensity;
         public float ProtectionBubbleBorderIntensity;
+        public bool TintSettlementBorders;
+        public string SettlementBorderColor;
+        public float SettlementBorderIntensity;
         public float TransitionSeconds;
     }
 
     internal static class WyrdVisualMath
     {
+        public static float WorldLowThreatBrightness(
+            WyrdnessPalette palette,
+            float configured)
+        {
+            float brightness = Mathf.Max(0f, configured);
+            return palette == WyrdnessPalette.Purple
+                ? brightness * 1.5f
+                : brightness;
+        }
+
         public static float ThreatScale(
             float threat,
             float minimum,
@@ -267,6 +281,7 @@ namespace EyesInTheDark
         private const string DefaultMoonlightColor = "#3F007F";
         private const string DefaultNightSkyAmbientColor = "#7133AF";
         private const string DefaultProtectionBubbleColor = "#B050FF";
+        private const string DefaultSettlementBorderColor = "#B050FF";
         private const float EnvironmentRefreshIntervalSeconds = 0.25f;
 
         private static readonly int SkyTintId =
@@ -279,6 +294,7 @@ namespace EyesInTheDark
         private static WyrdVisualRuntime _instance;
 
         private readonly ManualLogSource _log;
+        private readonly SettlementBorderRuntime _settlementBorders;
         private readonly Action<string> _diagnosticFailure;
         private readonly Dictionary<int, DayNightState> _dayNightStates =
             new Dictionary<int, DayNightState>();
@@ -336,6 +352,7 @@ namespace EyesInTheDark
             _log = log;
             _diagnosticFailure = diagnosticFailure;
             ResolveAccessors();
+            _settlementBorders = new SettlementBorderRuntime(log);
             _instance = this;
         }
 
@@ -366,6 +383,7 @@ namespace EyesInTheDark
             }
 
             RefreshProtectionBubbles();
+            RefreshSettlementBorders();
             foreach (DayNightState state in _dayNightStates.Values)
             {
                 if (state.Component != null)
@@ -436,6 +454,7 @@ namespace EyesInTheDark
                 postfix: new HarmonyMethod(
                     typeof(WyrdVisualRuntime),
                     nameof(WyrdnightSphereRepellerOnInitializePostfix)));
+            _settlementBorders.Patch(harmony);
         }
 
         public void Update(
@@ -531,6 +550,7 @@ namespace EyesInTheDark
             _active = _visualBlend > 0.00001f;
 
             RefreshProtectionBubbles();
+            RefreshSettlementBorders();
             if (!_active)
             {
                 RestoreDayNightSystems();
@@ -651,6 +671,7 @@ namespace EyesInTheDark
             _transitioning = false;
             _visualBlend = 0f;
             _loadThreatTransitionActive = false;
+            _settlementBorders.Release();
             RestoreDayNightSystems();
             RestoreProtectionBubbles();
             _dayNightStates.Clear();
@@ -838,7 +859,14 @@ namespace EyesInTheDark
             fullSurface = WyrdVisualMath.ScaleRgbLinear(
                 fullSurface,
                 Mathf.Clamp(_settings.MoonSurfaceIntensity, 0f, 8f)
-                    * scale);
+                    * scale
+                    * WyrdVisualMath.ThreatScale(
+                        _threat,
+                        1f,
+                        Mathf.Clamp(
+                            _settings.MaximumThreatMoonSurfaceIntensityMultiplier,
+                            0f,
+                            8f)));
             Color desiredSurface = Color.Lerp(
                 state.OriginalSurface,
                 fullSurface,
@@ -1040,6 +1068,19 @@ namespace EyesInTheDark
                 : WyrdVisualMath.ScaleSaturation(
                     ReadColor(configured, fallback, settingName),
                     _settings.PurpleWyrdnessSaturation);
+        }
+
+        private void RefreshSettlementBorders()
+        {
+            Color color = WyrdVisualMath.ScaleSaturation(
+                ReadColor(_settings.SettlementBorderColor,
+                    DefaultSettlementBorderColor, "SettlementBorderColor"),
+                _settings.PurpleWyrdnessSaturation);
+            _settlementBorders.Update(
+                _active && _settings.TintSettlementBorders
+                    && _settings.Palette == WyrdnessPalette.Purple,
+                color,
+                _settings.SettlementBorderIntensity);
         }
 
         private void RegisterProtectionBubble(object repeller)

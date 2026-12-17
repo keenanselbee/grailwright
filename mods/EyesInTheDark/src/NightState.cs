@@ -68,6 +68,30 @@ namespace EyesInTheDark
         public const float NightStartFraction = 0.92f;
         public const float NightEndFraction = 0.23f;
 
+        public static bool CanShowBoundary(
+            NightObservation observation,
+            bool protectionKnown,
+            bool insideRepeller)
+        {
+            // Visual-only authority: optional sight mods can override the Hero's
+            // night getter and events independently of the weather clock.
+            return observation.HasPlayableHero
+                && observation.HeroAlive
+                && !observation.AtTitleScreen
+                && !observation.IsLoading
+                && !observation.IsTransitioning
+                && !observation.IsTraveling
+                && observation.SceneKnown
+                && observation.SceneInitialized
+                && observation.IsOutdoor
+                && observation.AllowsWyrdNight
+                && !observation.IsPrologue
+                && observation.HasWorldTime
+                && observation.GameSaysNight
+                && protectionKnown
+                && !insideRepeller;
+        }
+
         public static NightStateDecision Evaluate(NightObservation observation)
         {
             if (!observation.HasPlayableHero)

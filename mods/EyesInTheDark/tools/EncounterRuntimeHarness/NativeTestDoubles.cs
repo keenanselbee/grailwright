@@ -62,6 +62,61 @@ namespace UnityEngine
             parts[typeof(T)] = value;
         }
     }
+
+    public struct Bounds
+    {
+        public bool Visible;
+    }
+
+    public class Renderer
+    {
+        public Bounds bounds;
+    }
+
+    public class Transform
+    {
+        public Renderer[] Renderers { get; set; } = new Renderer[0];
+
+        public T[] GetComponentsInChildren<T>()
+            where T : class
+        {
+            if (typeof(T) != typeof(Renderer))
+                return new T[0];
+            T[] result = new T[Renderers.Length];
+            for (int index = 0; index < Renderers.Length; index++)
+                result[index] = Renderers[index] as T;
+            return result;
+        }
+    }
+
+    public class GameObject
+    {
+        public Transform transform { get; } = new Transform();
+    }
+
+    public class Camera
+    {
+        public bool SeesRenderers { get; set; }
+    }
+
+    public struct Plane
+    {
+        internal Camera Camera;
+    }
+
+    public static class GeometryUtility
+    {
+        public static Plane[] CalculateFrustumPlanes(Camera camera)
+        {
+            return new[] { new Plane { Camera = camera } };
+        }
+
+        public static bool TestPlanesAABB(Plane[] planes, Bounds bounds)
+        {
+            return planes != null && planes.Length > 0 && planes[0].Camera != null
+                && planes[0].Camera.SeesRenderers && bounds.Visible;
+        }
+    }
 }
 
 namespace BepInEx.Logging
@@ -106,6 +161,7 @@ namespace Awaken.TG.MVC
 {
     public class Model
     {
+        public static readonly List<string> DiscardedIds = new List<string>();
         public string ID { get; set; }
         public bool MarkedNotSaved { get; set; }
         public bool HasBeenDiscarded { get; set; }
@@ -142,7 +198,13 @@ namespace Awaken.TG.MVC
             DiscardAttempts++;
             if (ThrowOnDiscard)
                 throw new InvalidOperationException(DiscardFailureMessage);
+            DiscardedIds.Add(ID);
             HasBeenDiscarded = true;
+        }
+
+        public static void ClearDiscardHistory()
+        {
+            DiscardedIds.Clear();
         }
     }
 
@@ -193,6 +255,7 @@ namespace Awaken.TG.Main.Locations
         public Vector3 Coords { get; set; }
         public Template Template { get; set; }
         public Component Spec { get; set; }
+        public GameObject MainView { get; set; }
 
         public T TryGetElement<T>()
             where T : class
@@ -245,13 +308,19 @@ namespace Awaken.TG.Main.Heroes
     using Awaken.TG.MVC;
     using UnityEngine;
 
-    public class Hero : Model
+    public class VHeroController
+    {
+        public Camera MainCamera { get; set; }
+    }
+
+    public class Hero : Model, Awaken.TG.Main.Character.ICharacter
     {
         public static Hero Current { get; set; }
         public bool MainViewInitialized { get; set; } = true;
         public bool IsAlive { get; set; } = true;
         public bool IsDying { get; set; }
         public Vector3 Coords { get; set; }
+        public VHeroController VHeroController { get; set; }
     }
 }
 
@@ -292,7 +361,7 @@ namespace Awaken.TG.Main.Fights.NPCs
 
         public ICharacter GetCurrentTarget()
         {
-            return NpcAI.Target;
+            return NpcAI == null ? null : NpcAI.Target;
         }
 
         public T TryGetElement<T>()
@@ -599,6 +668,16 @@ namespace SoulAndService
         public void LogWarning(string x)
         {
             Warnings++;
+        }
+    }
+
+    // Encounters run outside the native serialization scope. The save
+    // harness tests the real exclusion policy during serialization.
+    internal static class OrdinarySummonSaveRuntime
+    {
+        internal static bool ShouldExclude(Awaken.TG.Main.Locations.Location location)
+        {
+            return false;
         }
     }
 

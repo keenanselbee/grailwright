@@ -33,6 +33,7 @@ using Awaken.TG.Main.Heroes;
 using Awaken.TG.Main.Heroes.Combat;
 using Awaken.TG.Main.Heroes.Development.Talents;
 using Awaken.TG.Main.Heroes.Interactions;
+using Awaken.TG.Main.Heroes.MovementSystems;
 using Awaken.TG.Main.Heroes.Resting;
 using Awaken.TG.Main.Heroes.Stats;
 using Awaken.TG.Main.Heroes.Stats.Tweaks;
@@ -43,6 +44,10 @@ using Awaken.TG.Main.Locations.Actions;
 using Awaken.TG.Main.Locations.Attachments.Elements;
 using Awaken.TG.Main.Locations.Setup;
 using Awaken.TG.Main.Locations.Views;
+using Awaken.TG.Main.Saving;
+using Awaken.TG.MVC.Domains;
+using Awaken.TG.MVC.Serialization;
+using Awaken.Utility.Collections;
 using Awaken.TG.Main.Utility;
 using Awaken.TG.Main.VisualGraphUtils;
 using FMODUnity;
@@ -827,10 +832,23 @@ namespace SoulAndService
             AccessTools.Field(typeof(NpcAlly), "_movementPrevented");
         private static readonly MethodInfo LostKnightActivateCombatMethod =
             RequireMethod(typeof(LostKnight), "ActivateCombat");
+        private static readonly Action<HumanoidMovementBase, bool> TrackHeroSprintingState =
+            (Action<HumanoidMovementBase, bool>)Delegate.CreateDelegate(
+                typeof(Action<HumanoidMovementBase, bool>),
+                RequireMethod(typeof(HumanoidMovementBase), "TrackSprintingState"));
 
         internal static void Patch(Harmony harmony)
         {
             EyesEncounterCompatibility.Patch(harmony);
+            ServantHostilityRuntime.Patch(harmony);
+            harmony.Patch(
+                RequireMethod(
+                    typeof(HumanoidMovementBase),
+                    "ResolveSprintingState",
+                    new[] { typeof(float), typeof(Vector2) }),
+                prefix: new HarmonyMethod(
+                    typeof(SummonRuntime),
+                    nameof(BeforeResolveHeroSprintingState)));
             harmony.Patch(
                 RequireMethod(typeof(SummonUtils), "InitializeSummon"),
                 postfix: new HarmonyMethod(typeof(SummonRuntime), nameof(AfterNativeSummonCreated)));
@@ -917,7 +935,7 @@ namespace SoulAndService
                     typeof(SummonRuntime),
                     nameof(BeforeLimitedLocationLimitChanged)));
             harmony.Patch(
-                RequireMethod(typeof(NpcHeroSummon), "ToggleWalkThroughColliders"),
+                RequireMethod(typeof(NpcController), "ToggleWalkThroughColliders"),
                 postfix: new HarmonyMethod(
                     typeof(SummonRuntime),
                     nameof(AfterToggleWalkThroughColliders)));
@@ -972,6 +990,11 @@ namespace SoulAndService
                 postfix: new HarmonyMethod(
                     typeof(SummonRuntime),
                     nameof(AfterApplyDamageModifiers)));
+            harmony.Patch(
+                RequireMethod(typeof(SaveSystem), "Serialize",
+                    new[] { typeof(StructList<Model>), typeof(Domain), typeof(IARStream) }),
+                prefix: new HarmonyMethod(typeof(SummonRuntime), nameof(BeforeRankHealthSave)),
+                finalizer: new HarmonyMethod(typeof(SummonRuntime), nameof(FinalizeRankHealthSave)));
 
             harmony.Patch(
                 RequireMethod(
@@ -1110,6 +1133,7 @@ namespace SoulAndService
 
         internal static void Shutdown()
         {
+            SoulforgedRuntime.ClearHealthBonuses();
             ClearCommandOverride();
             ClearRecentAttackCommandTarget();
             RestoreAllCollisionPairs();
@@ -1293,10 +1317,17 @@ namespace SoulAndService
                 return 1.0f;
             }
             string summonId = ((Model)summon).ID;
-            return Mathf.Min(
+            float fullSize = Mathf.Min(
                 1.30f,
                 SoulforgedRuntime.GetVisualSizeMultiplier(summonId)
                     * GetEmpowermentSizeMultiplier(summon));
+            SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
+            float growthPercent = plugin == null
+                || plugin.ServantSizeGrowthPercent == null
+                    ? 100.0f
+                    : plugin.ServantSizeGrowthPercent.Value;
+            return 1.0f + ((fullSize - 1.0f)
+                * Mathf.Clamp01(growthPercent / 100.0f));
         }
 
         internal static bool TryRemoveEmpowerment(NpcHeroSummon summon)
@@ -1462,6 +1493,19 @@ namespace SoulAndService
                     npc.Health.DecreaseBy(drain);
                 }
             }
+        }
+
+        internal static float GetPersonalUpkeepPercentPerMinute(NpcHeroSummon summon)
+        {
+            if (!ServantScopeRuntime.IsManagedSummon(summon))
+            {
+                return 0.0f;
+            }
+            int count = GetFormationHost(Hero.Current).Length;
+            float power = SoulProgressionRuntime.GetNecromanticPower();
+            return SoulSalvageRuntime.IsReanimatedMiniboss(summon)
+                ? GetMinibossUpkeepPercentPerMinute(count, power)
+                : GetUpkeepPercentPerMinute(count, power);
         }
 
         internal static float GetUpkeepPercentPerMinute(
@@ -1869,12 +1913,12 @@ namespace SoulAndService
             EmpowermentState state)
         {
             if (controller == null
-                || controller.AlivePrefab == null
+                || NpcVisualRoot.GetAlivePrefab(controller) == null
                 || state == null)
             {
                 return;
             }
-            Transform visualMarker = controller.AlivePrefab.transform;
+            Transform visualMarker = NpcVisualRoot.GetAlivePrefab(controller).transform;
             if (!ReferenceEquals(state.VisualMarker, visualMarker))
             {
                 RestoreEmpowermentVisual(state);
@@ -1947,11 +1991,11 @@ namespace SoulAndService
 
         private static Transform GetEmpowermentVisualRoot(NpcController controller)
         {
-            if (controller == null || controller.AlivePrefab == null)
+            if (controller == null || NpcVisualRoot.GetAlivePrefab(controller) == null)
             {
                 return null;
             }
-            Transform visualRoot = controller.AlivePrefab.transform;
+            Transform visualRoot = NpcVisualRoot.GetAlivePrefab(controller).transform;
             if (!ReferenceEquals(visualRoot, controller.transform)
                 && IsSafeEmpowermentVisualRoot(controller, visualRoot))
             {
@@ -2133,9 +2177,9 @@ namespace SoulAndService
                     ? null
                     : controller.transform)
                 + "; alive=" + GetTransformPath(controller == null
-                    || controller.AlivePrefab == null
+                    || NpcVisualRoot.GetAlivePrefab(controller) == null
                         ? null
-                        : controller.AlivePrefab.transform)
+                        : NpcVisualRoot.GetAlivePrefab(controller).transform)
                 + "; animator=" + GetTransformPath(controller == null
                     || controller.Animator == null
                         ? null
@@ -2341,40 +2385,46 @@ namespace SoulAndService
         }
 
         private static IEnumerable<CodeInstruction> TranspileSpawnRecovery(
-            IEnumerable<CodeInstruction> instructions)
-        {
-            return ReplaceFloatLiteral(
-                instructions,
-                1.5f,
-                AccessTools.Method(typeof(SummonRuntime), nameof(GetSpawnRecoverySeconds)),
-                "NpcHeroSummon.PreventMovement duration");
-        }
-
-        private static IEnumerable<CodeInstruction> ReplaceFloatLiteral(
             IEnumerable<CodeInstruction> instructions,
-            float expected,
-            MethodInfo replacement,
-            string label)
+            MethodBase __originalMethod)
         {
-            List<CodeInstruction> result = instructions.ToList();
-            int replaced = 0;
-            for (int index = 0; index < result.Count; index++)
+            // The async state machine retains the actual summon. Pass it through
+            // so native pets keep their own movement recovery timing.
+            FieldInfo owner = __originalMethod.DeclaringType
+                .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                .SingleOrDefault(field => field.FieldType == typeof(NpcHeroSummon));
+            if (owner == null)
             {
-                CodeInstruction instruction = result[index];
+                throw new MissingFieldException(
+                    "NpcHeroSummon.PreventMovement state machine has no summon owner.");
+            }
+            MethodInfo replacement = AccessTools.Method(
+                typeof(SummonRuntime), nameof(GetSpawnRecoverySeconds));
+            List<CodeInstruction> result = new List<CodeInstruction>();
+            int replaced = 0;
+            foreach (CodeInstruction instruction in instructions)
+            {
                 if (instruction.opcode == OpCodes.Ldc_R4
                     && instruction.operand is float
-                    && Math.Abs((float)instruction.operand - expected) < 0.0001f)
+                    && Math.Abs((float)instruction.operand - 1.5f) < 0.0001f)
                 {
-                    result[index] = new CodeInstruction(OpCodes.Call, replacement)
+                    result.Add(new CodeInstruction(OpCodes.Ldarg_0)
                         .MoveLabelsFrom(instruction)
-                        .MoveBlocksFrom(instruction);
+                        .MoveBlocksFrom(instruction));
+                    result.Add(new CodeInstruction(OpCodes.Ldfld, owner));
+                    result.Add(new CodeInstruction(OpCodes.Call, replacement));
                     replaced++;
+                }
+                else
+                {
+                    result.Add(instruction);
                 }
             }
             if (replaced != 1)
             {
                 throw new InvalidOperationException(
-                    "Expected one " + label + " literal but found " + replaced + ".");
+                    "Expected one NpcHeroSummon.PreventMovement duration literal but found "
+                    + replaced + ".");
             }
             return result;
         }
@@ -2385,7 +2435,9 @@ namespace SoulAndService
             NpcHeroSummon summon = ally as NpcHeroSummon;
             if (plugin == null
                 || !plugin.IsEnabled
-                || summon == null)
+                || summon == null
+                || summon is NpcHeroPetAlly
+                || !ServantScopeRuntime.IsManagedSummon(summon))
             {
                 return 2.5f;
             }
@@ -2414,10 +2466,12 @@ namespace SoulAndService
                     + normalizedJitter * AiDecisionIntervalJitterFraction);
         }
 
-        private static float GetSpawnRecoverySeconds()
+        private static float GetSpawnRecoverySeconds(NpcHeroSummon summon)
         {
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
             return plugin != null && plugin.IsEnabled
+                && summon != null && !(summon is NpcHeroPetAlly)
+                && ServantScopeRuntime.IsManagedSummon(summon)
                 ? plugin.SpawnRecoverySeconds.Value
                 : 1.5f;
         }
@@ -2624,6 +2678,12 @@ namespace SoulAndService
 
         private static bool BeforeStayCloseToAlly(NpcAlly __instance)
         {
+            if (ServantScopeRuntime.IsVanillaSummon(__instance as NpcHeroSummon))
+                return true;
+            if (__instance is NpcHeroPetAlly)
+            {
+                return true;
+            }
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
             NpcHeroSummon summon = __instance as NpcHeroSummon;
             Patrol patrol = PatrolField.GetValue(__instance) as Patrol;
@@ -3020,6 +3080,7 @@ namespace SoulAndService
                 || !target.IsAlive
                 || target.IsUnconscious
                 || target.NpcAI == null
+                || !target.IsHostileToHero()
                 || !WithFactionUtils.WantToFight(target, summon.ParentModel))
             {
                 return;
@@ -5181,10 +5242,17 @@ namespace SoulAndService
 
         private static bool BeforeFindTarget(NpcAlly __instance)
         {
+            if (ServantScopeRuntime.IsVanillaSummon(__instance as NpcHeroSummon))
+                return true;
+            if (__instance is NpcHeroPetAlly)
+            {
+                return true;
+            }
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
             NpcHeroSummon summon = __instance as NpcHeroSummon;
             if (plugin != null && plugin.IsEnabled && summon == null && __instance != null
-                && SummonerRuntime.TryGetServingRoot(__instance.ParentModel, out NpcHeroSummon root))
+                && SummonerRuntime.TryGetServingRoot(__instance.ParentModel, out NpcHeroSummon root)
+                && ServantScopeRuntime.IsManagedSummon(root))
             {
                 if (IsRecallTargetSuppressed(root))
                 {
@@ -5219,6 +5287,12 @@ namespace SoulAndService
 
         private static void AfterFindTarget(NpcAlly __instance)
         {
+            if (ServantScopeRuntime.IsVanillaSummon(__instance as NpcHeroSummon))
+                return;
+            if (__instance is NpcHeroPetAlly)
+            {
+                return;
+            }
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
             NpcHeroSummon summon = __instance as NpcHeroSummon;
             if (plugin != null
@@ -5346,6 +5420,52 @@ namespace SoulAndService
         {
             return SoulProgressionRuntime.GetNecromanticPower()
                 >= SoulProgressionRuntime.RecallCommandPower;
+        }
+
+        private static bool BeforeResolveHeroSprintingState(
+            HumanoidMovementBase __instance,
+            ref bool ____isSprintToggled)
+        {
+            Hero hero = __instance == null ? null : __instance.ParentModel;
+            if (!ShouldSuppressBulwarkSprint(hero))
+            {
+                return true;
+            }
+
+            // Reserve the action for commands without consuming its raw input.
+            // Clear toggle state and use native notifications when ending a sprint.
+            ____isSprintToggled = false;
+            TrackHeroSprintingState(__instance, false);
+            return false;
+        }
+
+        private static bool ShouldSuppressBulwarkSprint(Hero hero)
+        {
+            SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
+            if (plugin == null
+                || !plugin.IsEnabled
+                || hero == null
+                || !ReferenceEquals(hero, Hero.Current)
+                || hero.HasBeenDiscarded
+                || !hero.IsAlive
+                || plugin.BulwarkAdvanceEnabled == null
+                || !plugin.BulwarkAdvanceEnabled.Value
+                || (plugin.TargetCommandModifier != null
+                    && plugin.TargetCommandModifier.Value != TargetCommandModifierMode.Sprint)
+                || SoulProgressionRuntime.GetSummonBehavior() != SummonBehavior.Bulwark)
+            {
+                return false;
+            }
+
+            foreach (NpcHeroSummon summon in GetFormationHost(hero))
+            {
+                // Cached membership can briefly retain a dead or dismissed servant.
+                if (IsOwnedSummon(summon, hero))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static bool IsSprintActionHeld(Hero hero)
@@ -5481,6 +5601,11 @@ namespace SoulAndService
                 rejectionReason = "target-is-owned-summon";
                 return false;
             }
+            if (!target.IsHostileToHero())
+            {
+                rejectionReason = "target-not-hostile-to-player";
+                return false;
+            }
             if (!IsAttackCommandTarget(
                     hero,
                     target,
@@ -5538,12 +5663,7 @@ namespace SoulAndService
             NpcElement target,
             float commandRange)
         {
-            return hero != null
-                && target != null
-                && !target.HasBeenDiscarded
-                && target.IsAlive
-                && !target.IsUnconscious
-                && !target.IsHeroSummon
+            return ServantHostilityRuntime.CanOrderAttack(hero, target)
                 && (target.Coords - hero.Coords).sqrMagnitude
                     <= Math.Min(
                             commandRange,
@@ -5691,8 +5811,8 @@ namespace SoulAndService
         {
             return target != null
                 && target.Controller != null
-                && target.Controller.AlivePrefab != null
-                    ? target.Controller.AlivePrefab
+                && NpcVisualRoot.GetAlivePrefab(target.Controller) != null
+                    ? NpcVisualRoot.GetAlivePrefab(target.Controller)
                     : collider == null ? null : collider.gameObject;
         }
 
@@ -5714,6 +5834,10 @@ namespace SoulAndService
 
         private static int CommandSummons(Hero hero, NpcElement target)
         {
+            if (!CanCommandSummons(hero, target))
+            {
+                return 0;
+            }
             int commanded = 0;
             bool useSwarm = CanIssueSwarmCommand();
             foreach (NpcHeroSummon summon in World.All<NpcHeroSummon>())
@@ -5825,7 +5949,8 @@ namespace SoulAndService
                 return;
             }
             NpcElement npc = __instance.NpcElement;
-            if (npc != null && npc.IsHeroSummon)
+            if (npc != null && npc.IsHeroSummon
+                && ServantScopeRuntime.IsManagedSummon(npc.TryGetElement<NpcHeroSummon>()))
             {
                 __instance.ReleaseCombatSlots();
             }
@@ -5878,15 +6003,16 @@ namespace SoulAndService
             NpcElement target)
         {
             return IsOwnedSummon(summon, hero)
-                && target != null
-                && WithFactionUtils.WantToFight(summon.ParentModel, target);
+                && ServantHostilityRuntime.CanOrderAttack(hero, target);
         }
 
         private static bool IsOwnedSummon(
             NpcHeroSummon summon,
             Hero hero)
         {
-            return summon != null
+            return ServantScopeRuntime.IsManagedSummon(summon)
+                && summon != null
+                && !(summon is NpcHeroPetAlly)
                 && !summon.HasBeenDiscarded
                 && summon.ParentModel != null
                 && !summon.ParentModel.HasBeenDiscarded
@@ -5931,7 +6057,7 @@ namespace SoulAndService
             Vector3 nearestPoint = summon.ParentModel.Coords;
             GameObject viewObject = summon.ParentModel.Controller == null
                 ? null
-                : summon.ParentModel.Controller.AlivePrefab;
+                : NpcVisualRoot.GetAlivePrefab(summon.ParentModel.Controller);
             if (TryGetFormationCommandBounds(
                     summon,
                     viewObject,
@@ -6054,7 +6180,7 @@ namespace SoulAndService
                 {
                     GameObject directView = directSummon.ParentModel.Controller == null
                     ? null
-                    : directSummon.ParentModel.Controller.AlivePrefab;
+                    : NpcVisualRoot.GetAlivePrefab(directSummon.ParentModel.Controller);
                     if (directView == null)
                     {
                         diagnostic = "the summon under the crosshair has no active view";
@@ -6082,13 +6208,13 @@ namespace SoulAndService
                 }
                 foundOwnedSummon = true;
                 if (summon.ParentModel.Controller == null
-                    || summon.ParentModel.Controller.AlivePrefab == null)
+                    || NpcVisualRoot.GetAlivePrefab(summon.ParentModel.Controller) == null)
                 {
                     diagnostic = "a nearby summon has no active view";
                     continue;
                 }
 
-                GameObject viewObject = summon.ParentModel.Controller.AlivePrefab;
+                GameObject viewObject = NpcVisualRoot.GetAlivePrefab(summon.ParentModel.Controller);
                 bool hasBounds = TryGetFormationCommandBounds(
                     summon,
                     viewObject,
@@ -6786,7 +6912,9 @@ namespace SoulAndService
 
             public InfoFrame InfoFrame2 => InfoFrame.Empty;
 
-            public string DefaultActionName => string.IsNullOrEmpty(_actionName)
+            public string DefaultActionName => _feedbackOnly && _kind == SummonCommandState.None
+                ? _actionName ?? string.Empty
+                : string.IsNullOrEmpty(_actionName)
                 ? _kind.ToString()
                 : _actionName;
 
@@ -7934,11 +8062,15 @@ namespace SoulAndService
             object __instance,
             ICharacterLimitedLocation location)
         {
+            if (SoulAndServicePlugin.Instance != null
+                && SoulAndServicePlugin.Instance.KeepVanillaSummonsEffective)
+                return;
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
             if (plugin == null
                 || !plugin.IsEnabled
                 || __instance == null
-                || !(location is NpcHeroSummon))
+                || !(location is NpcHeroSummon)
+                || location is NpcHeroPetAlly)
             {
                 return;
             }
@@ -7991,6 +8123,9 @@ namespace SoulAndService
             object __instance,
             ref int __0)
         {
+            if (SoulAndServicePlugin.Instance != null
+                && SoulAndServicePlugin.Instance.KeepVanillaSummonsEffective)
+                return;
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
             if (plugin == null
                 || !plugin.IsEnabled
@@ -8022,10 +8157,15 @@ namespace SoulAndService
 
         private static void AfterSummonInit(NpcHeroSummon __instance)
         {
-            if (__instance == null)
+            // Native pets share the summon base class, but own their lifecycle,
+            // persistence and movement through the pet transformation system.
+            if (__instance == null || __instance is NpcHeroPetAlly)
             {
                 return;
             }
+            SoulSalvageRuntime.OnSummonInitialized(__instance);
+            if (!ServantScopeRuntime.IsManagedSummon(__instance))
+                return;
             string summonId = GetSummonId(__instance.ParentModel);
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
             if (!string.IsNullOrEmpty(summonId)
@@ -8036,7 +8176,7 @@ namespace SoulAndService
                 {
                     Summon = __instance,
                     EarliestReleaseAt = Time.unscaledTime
-                        + GetSpawnRecoverySeconds()
+                        + GetSpawnRecoverySeconds(__instance)
                 };
                 AnimationWatchdogsBySummon.Remove(summonId);
             }
@@ -8047,7 +8187,6 @@ namespace SoulAndService
                     InvalidateFormationHostCache();
                     ApplyPlayerPassThrough(__instance, true);
                 });
-            SoulSalvageRuntime.OnSummonInitialized(__instance);
             SoulforgedRuntime.OnSummonInitialized(__instance);
             SummonerRuntime.OnRootInitialized(__instance);
 
@@ -8063,7 +8202,10 @@ namespace SoulAndService
                 return;
             }
 
-            NpcHeroSummon[] summons = GetFormationHost(hero);
+            NpcHeroSummon[] summons = World.All<NpcHeroSummon>()
+                .Where(s => !(s is NpcHeroPetAlly) && !s.HasBeenDiscarded
+                    && s.ParentModel != null && !s.ParentModel.HasBeenDiscarded
+                    && s.ParentModel.IsAlive && ReferenceEquals(s.Ally, hero)).ToArray();
             if (Time.unscaledTime
                 >= _nextSummoningTalentSynchronizationTime)
             {
@@ -8421,7 +8563,10 @@ namespace SoulAndService
             float expectedAddedHealthRegen = manaInfusedLearned
                 ? rawManaRegen * 0.10f
                 : 0.0f;
-            NpcHeroSummon[] summons = GetFormationHost(hero);
+            NpcHeroSummon[] summons = World.All<NpcHeroSummon>()
+                .Where(s => !(s is NpcHeroPetAlly) && !s.HasBeenDiscarded
+                    && s.ParentModel != null && !s.ParentModel.HasBeenDiscarded
+                    && s.ParentModel.IsAlive && ReferenceEquals(s.Ally, hero)).ToArray();
 
             lines.Add(
                 "Summoning talent inspection start: active="
@@ -8545,6 +8690,11 @@ namespace SoulAndService
                     + FormatDiagnosticValue(expectedInvocationMultiplier)
                     + "; expectedHealthWithRaisedQuality=x"
                     + FormatDiagnosticValue(expectedHealthMultiplier)
+                    + "; rankFlatHealth=+"
+                    + FormatDiagnosticValue(SoulforgedRuntime.GetAppliedHealthBonus(summonId))
+                    + "; expectedMaxHealth="
+                    + FormatDiagnosticValue(npc.AliveStats.MaxHealth.BaseValue
+                        * expectedHealthMultiplier + SoulforgedRuntime.GetAppliedHealthBonus(summonId))
                     + "; liveStats={maxHealth="
                     + FormatDiagnosticStat(npc.AliveStats.MaxHealth)
                     + ",strength="
@@ -8622,25 +8772,30 @@ namespace SoulAndService
             return value.ToString("0.###", CultureInfo.InvariantCulture);
         }
 
-        private static void AfterToggleWalkThroughColliders(NpcHeroSummon __instance)
+        private static void AfterToggleWalkThroughColliders(NpcController __instance)
         {
-            ApplyPlayerPassThrough(__instance, true);
+            NpcElement npc = __instance == null ? null : __instance.Npc;
+            NpcHeroSummon summon = npc == null ? null : npc.TryGetElement<NpcHeroSummon>();
+            ApplyPlayerPassThrough(summon, true);
         }
 
         private static void ApplyPlayerPassThrough(
             NpcHeroSummon summon,
             bool forceRefresh = false)
         {
+            if (!ServantScopeRuntime.IsManagedSummon(summon))
+                return;
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
             Hero hero = Hero.Current;
             if (plugin == null
                 || !plugin.IsEnabled
                 || !plugin.SummonPassThrough.Value
                 || summon == null
+                || summon is NpcHeroPetAlly
                 || ((Model)summon).HasBeenDiscarded
                 || summon.ParentModel == null
                 || summon.ParentModel.Controller == null
-                || summon.ParentModel.Controller.AlivePrefab == null
+                || NpcVisualRoot.GetAlivePrefab(summon.ParentModel.Controller) == null
                 || hero == null
                 || hero.VHeroController == null
                 || hero.VHeroController.Controller == null)
@@ -8649,7 +8804,7 @@ namespace SoulAndService
             }
 
             string id = ((Model)summon).ID;
-            GameObject alivePrefab = summon.ParentModel.Controller.AlivePrefab;
+            GameObject alivePrefab = NpcVisualRoot.GetAlivePrefab(summon.ParentModel.Controller);
             Collider heroCollider = hero.VHeroController.Controller;
             CollisionState state;
             if (CollisionPairs.TryGetValue(id, out state)
@@ -8727,8 +8882,10 @@ namespace SoulAndService
             }
         }
 
-        private static bool BeforeGetDestroyOnRest(ref bool __result)
+        private static bool BeforeGetDestroyOnRest(NpcHeroSummon __instance, ref bool __result)
         {
+            if (ServantScopeRuntime.IsVanillaSummon(__instance))
+                return true;
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
             if (plugin != null
                 && plugin.IsEnabled
@@ -8743,11 +8900,17 @@ namespace SoulAndService
 
         private static void AfterGetSummonLimit(ref int __result)
         {
+            if (SoulAndServicePlugin.Instance != null
+                && SoulAndServicePlugin.Instance.KeepVanillaSummonsEffective)
+                return;
             __result = GetEffectiveSummonRegistryLimit(__result);
         }
 
         private static void AfterNativeSummonCreated(ICharacter owner, NpcElement __result)
         {
+            if (SoulAndServicePlugin.Instance != null
+                && SoulAndServicePlugin.Instance.KeepVanillaSummonsEffective)
+                return;
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
             Hero hero = Hero.Current;
             if (plugin == null || !plugin.IsEnabled || hero == null || owner != hero
@@ -8774,6 +8937,9 @@ namespace SoulAndService
 
         private static void AfterCanSpawnSummon(ref bool __result)
         {
+            if (SoulAndServicePlugin.Instance != null
+                && SoulAndServicePlugin.Instance.KeepVanillaSummonsEffective)
+                return;
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
             Hero hero = Hero.Current;
             if (!__result
@@ -9372,6 +9538,21 @@ namespace SoulAndService
             RemoveAwarenessTargetsForSummon(__instance);
         }
 
+        private static void BeforeRankHealthSave(out bool __state)
+        {
+            __state = true;
+            SoulforgedRuntime.BeginNativeSave();
+        }
+
+        private static Exception FinalizeRankHealthSave(Exception __exception, bool __state)
+        {
+            if (__state)
+            {
+                SoulforgedRuntime.EndNativeSave();
+            }
+            return __exception;
+        }
+
         private static void AfterApplyDamageModifiers(
             HealthElement __instance,
             Damage damage,
@@ -9384,7 +9565,8 @@ namespace SoulAndService
             }
 
             NpcElement receiver = __instance.ParentModel as NpcElement;
-            if (IsOwnedHeroSummon(receiver))
+            if (IsOwnedHeroSummon(receiver)
+                && ServantScopeRuntime.IsManagedSummon(receiver.TryGetElement<NpcHeroSummon>()))
             {
                 dmgModifier *= SoulProgressionRuntime
                     .GetSummonDamageTakenMultiplier();
@@ -9413,7 +9595,8 @@ namespace SoulAndService
                     ExpiresAt = Time.unscaledTime + RecentAttackerMemorySeconds
                 };
             }
-            if (IsOwnedHeroSummon(dealer))
+            if (IsOwnedHeroSummon(dealer)
+                && ServantScopeRuntime.IsManagedSummon(dealer.TryGetElement<NpcHeroSummon>()))
             {
                 dmgModifier *= SoulProgressionRuntime
                     .GetSummonDamageMultiplier();
@@ -9422,7 +9605,7 @@ namespace SoulAndService
                 {
                     dmgModifier *= 0.60f;
                 }
-                dmgModifier *= SoulforgedRuntime.GetMultiplier(
+                dmgModifier *= SoulforgedRuntime.GetDamageMultiplier(
                     GetSummonId(dealer));
                 EmpowermentState dealerEmpowerment;
                 if (EmpowermentStates.TryGetValue(
@@ -9445,7 +9628,8 @@ namespace SoulAndService
                 return false;
             }
             NpcHeroSummon summon = npc.TryGetElement<NpcHeroSummon>();
-            return summon != null && ReferenceEquals(summon.Ally, Hero.Current);
+            return summon != null && !(summon is NpcHeroPetAlly)
+                && ReferenceEquals(summon.Ally, Hero.Current);
         }
 
         private static string GetSummonId(NpcElement npc)
@@ -9453,7 +9637,9 @@ namespace SoulAndService
             NpcHeroSummon summon = npc == null
                 ? null
                 : npc.TryGetElement<NpcHeroSummon>();
-            return summon == null ? null : ((Model)summon).ID;
+            return summon == null || summon is NpcHeroPetAlly
+                || !ServantScopeRuntime.IsManagedSummon(summon)
+                ? null : ((Model)summon).ID;
         }
 
         private static bool RefreshAutonomousTargets(
@@ -10165,7 +10351,7 @@ namespace SoulAndService
             }
             GameObject targetView = target.Controller == null
                 ? null
-                : target.Controller.AlivePrefab;
+                : NpcVisualRoot.GetAlivePrefab(target.Controller);
             bool visible = nearestCollider == null
                 || ResolveHitLocation(nearestCollider) == target
                 || (targetView != null
@@ -10747,6 +10933,8 @@ namespace SoulAndService
             {
                 return false;
             }
+            if (!ServantScopeRuntime.IsManagedSummon(root))
+                return false;
             if (mode != PlayerAttackPassThroughMode.CombatOnly)
             {
                 return true;

@@ -15,6 +15,13 @@ $nexus = Get-Content -LiteralPath (
 
 $fallbackKey = "759a3e6e96ddae742ab8cde19fae42f0"
 $reviewedOrdinaryMappings = @{
+    # Deranged infantry, archers, and their Stronghold variants lack native icons.
+    'cd607ea044fdfd04aab5a842cba1dea8' = 'humanoid_melee.png'
+    'e5c7760bf65f215469efca6b005199e0' = 'humanoid_heavy.png'
+    '9257184245e8d194084131804ffe6f1b' = 'humanoid_ranged.png'
+    'f164d147c7a02eb4fae235378c1eb6bc' = 'humanoid_ranged.png'
+    '7d21b31eb69468343b15cc12bebbe92b' = 'humanoid_melee.png'
+    'd9c8a672c9512a34cb38f59f44d69186' = 'humanoid_heavy.png'
     '8c9f2039c1cdcb341b288e67631a8b1b' = 'dark_priestess.png'
     'b0dfb29a5c3533d468a20925cc91c71e' = 'poisoned_warrior_two_handed.png'
     '22795659916e87c4a8b103b2f3c745c0' = 'archivist.png'

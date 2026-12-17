@@ -27,8 +27,8 @@ Assert-GuardContract ($manifest.sourceFiles -contains `
     "src/GuardAwarenessCoordinator.cs") `
     "mod.json omits the guard-awareness source."
 Assert-GuardContract ($plugin.Contains(
-    'private const int ConfigSchemaVersion = 26;')) `
-    "the visual default refresh did not advance the config schema while guard settings remain compatible."
+    'private const int ConfigSchemaVersion = 30;')) `
+    "the encounter-pacing refresh did not advance the config schema while guard settings remain compatible."
 
 foreach ($required in @(
     '"EnableGuardAssistance"',

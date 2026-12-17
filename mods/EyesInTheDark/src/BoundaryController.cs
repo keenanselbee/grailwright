@@ -45,8 +45,6 @@ namespace EyesInTheDark
             "Awaken.TG.Graphics.DayNightSystem.WyrdNightCustomPassController";
         private const string EdgeTypeName =
             "Awaken.TG.Graphics.DayNightSystem.HeroWyrdNightEdge";
-        private static readonly int NativeIntensityId =
-            Shader.PropertyToID("_Intensity");
 
         private readonly ManualLogSource _log;
         private readonly Action<string> _diagnosticFailure;
@@ -62,12 +60,10 @@ namespace EyesInTheDark
         private FieldInfo _sourceMaterialField;
         private FieldInfo _targetObjectField;
         private FieldInfo _maskIntensityField;
-        private MethodInfo _getRuntimeMaterialMethod;
         private Component _controller;
         private CustomPassVolume _volume;
         private object _edge;
         private CustomPass _nativePass;
-        private Material _nativeRuntimeMaterial;
         private LayeredBoundaryPass _layeredPass;
         private Color _originalColor;
         private float _originalRadius;
@@ -82,6 +78,7 @@ namespace EyesInTheDark
         private BoundarySettings _settings;
         private float _threat;
         private bool _hasSettings;
+        private bool _visible;
         private PulseState _nearPulse;
         private PulseState _middlePulse;
         private PulseState _outerPulse;
@@ -96,10 +93,12 @@ namespace EyesInTheDark
 
         public void Update(
             bool enabled,
+            bool visible,
             BoundarySettings settings,
             float threat,
             bool allowSearch)
         {
+            _visible = visible;
             if (!enabled)
             {
                 Restore();
@@ -131,8 +130,19 @@ namespace EyesInTheDark
             _settings = settings;
             _threat = Mathf.Clamp(threat, 0f, 100f);
             _hasSettings = true;
+            _visible = visible;
             try
             {
+                if (!_volume.isActiveAndEnabled
+                    || !_controller.gameObject.activeInHierarchy)
+                {
+                    if (_layeredPass != null)
+                    {
+                        _layeredPass.SetVisibility(false);
+                        _layeredPass.enabled = false;
+                    }
+                    return;
+                }
                 if (settings.RenderMode == BoundaryRenderMode.Layered
                     && EnsureLayeredPass())
                 {
@@ -205,7 +215,7 @@ namespace EyesInTheDark
 
                 CustomPassVolume volume =
                     _volumeField.GetValue(controller) as CustomPassVolume;
-                if (volume == null)
+                if (volume == null || !volume.isActiveAndEnabled)
                 {
                     continue;
                 }
@@ -231,10 +241,6 @@ namespace EyesInTheDark
                         _thicknessField.GetValue(pass));
                     _originalNativeEnabled = _nativePass != null
                         && _nativePass.enabled;
-                    _nativeRuntimeMaterial =
-                        _getRuntimeMaterialMethod.Invoke(
-                            pass,
-                            null) as Material;
                     _hasOriginals = _nativePass != null;
                     if (!_attachedLogged)
                     {
@@ -251,10 +257,6 @@ namespace EyesInTheDark
 
         private bool EnsureLayeredPass()
         {
-            if (_layeredPass != null)
-            {
-                return true;
-            }
             if (_volume == null || _nativePass == null || _edge == null)
             {
                 return false;
@@ -264,6 +266,15 @@ namespace EyesInTheDark
                 _sourceMaterialField.GetValue(_edge) as Material;
             Transform targetObject =
                 _targetObjectField.GetValue(_edge) as Transform;
+            if (_layeredPass != null)
+            {
+                if (_volume.customPasses.Contains(_layeredPass)
+                    && _layeredPass.IsReady(sourceMaterial, targetObject))
+                {
+                    return true;
+                }
+                ReleaseLayeredPass();
+            }
             float maskIntensity = Convert.ToSingle(
                 _maskIntensityField.GetValue(_edge));
             LayeredBoundaryPass layered = new LayeredBoundaryPass
@@ -271,7 +282,8 @@ namespace EyesInTheDark
                 name = "EITD Layered Wyrd Boundary",
                 targetColorBuffer = _nativePass.targetColorBuffer,
                 targetDepthBuffer = _nativePass.targetDepthBuffer,
-                clearFlags = _nativePass.clearFlags
+                clearFlags = _nativePass.clearFlags,
+                enabled = false
             };
             if (!layered.Initialize(
                 sourceMaterial,
@@ -333,15 +345,12 @@ namespace EyesInTheDark
                 return;
             }
 
-            float nativeIntensity = 1f;
-            if (_nativeRuntimeMaterial != null
-                && _nativeRuntimeMaterial.HasProperty(NativeIntensityId))
-            {
-                nativeIntensity = _nativeRuntimeMaterial.GetFloat(
-                    NativeIntensityId);
-            }
-            _layeredPass.SetNativeIntensity(nativeIntensity);
-            _layeredPass.enabled = nativeIntensity > 0.0001f;
+            bool visible = _visible
+                && HasLiveEdge()
+                && _volume.isActiveAndEnabled
+                && _controller.gameObject.activeInHierarchy;
+            _layeredPass.SetVisibility(visible);
+            _layeredPass.enabled = visible;
             if (!_layeredPass.enabled)
             {
                 return;
@@ -527,11 +536,6 @@ namespace EyesInTheDark
                 _maskIntensityField = _edgeType == null
                     ? null
                     : AccessTools.Field(_edgeType, "maskIntensity");
-                _getRuntimeMaterialMethod = _edgeType == null
-                    ? null
-                    : AccessTools.Method(
-                        _edgeType,
-                        "GetRuntimeMaterial");
                 if (_controllerType == null
                     || _edgeType == null
                     || _volumeField == null
@@ -540,8 +544,7 @@ namespace EyesInTheDark
                     || _thicknessField == null
                     || _sourceMaterialField == null
                     || _targetObjectField == null
-                    || _maskIntensityField == null
-                    || _getRuntimeMaterialMethod == null)
+                    || _maskIntensityField == null)
                 {
                     throw new MissingMemberException(
                         "Native Wyrd boundary reflection surface is incomplete");
@@ -561,15 +564,18 @@ namespace EyesInTheDark
         private bool HasLiveEdge()
         {
             return _controller != null
+                && _controller.gameObject.activeInHierarchy
+                && _controller.gameObject.scene.IsValid()
                 && _volume != null
                 && _edge != null
-                && _nativePass != null;
+                && _nativePass != null
+                && _volume.customPasses.Contains(_nativePass);
         }
 
         private void Restore()
         {
             ReleaseLayeredPass();
-            if (HasLiveEdge() && _hasOriginals)
+            if (_edge != null && _nativePass != null && _hasOriginals)
             {
                 try
                 {
@@ -622,9 +628,9 @@ namespace EyesInTheDark
             _volume = null;
             _edge = null;
             _nativePass = null;
-            _nativeRuntimeMaterial = null;
             _hasOriginals = false;
             _hasSettings = false;
+            _visible = false;
             _nextSearchTime = 0f;
         }
 

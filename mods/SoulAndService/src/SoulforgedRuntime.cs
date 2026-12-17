@@ -24,6 +24,7 @@ namespace SoulAndService
             internal float OriginalMaximumHealth;
             internal float DamageDealt;
             internal int EarnedRank;
+            internal StatTweak HealthTweak;
         }
 
         private const string MemoryContext = "SoulAndService";
@@ -48,6 +49,7 @@ namespace SoulAndService
         private static float _nextPowerGateCheckAt;
         private static IEventListener _damageListener;
         private static Hero _damageListenerHero;
+        private static int _nativeSaveDepth;
 
         internal static void Update()
         {
@@ -104,7 +106,9 @@ namespace SoulAndService
                 _damageListener = null;
             }
             _damageListenerHero = null;
+            ClearHealthBonuses();
             States.Clear();
+            _nativeSaveDepth = 0;
             _lastOverride = (SoulforgedRankOverride)(-2);
             _lastEnabled = false;
             _nextPowerGateCheckAt = 0.0f;
@@ -117,6 +121,10 @@ namespace SoulAndService
                 return;
             }
             string id = ((Model)summon).ID;
+            if (States.TryGetValue(id, out SoulforgedState previous))
+            {
+                SynchronizeHealthBonus(previous, 0.0f);
+            }
             SoulforgedState state = new SoulforgedState
             {
                 Summon = summon,
@@ -149,6 +157,10 @@ namespace SoulAndService
                 return;
             }
             string id = ((Model)summon).ID;
+            if (States.TryGetValue(id, out SoulforgedState state))
+            {
+                SynchronizeHealthBonus(state, 0.0f);
+            }
             States.Remove(id);
             if (!fromDomainDrop)
             {
@@ -227,7 +239,7 @@ namespace SoulAndService
                 ? originalMaximumHealth
                 : summon.ParentModel.Health == null
                     ? 0.0f
-                    : summon.ParentModel.Health.UpperLimit;
+                    : GetUnrankedMaximumHealth(state);
             state.DamageDealt = Math.Max(0.0f, damageDealt);
             state.EarnedRank = Mathf.Clamp(earnedRank, 0, MaximumRank);
             WriteFloat(id, "maximum_health", state.OriginalMaximumHealth);
@@ -261,9 +273,7 @@ namespace SoulAndService
             {
                 return;
             }
-            float maximum = summon.ParentModel.Health == null
-                ? 0.0f
-                : summon.ParentModel.Health.UpperLimit;
+            float maximum = GetUnrankedMaximumHealth(state);
             if (maximum <= 0.0f
                 || (!force && state.OriginalMaximumHealth > 0.0f))
             {
@@ -278,6 +288,12 @@ namespace SoulAndService
         {
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
             if (plugin == null || !plugin.IsEnabled)
+            {
+                return 0;
+            }
+            if (plugin.KeepVanillaSummonsEffective
+                && !string.IsNullOrEmpty(summonId)
+                && ServantScopeRuntime.IsVanillaSummon(World.ByID(summonId) as NpcHeroSummon))
             {
                 return 0;
             }
@@ -302,6 +318,122 @@ namespace SoulAndService
             return 1.0f + (GetEffectiveRank(summonId) * 0.01f);
         }
 
+        internal static float GetDamageMultiplier(string summonId)
+        {
+            SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
+            float percent = plugin == null || plugin.SoulforgedDamagePerRank == null
+                ? 2.0f
+                : Mathf.Clamp(plugin.SoulforgedDamagePerRank.Value, 0.0f, 10.0f);
+            return 1.0f + GetEffectiveRank(summonId) * percent / 100.0f;
+        }
+
+        internal static void ClearHealthBonuses()
+        {
+            foreach (SoulforgedState state in States.Values)
+            {
+                SynchronizeHealthBonus(state, 0.0f);
+            }
+        }
+
+        internal static float GetAppliedHealthBonus(string summonId)
+        {
+            SoulforgedState state;
+            return summonId != null && States.TryGetValue(summonId, out state)
+                    && state.HealthTweak != null && !((Model)state.HealthTweak).HasBeenDiscarded
+                ? state.HealthTweak.Modifier : 0.0f;
+        }
+
+        internal static void BeginNativeSave()
+        {
+            _nativeSaveDepth++;
+            if (_nativeSaveDepth == 1)
+            {
+                // Native current Health is saved as an absolute base value.
+                // Normalize it to the bonus-free maximum for restoration.
+                ClearHealthBonuses();
+            }
+        }
+
+        internal static void EndNativeSave()
+        {
+            if (_nativeSaveDepth <= 0 || --_nativeSaveDepth != 0)
+            {
+                return;
+            }
+            foreach (SoulforgedState state in States.Values)
+            {
+                RefreshHealthBonus(state);
+            }
+        }
+
+        private static void RefreshHealthBonus(SoulforgedState state)
+        {
+            SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
+            float healthPerRank = plugin == null || plugin.SoulforgedHealthPerRank == null
+                ? 2.0f : Mathf.Clamp(plugin.SoulforgedHealthPerRank.Value, 0.0f, 50.0f);
+            float bonus = _nativeSaveDepth == 0 && plugin != null && plugin.IsEnabled
+                    && IsOwnedSummon(state.Summon)
+                ? GetEffectiveRank(((Model)state.Summon).ID) * healthPerRank
+                : 0.0f;
+            SynchronizeHealthBonus(state, bonus);
+        }
+
+        private static float GetUnrankedMaximumHealth(SoulforgedState state)
+        {
+            NpcElement npc = state.Summon == null ? null : state.Summon.ParentModel;
+            float bonus = state.HealthTweak == null
+                    || ((Model)state.HealthTweak).HasBeenDiscarded
+                ? 0.0f : state.HealthTweak.Modifier;
+            return npc == null || npc.Health == null
+                ? 0.0f : Math.Max(0.0f, npc.Health.UpperLimit - bonus);
+        }
+
+        private static void SynchronizeHealthBonus(SoulforgedState state, float bonus)
+        {
+            NpcElement npc = state.Summon == null ? null : state.Summon.ParentModel;
+            if (state.HealthTweak != null && ((Model)state.HealthTweak).HasBeenDiscarded)
+            {
+                state.HealthTweak = null;
+            }
+            if (state.HealthTweak == null && bonus <= 0.0f)
+            {
+                return;
+            }
+            if (state.HealthTweak != null
+                && Math.Abs(state.HealthTweak.Modifier - bonus) <= 0.0001f)
+            {
+                return;
+            }
+            float fraction = npc == null || npc.Health == null
+                ? 0.0f : Mathf.Clamp01(npc.Health.Percentage);
+            if (bonus <= 0.0f || npc == null || npc.HasBeenDiscarded
+                || npc.AliveStats == null || npc.AliveStats.MaxHealth == null)
+            {
+                if (state.HealthTweak != null)
+                {
+                    ((Model)state.HealthTweak).Discard();
+                    state.HealthTweak = null;
+                }
+            }
+            else if (state.HealthTweak == null)
+            {
+                state.HealthTweak = StatTweak.Add(npc.AliveStats.MaxHealth, bonus, null, npc);
+                ((Model)state.HealthTweak).MarkedNotSaved = true;
+            }
+            else
+            {
+                state.HealthTweak.SetModifier(bonus);
+            }
+            if (npc != null && !npc.HasBeenDiscarded && npc.IsAlive && npc.Health != null)
+            {
+                npc.Health.SetToFull();
+                if (fraction < 1.0f)
+                {
+                    npc.Health.DecreaseBy(npc.Health.ModifiedValue * (1.0f - fraction));
+                }
+            }
+        }
+
         internal static float GetVisualSizeMultiplier(string summonId)
         {
             return 1.0f + (GetEffectiveRank(summonId) * 0.005f);
@@ -309,7 +441,7 @@ namespace SoulAndService
 
         internal static int GetRealRank(NpcHeroSummon summon)
         {
-            if (summon == null)
+            if (summon == null || !ServantScopeRuntime.IsManagedSummon(summon))
             {
                 return 0;
             }
@@ -381,9 +513,7 @@ namespace SoulAndService
                 if (state.OriginalMaximumHealth <= 0.0f
                     && state.Summon.ParentModel.Health != null)
                 {
-                    state.OriginalMaximumHealth = Math.Max(
-                        0.0f,
-                        state.Summon.ParentModel.Health.UpperLimit);
+                    state.OriginalMaximumHealth = GetUnrankedMaximumHealth(state);
                     WriteFloat(
                         summonId,
                         "maximum_health",
@@ -449,10 +579,13 @@ namespace SoulAndService
             title = rank <= 0
                 ? displayName
                 : displayName + " [" + RomanRanks[rank] + "]";
-            int healthPercent = Mathf.Clamp(
-                Mathf.RoundToInt(summon.ParentModel.Health.Percentage * 100.0f),
-                0,
-                100);
+            ServantInformationMode information = plugin.ServantInformation == null
+                ? ServantInformationMode.Compact
+                : plugin.ServantInformation.Value;
+            if (information == ServantInformationMode.Off)
+            {
+                return true;
+            }
             bool overridden = plugin != null
                 && plugin.OverrideSoulforgedRank != null
                 && plugin.OverrideSoulforgedRank.Value
@@ -465,8 +598,27 @@ namespace SoulAndService
                     ? "MAX"
                     : GetRankProgressPercent(id).ToString(
                         CultureInfo.InvariantCulture) + "%";
-            detail = "HP: " + healthPercent.ToString(CultureInfo.InvariantCulture)
-                + "% | Rank: " + progress;
+            if (information != ServantInformationMode.Detailed)
+            {
+                detail = "HP: " + (Mathf.Clamp01(summon.ParentModel.Health.Percentage) * 100.0f)
+                    .ToString("0", CultureInfo.InvariantCulture)
+                    + "% | Rank: " + progress;
+                return true;
+            }
+            detail = "HP: " + summon.ParentModel.Health.ModifiedValue.ToString(
+                    "0.#", CultureInfo.InvariantCulture)
+                + "/" + summon.ParentModel.Health.UpperLimit.ToString(
+                    "0.#", CultureInfo.InvariantCulture)
+                + " | Rank: " + progress
+                + " | Upkeep: " + SummonRuntime.GetPersonalUpkeepPercentPerMinute(summon)
+                    .ToString("0.##", CultureInfo.InvariantCulture) + "%/min"
+                + "\nRank: +" + ((GetDamageMultiplier(id) - 1.0f) * 100.0f)
+                    .ToString("0.#", CultureInfo.InvariantCulture)
+                + "% damage | -" + ((1.0f - 1.0f / GetMultiplier(id)) * 100.0f)
+                    .ToString("0.#", CultureInfo.InvariantCulture)
+                + "% taken | Empower x"
+                + SummonRuntime.GetEmpowermentCombatMultiplier(id)
+                    .ToString("0.##", CultureInfo.InvariantCulture);
             return true;
         }
 
@@ -517,6 +669,7 @@ namespace SoulAndService
             if (plugin == null
                 || !plugin.IsEnabled
                 || state == null
+                || !IsOwnedSummon(state.Summon)
                 || state.OriginalMaximumHealth <= 0.0f)
             {
                 return;
@@ -578,6 +731,10 @@ namespace SoulAndService
 
         private static void RefreshPresentation(SoulforgedState state)
         {
+            if (state != null)
+            {
+                RefreshHealthBonus(state);
+            }
             if (state == null || !IsOwnedSummon(state.Summon))
             {
                 return;
@@ -589,6 +746,8 @@ namespace SoulAndService
         private static bool IsOwnedSummon(NpcHeroSummon summon)
         {
             return summon != null
+                && ServantScopeRuntime.IsManagedSummon(summon)
+                && !(summon is NpcHeroPetAlly)
                 && !((Model)summon).HasBeenDiscarded
                 && summon.ParentModel != null
                 && !summon.ParentModel.HasBeenDiscarded

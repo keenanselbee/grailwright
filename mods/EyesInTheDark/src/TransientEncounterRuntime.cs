@@ -108,6 +108,32 @@ namespace EyesInTheDark
                 throw new InvalidOperationException("An Eyes-owned actor could not be discarded; cleanup was attempted for the remaining actors.", failure);
         }
 
+        internal static bool VisitOwnedTree(Location location, Func<Location, bool> visitor)
+        {
+            return VisitOwnedTree(location, visitor, new HashSet<Location>(), 0);
+        }
+
+        private static bool VisitOwnedTree(Location location, Func<Location, bool> visitor,
+            HashSet<Location> visited, int depth)
+        {
+            if (location == null || !visited.Add(location))
+                return true;
+            if (depth >= 64 || visited.Count > 256)
+                return false;
+            Ownership ownership;
+            if (!Actors.TryGetValue(location, out ownership))
+                return false;
+            if (!visitor(location))
+                return false;
+            foreach (WeakReference child in ownership.Children.ToArray())
+            {
+                Location dependent = child.Target as Location;
+                if (dependent != null && !VisitOwnedTree(dependent, visitor, visited, depth + 1))
+                    return false;
+            }
+            return true;
+        }
+
         private static void Discard(Location location, HashSet<Location> visited, int depth, ref Exception failure)
         {
             if (location == null || depth >= 64 || !visited.Add(location))

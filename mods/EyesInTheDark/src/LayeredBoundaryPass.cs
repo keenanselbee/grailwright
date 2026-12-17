@@ -33,8 +33,9 @@ namespace EyesInTheDark
             new BoundaryLayerFrame[3];
 
         private Transform _targetObject;
+        private Material _sourceMaterial;
         private float _maskIntensity;
-        private float _nativeIntensity;
+        private float _visibilityIntensity;
         private bool _hasNativeIntensity;
 
         internal bool Initialize(
@@ -48,6 +49,7 @@ namespace EyesInTheDark
             }
 
             ReleaseMaterials();
+            _sourceMaterial = sourceMaterial;
             _targetObject = targetObject;
             _maskIntensity = maskIntensity;
             for (int index = 0; index < _materials.Length; index++)
@@ -65,12 +67,26 @@ namespace EyesInTheDark
             return true;
         }
 
-        internal void SetNativeIntensity(float value)
+        internal bool IsReady(Material sourceMaterial, Transform targetObject)
         {
-            _nativeIntensity = float.IsNaN(value)
-                || float.IsInfinity(value)
-                    ? 0f
-                    : Mathf.Max(0f, value);
+            if (sourceMaterial == null || targetObject == null
+                || _sourceMaterial != sourceMaterial || _targetObject != targetObject)
+            {
+                return false;
+            }
+            for (int index = 0; index < _materials.Length; index++)
+            {
+                if (_materials[index] == null)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        internal void SetVisibility(bool visible)
+        {
+            _visibilityIntensity = visible ? 1f : 0f;
         }
 
         internal void SetLayer(
@@ -104,11 +120,13 @@ namespace EyesInTheDark
             }
 
             _targetObject = null;
+            _sourceMaterial = null;
+            _visibilityIntensity = 0f;
         }
 
         protected override void Execute(CustomPassContext context)
         {
-            if (_targetObject == null || _nativeIntensity <= 0.0001f)
+            if (_targetObject == null || _visibilityIntensity <= 0.0001f)
             {
                 return;
             }
@@ -134,7 +152,7 @@ namespace EyesInTheDark
                 {
                     material.SetFloat(
                         NativeIntensityId,
-                        _nativeIntensity);
+                        _visibilityIntensity);
                 }
                 CoreUtils.DrawFullScreen(context.cmd, material);
             }

@@ -84,7 +84,7 @@ namespace SoulAndService
         public string SummonerState;
     }
 
-    internal static class SoulSalvageRuntime
+    internal static partial class SoulSalvageRuntime
     {
         private const string SoulSalvageTemplateGuid =
             "7bdd3a1b62fb53d46b8a28142c18a110";
@@ -504,6 +504,10 @@ namespace SoulAndService
         private static bool _raiseAllEligibilityResult;
         private static bool _creatingRaisedServant;
         internal static bool IsCreatingRaisedServant => _creatingRaisedServant;
+        private static readonly ConditionalWeakTable<NpcHeroSummon, object>
+            RestoredOrdinarySummons = new ConditionalWeakTable<NpcHeroSummon, object>();
+        private static bool _nativeSummonCastHandled;
+        private static bool _nativeSoulRendDispatch;
         private static MethodInfo _bloodMagicGetExsanguinationSeverityMethod;
         private static bool _bloodMagicApiUnavailable;
         private static MethodInfo _eyesInTheDarkRegisterCorpseDrainMethod;
@@ -521,6 +525,10 @@ namespace SoulAndService
         internal static void Patch(Harmony harmony)
         {
             TransientServantSaveRuntime.Patch(harmony);
+            OrdinarySummonSaveRuntime.Patch(harmony);
+            harmony.Patch(
+                RequireMethod(typeof(NpcHeroSummon), "OnRestore"),
+                prefix: new HarmonyMethod(typeof(SoulSalvageRuntime), nameof(BeforeSummonRestore)));
             harmony.Patch(
                 RequireMethod(typeof(GameplayMemory), nameof(GameplayMemory.OnBeforeSerialize)),
                 prefix: new HarmonyMethod(
@@ -582,7 +590,10 @@ namespace SoulAndService
                     nameof(BeforeCastingEnded)),
                 postfix: new HarmonyMethod(
                     typeof(SoulSalvageRuntime),
-                    nameof(AfterCastingEnded)));
+                    nameof(AfterCastingEnded)),
+                finalizer: new HarmonyMethod(
+                    typeof(SoulSalvageRuntime),
+                    nameof(FinalizeCastingEnded)));
             harmony.Patch(
                 RequireMethod(typeof(NpcHeroSummon), "get_ManaExpended"),
                 prefix: new HarmonyMethod(
@@ -1240,22 +1251,63 @@ namespace SoulAndService
             }
         }
 
+        private static void BeforeSummonRestore(NpcHeroSummon __instance)
+        {
+            if (__instance != null)
+            {
+                RestoredOrdinarySummons.GetValue(__instance, ignored => new object());
+            }
+        }
+
+        internal static bool HasRaisedProvenance(NpcHeroSummon summon)
+        {
+            if (summon == null || summon is NpcHeroPetAlly)
+            {
+                return false;
+            }
+            string id = ((Model)summon).ID;
+            return Reanimations.ContainsKey(id)
+                || ReadPersistedInt(id, "raised_active") != 0;
+        }
+
         internal static void OnSummonInitialized(NpcHeroSummon summon)
         {
+            if (EncounterHostRuntime.IsRestoringSummon(summon))
+            {
+                return;
+            }
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
-            if (_creatingRaisedServant
-                || summon == null
+            if (summon == null
+                || summon is NpcHeroPetAlly
                 || plugin == null
                 || !plugin.IsEnabled
                 || !ReferenceEquals(summon.Ally, Hero.Current))
             {
                 return;
             }
+            if (summon.ParentModel != null
+                && TransientServantSaveRuntime.IsRaisedCopy(summon.ParentModel.ParentModel))
+            {
+                return;
+            }
 
             string summonId = ((Model)summon).ID;
+            if (ServantScopeRuntime.IsVanillaSummon(summon))
+            {
+                // Existing paid records stay dormant. Only an unpaid native
+                // identity loses its initial harvest entitlement across modes.
+                if (ReadPersistedInt(summonId, "ordinary_active") == 0)
+                {
+                    WritePersistedInt(summonId, "ordinary_native_created", 1);
+                }
+                return;
+            }
             bool persistent = plugin.PersistentServants != null
                 && plugin.PersistentServants.Value;
-            SetSummonSavedState(summon, persistent);
+            // Ordinary roots are governed at save time in both gameplay modes.
+            // Retain the older raised-record suppression during legacy recovery.
+            if (HasRaisedProvenance(summon))
+                SetSummonSavedState(summon, persistent);
             if (persistent
                 && ReadPersistedInt(summonId, "raised_active") != 0)
             {
@@ -1266,8 +1318,7 @@ namespace SoulAndService
                 EnsureRaisedPersistenceSceneListener();
                 return;
             }
-            if (persistent
-                && ReadPersistedInt(summonId, "ordinary_active") != 0)
+            if (ReadPersistedInt(summonId, "ordinary_active") != 0)
             {
                 int investedVigor = Math.Max(
                     0,
@@ -1292,6 +1343,17 @@ namespace SoulAndService
                             summon.Item)
                     };
                 OrdinarySummonInvestments[summonId] = investment;
+                return;
+            }
+            object restored;
+            if (ReadPersistedInt(summonId, "ordinary_native_created") != 0
+                || RestoredOrdinarySummons.TryGetValue(summon, out restored))
+            {
+                WritePersistedInt(summonId, "ordinary_native_created", 1);
+                OrdinarySummonInvestments[summonId] = new OrdinarySummonInvestment
+                {
+                    QualityTier = GetOrdinarySummonQualityTier(summon.Item)
+                };
                 return;
             }
             if (!plugin.SoulSalvageOverhaul.Value)
@@ -1372,19 +1434,11 @@ namespace SoulAndService
                 && Reanimations.ContainsKey(summonId);
         }
 
-        private static void SetSummonSavedState(
-            NpcHeroSummon summon,
-            bool persistent)
+        private static void SetSummonSavedState(NpcHeroSummon summon, bool persistent)
         {
-            if (summon == null || summon.ParentModel == null)
-            {
-                return;
-            }
-            Location location = summon.ParentModel.ParentModel;
-            if (!persistent && location != null)
-            {
-                ((Model)location).MarkedNotSaved = true;
-            }
+            if (!persistent && summon != null && summon.ParentModel != null
+                && summon.ParentModel.ParentModel != null)
+                summon.ParentModel.ParentModel.MarkedNotSaved = true;
         }
 
         private static bool TryRestorePersistentReanimation(
@@ -1527,6 +1581,10 @@ namespace SoulAndService
         {
             try
             {
+                // A summon bought while persistence was Off can now be saved
+                // after switching it On. Preserve its paid entitlement too;
+                // free native identities have no entry to manufacture here.
+                SaveOrdinarySummonInvestments();
                 if (_loadedRaisedPersistence == null)
                 {
                     WriteRaisedPersistencePayload(__instance);
@@ -3118,6 +3176,12 @@ namespace SoulAndService
             }
         }
 
+        private static void SaveOrdinarySummonInvestments()
+        {
+            foreach (KeyValuePair<string, OrdinarySummonInvestment> entry in OrdinarySummonInvestments)
+                SaveOrdinarySummonInvestment(entry.Key, entry.Value);
+        }
+
         private static void SaveOrdinarySummonInvestment(
             string summonId,
             OrdinarySummonInvestment investment)
@@ -3307,6 +3371,7 @@ namespace SoulAndService
 
         private static void ClearPersistedServant(string summonId)
         {
+            WritePersistedInt(summonId, "ordinary_native_created", 0);
             WritePersistedInt(summonId, "ordinary_active", 0);
             WritePersistedInt(summonId, "ordinary_investment", 0);
             WritePersistedInt(summonId, "ordinary_recovery_version", 0);
@@ -3474,6 +3539,7 @@ namespace SoulAndService
                 || !plugin.IsEnabled
                 || !plugin.SoulSalvageOverhaul.Value
                 || __instance == null
+                || plugin.KeepVanillaSummonsEffective
                 || !OrdinarySummonCastTiers.TryGetValue(__instance, out summonTier))
             {
                 return;
@@ -3822,6 +3888,7 @@ namespace SoulAndService
             bool lightCast,
             out CastState __state)
         {
+            _nativeSoulRendDispatch = false;
             __state = default(CastState);
             Item item;
             if (!TryGetSoulRendCastItem(hand, out item))
@@ -3845,6 +3912,9 @@ namespace SoulAndService
             {
                 TryCaptureFocusedHeavyTarget();
             }
+            // Native CastingEnded dispatches the spell graph synchronously.
+            // Expiry/death while charging must not consume this cast's fallback.
+            _nativeSoulRendDispatch = true;
         }
 
         private static void BeginSoulRendCast(
@@ -3864,6 +3934,7 @@ namespace SoulAndService
             _lightTarget = null;
             _heavyTarget = null;
             _lightResolvedManaReturn = 0.0f;
+            _nativeSummonCastHandled = false;
             if (!lightCast)
             {
                 TryCaptureFocusedHeavyTarget();
@@ -3906,8 +3977,13 @@ namespace SoulAndService
 
         private static void AfterCastingEnded(CastState __state)
         {
+            _nativeSoulRendDispatch = false;
             try
             {
+                if (_nativeSummonCastHandled)
+                {
+                    return;
+                }
                 if (__state.IsSoulSalvage && __state.IsHeavy)
                 {
                     if (_heavyTarget != null)
@@ -3943,6 +4019,18 @@ namespace SoulAndService
             ref float __result,
             float ____manaExpended)
         {
+            if (ServantScopeRuntime.IsVanillaSummon(__instance))
+            {
+                if (_nativeSoulRendDispatch)
+                {
+                    _nativeSummonCastHandled = true;
+                }
+                return true;
+            }
+            if (__instance is NpcHeroPetAlly)
+            {
+                return true;
+            }
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
             if (_heavyCastActive
                 && plugin != null
@@ -3970,6 +4058,18 @@ namespace SoulAndService
 
         private static bool BeforeDestroySummon(NpcHeroSummon __instance)
         {
+            if (ServantScopeRuntime.IsVanillaSummon(__instance))
+            {
+                if (_nativeSoulRendDispatch)
+                {
+                    _nativeSummonCastHandled = true;
+                }
+                return true;
+            }
+            if (__instance is NpcHeroPetAlly)
+            {
+                return true;
+            }
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
             Hero hero = Hero.Current;
             if (_heavyCastActive
@@ -4023,6 +4123,15 @@ namespace SoulAndService
 
         private static bool BeforeDestroyHeavyTarget(NpcElement __instance)
         {
+            if (__instance != null
+                && ServantScopeRuntime.IsVanillaSummon(__instance.TryGetElement<NpcHeroSummon>()))
+            {
+                if (_nativeSoulRendDispatch)
+                {
+                    _nativeSummonCastHandled = true;
+                }
+                return true;
+            }
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
             NpcHeroSummon lightTarget =
                 _pendingLightLayerPreserveSummon ?? _lightTarget;
@@ -4057,6 +4166,16 @@ namespace SoulAndService
 
         private static bool BeforeKillHeavyTarget(HealthElement __instance)
         {
+            NpcElement nativeTarget = __instance == null ? null : __instance.ParentModel as NpcElement;
+            if (nativeTarget != null
+                && ServantScopeRuntime.IsVanillaSummon(nativeTarget.TryGetElement<NpcHeroSummon>()))
+            {
+                if (_nativeSoulRendDispatch)
+                {
+                    _nativeSummonCastHandled = true;
+                }
+                return true;
+            }
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
             NpcHeroSummon lightTarget =
                 _pendingLightLayerPreserveSummon ?? _lightTarget;
@@ -4092,6 +4211,29 @@ namespace SoulAndService
             return false;
         }
 
+        private static void GetFinalServantHarvestRewards(
+            string summonId,
+            bool raisedServant,
+            Grailwright.Shared.CorpseQualityTier qualityTier,
+            int baseCorpseVigor,
+            out int mana,
+            out int vigor)
+        {
+            mana = 0;
+            vigor = 0;
+            if (!raisedServant
+                && ReadPersistedInt(summonId, "ordinary_native_created") != 0)
+            {
+                return;
+            }
+            mana = GetFractionalCorpseManaReward(qualityTier, ServantFinalRewardFraction);
+            if (!raisedServant)
+            {
+                vigor = SoulProgressionRuntime.GetScaledCorpseSoulVigorAward(
+                    baseCorpseVigor, ServantFinalRewardFraction);
+            }
+        }
+
         private static void CompleteLightSummonHarvest(NpcHeroSummon summon)
         {
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
@@ -4100,6 +4242,7 @@ namespace SoulAndService
                 || plugin == null
                 || hero == null
                 || summon == null
+                || !ServantScopeRuntime.IsManagedSummon(summon)
                 || !ReferenceEquals(summon, _lightTarget))
             {
                 return;
@@ -4195,9 +4338,8 @@ namespace SoulAndService
                     displayName + ": Empowerment severed"
                     + FormatManaReward(_lightResolvedManaReturn)
                     + (actualRefund > 0
-                        ? " | +" + actualRefund.ToString(
-                            CultureInfo.InvariantCulture)
-                            + " Soul Vigor"
+                        ? " | " + SoulProgressionRuntime.FormatSoulVigorGain(
+                            actualRefund)
                         : string.Empty));
                 SoulProgressionRuntime.ShowCommandUnlocksAfterSummonHarvest(
                     actualRefund);
@@ -4259,9 +4401,8 @@ namespace SoulAndService
                 }
                 if (vigorAward > 0)
                 {
-                    recoveryText += " | +"
-                        + vigorAward.ToString(CultureInfo.InvariantCulture)
-                        + " Soul Vigor";
+                    recoveryText += " | "
+                        + SoulProgressionRuntime.FormatSoulVigorGain(vigorAward);
                 }
                 SoulProgressionRuntime.ShowServantSoulRendStage(
                     "servant-rank-reduced",
@@ -4283,10 +4424,10 @@ namespace SoulAndService
                 return;
             }
 
-            _lightResolvedManaReturn = RestoreHeroMana(
-                GetFractionalCorpseManaReward(
-                    qualityTier,
-                    ServantFinalRewardFraction));
+            GetFinalServantHarvestRewards(summonId, raisedServant,
+                qualityTier, baseCorpseVigor, out int requestedMana,
+                out int requestedVigor);
+            _lightResolvedManaReturn = RestoreHeroMana(requestedMana);
             int soulVigorAward = 0;
             if (raisedServant)
             {
@@ -4299,10 +4440,7 @@ namespace SoulAndService
             {
                 OrdinarySummonInvestments.Remove(summonId);
                 ClearPersistedServant(summonId);
-                soulVigorAward = SoulProgressionRuntime.RestoreSoulVigor(
-                    SoulProgressionRuntime.GetScaledCorpseSoulVigorAward(
-                        baseCorpseVigor,
-                        ServantFinalRewardFraction));
+                soulVigorAward = SoulProgressionRuntime.RestoreSoulVigor(requestedVigor);
                 SoulProgressionRuntime.ShowSoulVigorHarvest(
                     displayName,
                     qualityTier,
@@ -4417,6 +4555,7 @@ namespace SoulAndService
             SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
             NpcElement npc = summon == null ? null : summon.ParentModel;
             if (plugin == null
+                || !ServantScopeRuntime.IsManagedSummon(summon)
                 || npc == null
                 || npc.HasBeenDiscarded
                 || !npc.IsAlive
@@ -4497,8 +4636,7 @@ namespace SoulAndService
                 committedVigor = afterVigor < beforeVigor
                     ? empowermentCost
                     : 0;
-                float roll = UnityEngine.Random.value;
-                multiplier = 1.20f + (0.30f * roll * roll);
+                multiplier = 1.30f;
                 empowered = SummonRuntime.TryEmpowerSummon(
                     summon,
                     multiplier);
@@ -6289,6 +6427,8 @@ namespace SoulAndService
                     < SoulProgressionRuntime.RaiseAllPower
                 || World.All<NpcHeroSummon>().Any(summon =>
                     summon != null
+                    && ServantScopeRuntime.IsManagedSummon(summon)
+                    && !(summon is NpcHeroPetAlly)
                     && !summon.HasBeenDiscarded
                     && summon.ParentModel != null
                     && !summon.ParentModel.HasBeenDiscarded
@@ -6879,6 +7019,8 @@ namespace SoulAndService
             Hero hero = Hero.Current;
             return hero != null
                 && summon != null
+                && ServantScopeRuntime.IsManagedSummon(summon)
+                && !(summon is NpcHeroPetAlly)
                 && !summon.HasBeenDiscarded
                 && npc != null
                 && !npc.HasBeenDiscarded
@@ -7009,11 +7151,11 @@ namespace SoulAndService
             if (component == null
                 || npc == null
                 || npc.Controller == null
-                || npc.Controller.AlivePrefab == null)
+                || NpcVisualRoot.GetAlivePrefab(npc.Controller) == null)
             {
                 return false;
             }
-            Transform root = npc.Controller.AlivePrefab.transform;
+            Transform root = NpcVisualRoot.GetAlivePrefab(npc.Controller).transform;
             Transform candidate = component.transform;
             return candidate != null
                 && (ReferenceEquals(candidate, root) || candidate.IsChildOf(root));
@@ -9503,8 +9645,17 @@ namespace SoulAndService
             }
         }
 
+        private static void FinalizeCastingEnded()
+        {
+            // Harmony finalizers also run when native dispatch throws before
+            // our completion postfix. Never leave the dispatch window open.
+            ClearLightCastState();
+        }
+
         private static void ClearLightCastState()
         {
+            _nativeSoulRendDispatch = false;
+            _nativeSummonCastHandled = false;
             _lightCastActive = false;
             _heavyCastActive = false;
             _lightHarvestCompleted = false;
@@ -10096,6 +10247,8 @@ namespace SoulAndService
                     ? null
                     : npc.TryGetElement<NpcHeroSummon>();
                 if (candidateSummon != null
+                    && !(candidateSummon is NpcHeroPetAlly)
+                    && ServantScopeRuntime.IsManagedSummon(candidateSummon)
                     && candidateSummon.Ally == hero
                     && npc.IsAlive)
                 {

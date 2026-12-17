@@ -43,6 +43,7 @@ namespace SoulAndService
                 DependentsGrandchildrenAndDeadCopiesAreExcluded();
                 InterruptedPreparationLeavesNoPermanentItemState();
                 DeliberatelySavedKnownCopyIsPreserved();
+                OrdinarySummonSaveTests.Run();
                 Console.WriteLine("Transient servant save executable regressions passed.");
                 return 0;
             }

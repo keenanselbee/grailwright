@@ -23,7 +23,7 @@ page when one is known; addon rows also include the parent Nexus mod they patch.
 | [Deeds of Avalon - Character Statistics](mods/DeedsOfAvalon) | 1.9.6 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/277) |
 | [Dishonored Dynamic Crosshair](mods/DishonoredDynamicCrosshair) | 3.7.6 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223) |
 | [Enemy Respawn Control](mods/EnemyRespawnControl) | 2.2.2 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/240) |
-| [Eyes in the Dark - Wyrdnight Overhaul](mods/EyesInTheDark) | 1.4.7 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/254) |
+| [Eyes in the Dark - Wyrdnight Overhaul](mods/EyesInTheDark) | 1.6.3 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/254) |
 | [First Person Arms Adjuster](mods/FirstPersonArmsAdjuster) | 1.0.5 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/263) |
 | [Grail Floating Text](mods/GrailFloatingText) | 2.7.0 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/247) |
 | [Killing Blow Mastery](mods/KillingBlowMastery) | 2.0.9 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/234) |
@@ -38,7 +38,7 @@ page when one is known; addon rows also include the parent Nexus mod they patch.
 | [No Player Light](mods/NoPlayerLight) | 1.3.5 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/238) |
 | [Battlecry Voice Tuner](mods/BattlecryVoiceTuner) | 1.4.5 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/252) |
 | [Reference Creature Spawner](mods/ReferenceCreatureSpawner) | 0.2.8 | Local diagnostic utility; source under `tools/reference-creature-spawner` |
-| [Soul and Service - Summon Overhaul](mods/SoulAndService) | 3.8.9 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/290) |
+| [Soul and Service - Summon Overhaul](mods/SoulAndService) | 4.0.4 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/290) |
 | [Steel and Bone - Expanded Combat and Difficulty](mods/SteelAndBone) | 4.5.4 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/241) |
 | [Torchlight Rekindled](mods/TorchlightRekindled) | 0.4.4 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/272) |
 | [Ultrawide Fixes](mods/UltrawideFixes) | 1.1.1 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/239) |

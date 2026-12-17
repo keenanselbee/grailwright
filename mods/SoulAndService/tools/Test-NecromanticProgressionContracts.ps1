@@ -111,7 +111,7 @@ foreach ($required in @(
 if (($progression -notmatch '(?s)GetOrInitializeHighSoulVigorPool\(.*?storedExtraction <= 0.*?return 0;.*?Mathf\.Clamp\(storedRemaining, 0, maximum\)') -or
     ($progression -notmatch '(?s)TryDrainHighSoulVigorPool\(.*?BeforeSoulVigor = beforeSoulVigor.*?BeforeRemaining = remaining.*?facts\.Set\(\s*SoulVigorKey.*?facts\.Set\(remainingKey.*?catch \(Exception exception\).*?TryRestoreHighSoulDrain\(receipt\)') -or
     ($progression -notmatch '(?s)TryGetExistingHighSoulVigorPool\(.*?\.initialized", int\.MinValue\) != 1.*?\.extraction", int\.MinValue\).*?!= expectedExtractionValue.*?storedRemaining % expectedExtractionValue != 0') -or
-    ($progression -notmatch '(?s)TryConsumeHighSoulServicePortion\(.*?TryGetExistingHighSoulVigorPool\(.*?Award = 0.*?remaining - extractionValue.*?TryRestoreHighSoulDrain\(receipt\)') -or
+    ($progression -notmatch '(?s)TryConsumeHighSoulServicePortion\(.*?TryGetExistingHighSoulVigorPool\(.*?remaining - extractionValue.*?Award = 0.*?TryRestoreHighSoulDrain\(receipt\)') -or
     ($progression -notmatch '(?s)ApplyHighSoulBindingAttempt\(.*?service-cycle.*?baseResistance.*?0\.90f.*?1\.10f.*?ApplyBindingAttempt\(')) {
     throw 'High-soul pools are not deterministic, bounded, transactional, and cycle-bound.'
 }

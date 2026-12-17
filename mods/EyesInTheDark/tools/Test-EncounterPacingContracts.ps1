@@ -9,16 +9,16 @@ $worldTimescaleSource = Get-Content -LiteralPath (Join-Path $modRoot "src\WorldT
 $pluginSource = Get-Content -LiteralPath (Join-Path $modRoot "src\EyesInTheDark.cs") -Raw
 
 foreach ($required in @(
-    'private const int ConfigSchemaVersion = 26;',
+    'private const int ConfigSchemaVersion = 30;',
     'private const float DefaultBaseNightMinutes = 6f;',
     'private const float DefaultMaximumThreatNightMinutes = 12f;',
-    'private const float DefaultPassiveThreatPerNight = 20.0f;',
+    'private const float DefaultPassiveThreatPerNight = 25.0f;',
     'private const float DefaultCombatThreatPerWindow = 2.0f;',
     'private const float DefaultCombatResponseSeconds = 1.5f;',
     'private const float DefaultBaseDangerBudget = 52.0f;',
     'private const float DefaultLongNightBonusScale = 0.35f;',
     'private const float DefaultMaximumLongNightBonus = 0.75f;',
-    'private const float DefaultBaseHazardPerMinute = 0.07f;',
+    'private const float DefaultBaseHazardPerMinute = 0.14f;',
     'private const float DefaultThreatHazardPerMinute = 0.60f;',
     'private const float DefaultNightProgressHazardPerMinute = 0.14f;',
     'private const float DefaultMinimumHazardTarget = 0.85f;',
@@ -26,9 +26,12 @@ foreach ($required in @(
     'private const float DefaultWarningSeconds = 6.0f;',
     'private const int DefaultMaximumPackSize = 2;',
     'private const float DefaultSidecarChance = 0.75f;',
-    'private const float DefaultKillThreatRelief = 35.0f;',
-    'private const float DefaultKillRecoverySeconds = 90.0f;',
-    'private const float DefaultEscapeRecoverySeconds = 180.0f;',
+    'private const float DefaultKillThreatReliefMinimum = 20.0f;',
+    'private const float DefaultKillThreatReliefMaximum = 30.0f;',
+    'private const float DefaultKillRecoveryMinimumSeconds = 45.0f;',
+    'private const float DefaultKillRecoveryMaximumSeconds = 75.0f;',
+    'private const float DefaultEscapeRecoveryMinimumSeconds = 60.0f;',
+    'private const float DefaultEscapeRecoveryMaximumSeconds = 90.0f;',
     'private const float DefaultFailedPlacementRecoverySeconds = 30.0f;',
     'context.WorldDurationMultiplier,',
     'maximumConfiguredNightMultiplier')) {
@@ -63,6 +66,8 @@ namespace EyesInTheDark
             public int RegionalPrimaries;
             public int TotalPrimaries;
             public int Groups;
+            public float FirstPlacementSecondsSum;
+            public int NightsWithPlacement;
             public float PeakThreatSum;
             public float MaximumPeakThreat;
             public float DurationSum;
@@ -147,11 +152,34 @@ namespace EyesInTheDark
                     "Each Watchful scenario retains regional candidates");
                 Ensure(metrics.Groups > 0,
                     "Actual 0.75 sidecar chance produces small groups");
+                float meanHunts = (float)metrics.Hunts / metrics.Nights;
+                float zeroFraction = (float)metrics.ZeroHuntNights / metrics.Nights;
+                if (scenarios[index].Name == "quiet")
+                {
+                    Ensure(meanHunts >= 0.75f && meanHunts <= 1.0f
+                            && zeroFraction <= 0.2f,
+                        "Watchful quiet nights retain a bounded, non-sparse hunt rate");
+                    Ensure(metrics.FirstPlacementSecondsSum / metrics.NightsWithPlacement < 300f,
+                        "Quiet-night first placements average before five active minutes");
+                }
+                else if (scenarios[index].Name == "frequent-combat")
+                {
+                    Ensure(meanHunts >= 0.55f && zeroFraction <= 0.4f,
+                        "Combat-heavy nights preserve post-combat breathing room with a bounded quiet fraction");
+                }
                 if (scenarios[index].RequiresHighThreat)
                 {
                     Ensure(metrics.MaximumPeakThreat >= 99f
                             && metrics.PeakThreatSum / metrics.Nights >= 75f,
                         "High-activity Watchful fixture exercises actual 75..100 threat");
+                    Ensure(meanHunts >= 1.75f && meanHunts <= 2.25f
+                            && zeroFraction == 0f
+                            && metrics.EncounterIntervalCount > 0
+                            && metrics.EncounterIntervalSum / metrics.EncounterIntervalCount
+                                >= 120f
+                            && metrics.EncounterIntervalSum / metrics.EncounterIntervalCount
+                                <= 220f,
+                        "High-pressure Watchful uses bounded repeated-hunt timing");
                 }
             }
 
@@ -162,7 +190,7 @@ namespace EyesInTheDark
                 + "uses accepted projectile/spell windows every 3s independently of "
                 + "HeroInUnrelatedCombat plus a two-second ordinary-combat flag every 120s. "
                 + "Official hunts last 25s, "
-                + "end in a kill, apply 35 relief, then use the 90s recovery. "
+                + "end in a kill, roll 20..30 relief once, then use 45..75s recovery. "
                 + "The 6..12 minute clock follows current ThreatState value, while "
                 + "the initial budget uses the production configured-maximum-night "
                 + "multiplier. This is an executable source model, not native-game evidence.");
@@ -232,7 +260,7 @@ namespace EyesInTheDark
             {
                 HunterCatalogDirector catalog = new HunterCatalogDirector(1000 + seed);
                 HunterSelectionResult selected = catalog.Select(Context(
-                    HuntRegion.HornsOfTheSouth, 30, threat, 100f, 2, 0.75f));
+                    HuntRegion.HornsOfTheSouth, 10, threat, 100f, 2, 0.75f));
                 Ensure(selected.Success, "Group-frequency selection");
                 if (selected.Plan.Count > 1) { groups++; }
             }
@@ -242,9 +270,69 @@ namespace EyesInTheDark
         private static void AssertOrdinaryCombatWarningContract()
         {
             HuntTuning tuning = WatchfulTuning(1f);
-            tuning.BaseHazardPerMinute = 60f;
+            tuning.BaseHazardPerMinute = 3f;
             tuning.ThreatHazardPerMinute = 0f;
             tuning.NightProgressHazardPerMinute = 0f;
+
+            HuntFrame pressureFrame = BaseFrame(100f, false, false);
+            pressureFrame.ActiveSeconds = 10f;
+            HuntDirector normalPressure = new HuntDirector(9100);
+            HuntDirector combatPressure = new HuntDirector(9100);
+            normalPressure.Tick(pressureFrame, tuning);
+            pressureFrame.HeroInUnrelatedCombat = true;
+            combatPressure.Tick(pressureFrame, tuning);
+            Near(combatPressure.HazardPressure, normalPressure.HazardPressure * 0.5f,
+                "Unrelated combat earns exactly half normal pressure");
+
+            HuntFrame paused = pressureFrame;
+            paused.CanAdvance = false;
+            float beforePaused = combatPressure.HazardPressure;
+            combatPressure.Tick(paused, tuning);
+            Near(combatPressure.HazardPressure, beforePaused,
+                "Paused gameplay earns no combat pressure");
+            HuntFrame protectedFrame = pressureFrame;
+            protectedFrame.HeroInUnrelatedCombat = false;
+            protectedFrame.IsProtected = true;
+            protectedFrame.IsExposed = false;
+            float beforeProtected = combatPressure.HazardPressure;
+            combatPressure.Tick(protectedFrame, tuning);
+            Near(combatPressure.HazardPressure, beforeProtected,
+                "Protection earns no pressure");
+            HuntFrame busyLane = pressureFrame;
+            busyLane.HeroInUnrelatedCombat = false;
+            busyLane.EncounterLaneBusy = true;
+            busyLane.PassiveStalkerOwnsLane = false;
+            float beforeBusyLane = combatPressure.HazardPressure;
+            combatPressure.Tick(busyLane, tuning);
+            Near(combatPressure.HazardPressure, beforeBusyLane,
+                "Non-passive encounter lane earns no pressure");
+            combatPressure.Resolve(HuntResolution.HunterKilled, tuning);
+            float beforeRecovery = combatPressure.HazardPressure;
+            combatPressure.Tick(pressureFrame, tuning);
+            Near(combatPressure.HazardPressure, beforeRecovery,
+                "Recovery earns no combat pressure");
+
+            HuntDirector cappedCombat = new HuntDirector(9104);
+            HuntFrame sustainedCombat = BaseFrame(100f, false, false);
+            sustainedCombat.HeroInUnrelatedCombat = true;
+            sustainedCombat.ActiveSeconds = 600f;
+            Ensure(cappedCombat.Tick(sustainedCombat, tuning).Kind
+                    == HuntDirectiveKind.None
+                    && cappedCombat.HazardPressure == cappedCombat.HazardTarget,
+                "Combat pressure caps at one target without a warning or placement");
+            sustainedCombat.HeroInUnrelatedCombat = false;
+            sustainedCombat.ActiveSeconds = 1f;
+            for (int second = 0; second < 7; second++)
+            {
+                Ensure(cappedCombat.Tick(sustainedCombat, tuning).Kind
+                        == HuntDirectiveKind.None,
+                    "Eight active seconds of post-combat grace block admission");
+            }
+            Ensure(cappedCombat.Tick(sustainedCombat, tuning).Kind
+                    == HuntDirectiveKind.WarningCommitted,
+                "Post-combat grace admits one fresh warning on the eighth active second");
+
+            tuning.BaseHazardPerMinute = 60f;
             HuntDirector director = new HuntDirector(9101);
             HuntFrame frame = BaseFrame(100f, false, false);
             HuntDirective first = director.Tick(frame, tuning);
@@ -278,16 +366,31 @@ namespace EyesInTheDark
             tuning.NightProgressHazardPerMinute = 0f;
             HuntDirector director = new HuntDirector(9102);
             HuntFrame held = BaseFrame(100f, true, true);
-            for (int second = 0; second < 4; second++)
+            held.ActiveSeconds = 0.01f;
+            for (int tick = 0; tick < 200 && !director.WantsEncounterLane; tick++)
             {
                 Ensure(director.Tick(held, tuning).Kind != HuntDirectiveKind.WarningCommitted,
                     "Passive watcher may accumulate pressure without placing");
             }
             Ensure(director.WantsEncounterLane && director.State == DirectorState.Roaming,
-                "Passive watcher exposes a pending handoff while holding the lane");
+                "Passive watcher exposes an early pending handoff while holding the lane");
+            Ensure(director.HazardPressure >= director.HazardTarget * 0.75f
+                    && director.HazardPressure < director.HazardTarget,
+                "Passive handoff starts at seventy-five-percent pressure before warning readiness");
             HuntFrame released = BaseFrame(100f, false, false);
-            Ensure(director.Tick(released, tuning).Kind == HuntDirectiveKind.WarningCommitted,
-                "Released passive lane begins a fresh warning");
+            released.ActiveSeconds = 0.01f;
+            HuntDirective warning = default(HuntDirective);
+            for (int tick = 0; tick < 200; tick++)
+            {
+                warning = director.Tick(released, tuning);
+                if (warning.Kind == HuntDirectiveKind.WarningCommitted)
+                {
+                    break;
+                }
+            }
+            Ensure(warning.Kind == HuntDirectiveKind.WarningCommitted,
+                "Released passive lane begins a fresh warning only when full pressure is ready");
+            released.ActiveSeconds = 1f;
             for (int second = 0; second < 5; second++)
             {
                 Ensure(director.Tick(released, tuning).Kind != HuntDirectiveKind.RequestPlacement,
@@ -295,6 +398,19 @@ namespace EyesInTheDark
             }
             Ensure(director.Tick(released, tuning).Kind == HuntDirectiveKind.RequestPlacement,
                 "Released lane requests placement after its fresh warning");
+
+            HuntDirector cutoff = new HuntDirector(9103);
+            HuntFrame nearDawn = BaseFrame(100f, false, false);
+            nearDawn.RemainingNightSeconds = 60f;
+            nearDawn.ActiveSeconds = 1f;
+            for (int tick = 0; tick < 120; tick++)
+            {
+                Ensure(cutoff.Tick(nearDawn, tuning).Kind
+                        != HuntDirectiveKind.WarningCommitted,
+                    "Sixty seconds remaining fails closed for a new warning");
+            }
+            Ensure(cutoff.State == DirectorState.Roaming,
+                "Near-dawn cutoff never leaves roaming");
         }
 
         private static Metrics RunSeededNights(Scenario scenario, int seedBase)
@@ -322,7 +438,7 @@ namespace EyesInTheDark
             ThreatState threat = new ThreatState();
             ThreatTuning threatTuning = new ThreatTuning
             {
-                PassiveThreatPerNight = 20f, ProtectedDecayPerMinute = 0f,
+                PassiveThreatPerNight = 25f, ProtectedDecayPerMinute = 0f,
                 InteriorDecayPerMinute = 0f, LoadReconstructionAtDawn = 8f,
                 GraceSeconds = 15f
             };
@@ -331,7 +447,7 @@ namespace EyesInTheDark
             {
                 IsKnownDaylight = false, IsValidWyrdNight = true,
                 IsOutdoor = true, IsProtected = false,
-                CanAdvanceActiveTime = false, NightProgress = 0f, ActiveSeconds = 0f
+                CanAdvanceActiveTime = false, NightProgress = 0f, ActiveSeconds = 0f, PassiveGainMultiplier = 1f
             }, threatTuning);
 
             float maximumNightMultiplier = WorldTimescalePolicy.PhaseDurationMultiplier(
@@ -384,7 +500,7 @@ namespace EyesInTheDark
                 {
                     IsKnownDaylight = false, IsValidWyrdNight = true,
                     IsOutdoor = true, IsProtected = false,
-                    CanAdvanceActiveTime = true, NightProgress = progress, ActiveSeconds = 1f
+                    CanAdvanceActiveTime = true, NightProgress = progress, ActiveSeconds = 1f, PassiveGainMultiplier = 1f
                 }, threatTuning);
                 if (combatActivity || projectileActivity)
                 {
@@ -404,11 +520,14 @@ namespace EyesInTheDark
                     HeroInUnrelatedCombat = unrelatedCombatRemaining > 0,
                     EncounterLaneBusy = fightRemaining > 0, PassiveStalkerOwnsLane = false,
                     CanAdvance = true, ActiveSeconds = 1f, Threat = threat.Value,
-                    NightProgress = progress, RemainingDangerBudget = pacing.RemainingBudget
+                    NightProgress = progress, RemainingDangerBudget = pacing.RemainingBudget,
+                    RemainingNightSeconds = (1f - progress) * nightMinutes * 60f
                 };
                 HuntDirective directive = director.Tick(frame, tuning);
                 if (directive.Kind == HuntDirectiveKind.RequestPlacement)
                 {
+                    Ensure(frame.RemainingNightSeconds > 60f,
+                        "Every modeled placement precedes the actual-clock cutoff");
                     HunterSelectionResult selected = catalog.Select(context);
                     if (!selected.Success)
                     {
@@ -422,6 +541,11 @@ namespace EyesInTheDark
                             "Model commits only affordable curated plans");
                         Ensure(after >= -0.001f && after <= before + 0.001f,
                             "Model budget remains bounded after a plan");
+                        if (hunts == 0)
+                        {
+                            metrics.FirstPlacementSecondsSum += elapsedSeconds;
+                            metrics.NightsWithPlacement++;
+                        }
                         hunts++;
                         spentBudget += selected.Plan.DangerCost;
                         if (lastPlacementSecond >= 0)
@@ -446,7 +570,7 @@ namespace EyesInTheDark
                     if (fightRemaining == 0)
                     {
                         director.Resolve(HuntResolution.HunterKilled, tuning);
-                        threat.Reduce(35f, ThreatChangeCause.OfficialHunterKilled);
+                        threat.Reduce(director.ResolvedKillThreatRelief, ThreatChangeCause.OfficialHunterKilled);
                     }
                 }
                 if (unrelatedCombatRemaining > 0) { unrelatedCombatRemaining--; }
@@ -469,10 +593,11 @@ namespace EyesInTheDark
         {
             return new HuntTuning
             {
-                BaseHazardPerMinute = 0.07f, ThreatHazardPerMinute = 0.60f,
+                BaseHazardPerMinute = 0.14f, ThreatHazardPerMinute = 0.60f,
                 NightProgressHazardPerMinute = 0.14f, MinimumHazardTarget = 0.85f,
                 MaximumHazardTarget = 1.15f, WarningSeconds = 6f,
-                KillRecoverySeconds = 90f, EscapeRecoverySeconds = 180f,
+                KillRecoveryMinimumSeconds = 45f, KillRecoveryMaximumSeconds = 75f,
+                KillThreatReliefMinimum = 20f, KillThreatReliefMaximum = 30f, EscapeRecoveryMinimumSeconds = 60f, EscapeRecoveryMaximumSeconds = 90f,
                 FailedPlacementRecoverySeconds = 30f, HunterDangerCost = hunterDangerCost
             };
         }
@@ -485,7 +610,8 @@ namespace EyesInTheDark
                 HeroInUnrelatedCombat = false, EncounterLaneBusy = laneBusy,
                 PassiveStalkerOwnsLane = passiveOwnsLane, CanAdvance = true,
                 ActiveSeconds = 1f, Threat = 0f, NightProgress = 0f,
-                RemainingDangerBudget = budget
+                RemainingDangerBudget = budget,
+                RemainingNightSeconds = float.PositiveInfinity
             };
         }
 
@@ -529,6 +655,8 @@ namespace EyesInTheDark
                 + "/" + meanDuration.ToString("0.0")
                 + "/" + metrics.MaximumDuration.ToString("0")
                 + "; spentBudgetMean=" + meanSpentBudget.ToString("0.00")
+                + "; firstPlacementMean="
+                + (metrics.FirstPlacementSecondsSum / Math.Max(1, metrics.NightsWithPlacement)).ToString("0.0")
                 + "; encounterIntervalMean=" + meanEncounterInterval + ".");
         }
 

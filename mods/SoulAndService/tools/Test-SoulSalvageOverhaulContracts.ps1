@@ -213,7 +213,7 @@ foreach ($required in @(
     'Mathf.Clamp01(power / 200.0f)',
     'npc.Health.IncreaseBy(requestedHealing)',
     'SummonRuntime.IsEmpoweredSummon(summon)',
-    '1.20f + (0.30f * roll * roll)',
+    'multiplier = 1.30f;',
     'SummonRuntime.TryEmpowerSummon(',
     'GetEmpowermentSoulVigorCost(summon, power)',
     'AddEmpowermentSoulVigorInvestment(',
@@ -482,7 +482,7 @@ if ($runtimeSource -notmatch '(?s)CompleteLightSummonHarvest\(.*?IsEmpoweredSumm
 }
 if ($progressionSource -notmatch '(?s)ShowServantSoulRendStage\(.*?"servant-soul-rend".*?"servant-soul-rend-" \+ summonId.*?eventId,\s*text,\s*"necro",\s*"High",\s*collapseKey,\s*"Status",\s*"Short"' -or
     $runtimeSource -notmatch '(?s)"servant-empowerment-severed",\s*summonId,\s*displayName \+ ": Empowerment severed"\s*\+ FormatManaReward\(_lightResolvedManaReturn\).*?actualRefund > 0' -or
-    $runtimeSource -notmatch '(?s)if \(_lightResolvedManaReturn > 0\.0f\).*?" Mana";.*?if \(vigorAward > 0\).*?" Soul Vigor";.*?ShowServantSoulRendStage\(\s*"servant-rank-reduced",\s*summonId,.*?" -> ".*?GetRankLabel\(currentRank\)') {
+    $runtimeSource -notmatch '(?s)if \(_lightResolvedManaReturn > 0\.0f\).*?" Mana";.*?if \(vigorAward > 0\).*?FormatSoulVigorGain\(vigorAward\);.*?ShowServantSoulRendStage\(\s*"servant-rank-reduced",\s*summonId,.*?" -> ".*?GetRankLabel\(currentRank\)') {
     throw 'Staged servant Soul Rend GFT does not use dedicated per-servant High/Short Necrotic Status messages with conditional resource segments.'
 }
 if ($runtimeSource.Contains('Next cast unbinds')) {
@@ -980,7 +980,7 @@ foreach ($required in @(
         throw "Raised-servant save-safety contract is missing: $required"
     }
 }
-if ($runtimeSource -notmatch '(?s)namespace SoulAndService\s*\{\s*\[Serializable\]\s*public sealed class RaisedPersistencePayload.*?\[Serializable\]\s*public sealed class RaisedPersistenceSnapshot.*?internal static class SoulSalvageRuntime') {
+if ($runtimeSource -notmatch '(?s)namespace SoulAndService\s*\{\s*\[Serializable\]\s*public sealed class RaisedPersistencePayload.*?\[Serializable\]\s*public sealed class RaisedPersistenceSnapshot.*?internal static (?:partial )?class SoulSalvageRuntime') {
     throw 'Raised-servant persistence must retain its public legacy JSON reader DTOs.'
 }
 if ($runtimeSource -notmatch '(?s)EnsureRaisedPersistenceSceneListener\(\).*?try.*?World\.EventSystem\.ListenTo.*?catch \(Exception exception\).*?LogRaisedPersistenceWarning' -or
@@ -1119,13 +1119,13 @@ foreach ($forbidden in @(
 
 foreach ($document in @($readme, $nexus)) {
     foreach ($required in @(
-        '40-60%',
+        '60-80%',
         'Power 200',
         '30 base mana',
         '2-4',
-        '3 minutes',
-        '20 minutes',
-        '50 minutes',
+        '6 minutes',
+        '40 minutes',
+        '100 minutes',
         '20%/35%/50%',
         'Swarm',
         'Empower')) {
@@ -1139,8 +1139,8 @@ foreach ($required in @(
     'SoulVigorAtNormalMaximumPower = 1000.0f',
     'SoulVigorAtAbsoluteMaximumPower = 5000.0f',
     '(10.0f * x * x * x) - (70.0f * x * x) + (160.0f * x)',
-    'Mathf.Lerp(0.75f, 1.00f, power / 100.0f)',
-    'Mathf.Lerp(1.25f, 1.00f, power / 100.0f)',
+    'Mathf.Lerp(0.90f, 1.00f, power / 100.0f)',
+    'Mathf.Lerp(1.10f, 1.00f, power / 100.0f)',
     'Mathf.Lerp(1.00f, 1.25f, (power - 100.0f) / 100.0f)',
     'Mathf.Lerp(1.00f, 0.75f, (power - 100.0f) / 100.0f)',
     'progress += GetBindingIncrement(bindingFingerprint, attempt)',

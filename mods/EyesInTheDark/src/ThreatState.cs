@@ -27,6 +27,7 @@ namespace EyesInTheDark
         CorpseDrain,
         Battlecry,
         StalkerProvoked,
+        StalkerKilled,
         OfficialHunterKilled,
         HunterEscaped,
         DiagnosticOverride
@@ -50,6 +51,7 @@ namespace EyesInTheDark
         public bool CanAdvanceActiveTime;
         public float NightProgress;
         public float ActiveSeconds;
+        public float PassiveGainMultiplier;
     }
 
     internal struct ThreatUpdateResult
@@ -258,7 +260,9 @@ namespace EyesInTheDark
                         progress - _lastNightProgress);
                     float passive = progressDelta
                         * ClampNonNegative(
-                            tuning.PassiveThreatPerNight);
+                            tuning.PassiveThreatPerNight)
+                        * (IsFinitePositive(frame.PassiveGainMultiplier)
+                            ? frame.PassiveGainMultiplier : 1f);
                     if (passive > 0f)
                     {
                         Value = ClampThreat(Value + passive);
@@ -307,6 +311,7 @@ namespace EyesInTheDark
             if (_diagnosticOverrideActive
                 || !IsFinitePositive(amount)
                 || (cause != ThreatChangeCause.OfficialHunterKilled
+                    && cause != ThreatChangeCause.StalkerKilled
                     && cause != ThreatChangeCause.HunterEscaped))
             {
                 return Result(
@@ -434,7 +439,6 @@ namespace EyesInTheDark
 
     internal sealed class ThreatActivityLimiter
     {
-        private const float MovementCommitSeconds = 15f;
         private const float AcquisitionWindowSeconds = 5f;
         private const float CombatImmediateRepeatSeconds = 0.1f;
 
@@ -447,13 +451,11 @@ namespace EyesInTheDark
         private readonly WindowedAccumulator _acquisition =
             new WindowedAccumulator();
 
-        private float _movementSeconds;
         private string _lastCombatFingerprint;
         private double _lastCombatFingerprintSeconds = double.NegativeInfinity;
 
         public void ResetNight()
         {
-            _movementSeconds = 0f;
             _lastCombatFingerprint = null;
             _lastCombatFingerprintSeconds = double.NegativeInfinity;
             _combat.Reset();
@@ -464,7 +466,6 @@ namespace EyesInTheDark
 
         public void Suspend()
         {
-            _movementSeconds = 0f;
             _combat.Reset();
             _acquisition.Reset();
         }
@@ -476,22 +477,10 @@ namespace EyesInTheDark
         {
             if (!sustainedMovement || !IsFinitePositive(activeSeconds))
             {
-                _movementSeconds = 0f;
                 return 0f;
             }
-
-            _movementSeconds += activeSeconds;
-            if (_movementSeconds < MovementCommitSeconds)
-            {
-                return 0f;
-            }
-
-            int commits = (int)(_movementSeconds / MovementCommitSeconds);
-            _movementSeconds -= commits * MovementCommitSeconds;
             return ClampNonNegative(threatPerMinute)
-                * MovementCommitSeconds
-                / 60f
-                * commits;
+                * activeSeconds / 60f;
         }
 
         public bool RecordCombat(

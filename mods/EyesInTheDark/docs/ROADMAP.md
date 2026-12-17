@@ -18,6 +18,23 @@ Current rules live in [COMPATIBILITY.md](COMPATIBILITY.md), release acceptance
 in [TEST-MATRIX.md](TEST-MATRIX.md), and the completed hardening audit in
 [COMPATIBILITY-HARDENING-GOAL.md](COMPATIBILITY-HARDENING-GOAL.md).
 
+## Current watcher gameplay
+
+Version `1.5.5` implements doubled threat while watched, one intimidation
+decision per watcher, modest early-kill relief and promotion of the original
+actor into an eligible official hunt. Implementation, release evidence and
+native acceptance are tracked in [WATCHER-GAMEPLAY-GOAL.md](WATCHER-GAMEPLAY-GOAL.md).
+
+## Current pacing and dawn work
+
+Version `1.5.0` implements earlier Watchful pressure, proportional movement
+threat, 45-to-90-second recovery, safe watcher handoff and dawn departure. Version `1.5.5` supersedes the normal
+pressure-triggered handoff with watcher promotion and intimidation.
+New encounters stop during the final 60 estimated real seconds before dawn.
+Schema 28 introduces explicit randomized outcome ranges and refreshes changed defaults. Local verification and native
+acceptance are tracked in [PACING-AND-DAWN-GOAL.md](PACING-AND-DAWN-GOAL.md);
+live release finalization is tracked alongside local verification.
+
 ## Current encounter improvements
 
 Version `1.4.7` implements the scheduling, bounded retry, automatic Wyrdspawn
@@ -51,7 +68,8 @@ historical values.
   confirmed.
 - Keep gameplay, HUD, boundary visuals, GFT presentation, and integrations
   independently recoverable when an optional part fails.
-- Do not add custom save data, custom rewards, custom enemies, indoor hunts,
+- Wyrdknight returns may store their cooldown in native per-save memory. Do not
+  add other custom save data, custom rewards, custom enemies, indoor hunts,
   broad AI ownership, or compatibility layers before 0.8.3.
 - Run focused automated contracts and a clean build after each implementation
   milestone. Do not substitute deferred in-game testing for these checks.

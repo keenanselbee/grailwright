@@ -65,6 +65,12 @@ namespace SoulAndService
                 // Common human roles. These assets are equipped-role portraits, so
                 // the exact template identity is retained rather than guessing from
                 // a localized name at runtime.
+                { "cd607ea044fdfd04aab5a842cba1dea8", "humanoid_melee.png" },
+                { "e5c7760bf65f215469efca6b005199e0", "humanoid_heavy.png" },
+                { "9257184245e8d194084131804ffe6f1b", "humanoid_ranged.png" },
+                { "f164d147c7a02eb4fae235378c1eb6bc", "humanoid_ranged.png" },
+                { "7d21b31eb69468343b15cc12bebbe92b", "humanoid_melee.png" },
+                { "d9c8a672c9512a34cb38f59f44d69186", "humanoid_heavy.png" },
                 { "b0971c17afcef6547964cd8f953a261e", "humanoid_melee.png" },
                 { "e43501633c7dddf499b474962353c743", "humanoid_heavy.png" },
                 { "c42189eb9e1bd464496d5e934160d7e6", "humanoid_melee.png" },

@@ -21,8 +21,8 @@ foreach ($required in @(
 }
 
 foreach ($required in @(
-    "private const float StandaloneMeterBaselineOffsetX = 9.0f;",
-    "private const float StandaloneMeterBaselineOffsetY = -9.0f;",
+    "private const float StandaloneMeterBaselineOffsetX = 0.0f;",
+    "private const float StandaloneMeterBaselineOffsetY = 0.0f;",
     "if (!_placeMeterBelowResourceBars)",
     "meterOffsetX += StandaloneMeterBaselineOffsetX;",
     "meterOffsetY += StandaloneMeterBaselineOffsetY;")) {
@@ -111,6 +111,7 @@ foreach ($required in @(
     '&& !placeBelowResourceBars',
     '&& adjustSummonUiForThreatMeter',
     'ResourceBarRowHeightInSummonParentLocal(',
+    'ThreatMeterArtwork.ManaHeight + _artwork.TopGap',
     'summonParent.parent',
     'summonLayoutParent.InverseTransformVector(worldSpacing)',
     'Vector2.up * (rowHeight',
@@ -157,6 +158,20 @@ foreach ($required in @(
 
 if ($meterSource.Contains('sourceMaterial.SetVector(')) {
     throw "Eyes in the Dark modifies a shared source material while correcting mirrored animation."
+}
+
+foreach ($required in @(
+    '_artwork.MinimumX + _artwork.MaximumX',
+    '_artwork.MaximumX - _artwork.MinimumX',
+    'ThreatMeterArtwork.CenterY(_artwork, placeBelowResourceBars)',
+    'ThreatMeterArtwork.ManaHeight * ThreatMeterArtwork.HeightScale',
+    'CreateMeterImage("Threat Background", _ownedBackgroundSprite)',
+    'CreateMeterImage("Threat Glow", _ownedNeutralSprite)',
+    'UnityEngine.Object.Destroy(_ownedBackgroundSprite);',
+    'UnityEngine.Object.Destroy(_ownedBackgroundTexture);')) {
+    if (!$meterSource.Contains($required)) {
+        throw "Eyes in the Dark is missing native-shaped meter geometry or owned-artwork lifetime token: $required"
+    }
 }
 
 Write-Host "Eyes in the Dark ownership and Glorious placement contracts passed."

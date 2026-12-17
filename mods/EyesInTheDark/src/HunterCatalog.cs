@@ -73,6 +73,7 @@ namespace EyesInTheDark
         public readonly float SidecarWeight;
         public readonly int MaximumCopies;
         public readonly HunterSafetyFlags SafetyFlags;
+        public readonly int PreferredThroughLevel;
 
         public bool IsUniversal
         {
@@ -114,7 +115,8 @@ namespace EyesInTheDark
             float primaryWeight,
             float sidecarWeight,
             int maximumCopies,
-            HunterSafetyFlags safetyFlags)
+            HunterSafetyFlags safetyFlags,
+            int preferredThroughLevel = 0)
         {
             Id = id;
             TemplateGuid = templateGuid;
@@ -129,6 +131,20 @@ namespace EyesInTheDark
             SidecarWeight = sidecarWeight;
             MaximumCopies = maximumCopies;
             SafetyFlags = safetyFlags;
+            PreferredThroughLevel = preferredThroughLevel;
+        }
+
+        public float LeaderLevelWeight(int playerLevel, float strongestAvailableCost)
+        {
+            // Authored leadership windows are separate from minimum-level safety.
+            // Keep the best affordable option and every untuned profile at full weight.
+            if (PreferredThroughLevel <= 0 || playerLevel <= PreferredThroughLevel
+                || DangerCost >= strongestAvailableCost)
+            {
+                return 1f;
+            }
+            float progress = Math.Min(1f, (playerLevel - PreferredThroughLevel) / 10f);
+            return 1f - 0.8f * progress * progress * (3f - 2f * progress);
         }
     }
 
@@ -324,7 +340,7 @@ namespace EyesInTheDark
                 1.05f,
                 0.8f,
                 1,
-                HunterSafetyFlags.CanBeSidecar),
+                HunterSafetyFlags.CanBeSidecar, 12),
             new HunterProfile(
                 "grindylow-hos",
                 "fa79aaa0bff59484dab2cf35c5ea805c",
@@ -338,7 +354,7 @@ namespace EyesInTheDark
                 1f,
                 0.75f,
                 1,
-                HunterSafetyFlags.CanBeSidecar),
+                HunterSafetyFlags.CanBeSidecar, 12),
             new HunterProfile(
                 "redcap-hos",
                 "a32e5074492cce34f89ff0667fdb41b7",
@@ -352,7 +368,7 @@ namespace EyesInTheDark
                 1.0f,
                 0.75f,
                 1,
-                HunterSafetyFlags.CanBeSidecar),
+                HunterSafetyFlags.CanBeSidecar, 12),
             new HunterProfile(
                 "corpse-eater-hos",
                 "1a41678c288c2264c8bcfad7a6eb3ba3",
@@ -366,7 +382,7 @@ namespace EyesInTheDark
                 0.9f,
                 0.6f,
                 1,
-                HunterSafetyFlags.CanBeSidecar),
+                HunterSafetyFlags.CanBeSidecar, 12),
             new HunterProfile(
                 "zombie-hos",
                 "1d110a8ec95ab1745a364562ec311e50",
@@ -380,7 +396,7 @@ namespace EyesInTheDark
                 0.95f,
                 0.7f,
                 1,
-                HunterSafetyFlags.CanBeSidecar),
+                HunterSafetyFlags.CanBeSidecar, 12),
             new HunterProfile(
                 "drowner-hos",
                 "bb613531c5d3bf5499ea3b8103a4024e",
@@ -394,7 +410,7 @@ namespace EyesInTheDark
                 0.9f,
                 0.65f,
                 1,
-                HunterSafetyFlags.CanBeSidecar),
+                HunterSafetyFlags.CanBeSidecar, 12),
             new HunterProfile(
                 "skeleton-hos",
                 "386190b9f098e414c8d88472306aaad8",
@@ -478,7 +494,7 @@ namespace EyesInTheDark
                 0.95f,
                 0.45f,
                 1,
-                HunterSafetyFlags.CanBeSidecar),
+                HunterSafetyFlags.CanBeSidecar, 28),
             new HunterProfile(
                 "flamegobbler-cuanacht",
                 "3ee77eec66700c04bbd68559c54ab196",
@@ -492,7 +508,7 @@ namespace EyesInTheDark
                 0.9f,
                 0.4f,
                 1,
-                HunterSafetyFlags.CanBeSidecar),
+                HunterSafetyFlags.CanBeSidecar, 28),
             new HunterProfile(
                 "grindylow-cuanacht",
                 "1b0f005502932a54cbc99e4376837125",
@@ -506,7 +522,7 @@ namespace EyesInTheDark
                 0.9f,
                 0.35f,
                 1,
-                HunterSafetyFlags.CanBeSidecar),
+                HunterSafetyFlags.CanBeSidecar, 28),
             new HunterProfile(
                 "redcap-cuanacht",
                 "2f0d374f6ac405648adc3b610d305a61",
@@ -520,7 +536,7 @@ namespace EyesInTheDark
                 0.9f,
                 0.4f,
                 1,
-                HunterSafetyFlags.CanBeSidecar),
+                HunterSafetyFlags.CanBeSidecar, 28),
             new HunterProfile(
                 "zombie-cuanacht",
                 "cb4b4e390f0134049ade6d9aa0680787",
@@ -534,7 +550,7 @@ namespace EyesInTheDark
                 0.85f,
                 0.4f,
                 1,
-                HunterSafetyFlags.CanBeSidecar),
+                HunterSafetyFlags.CanBeSidecar, 28),
             new HunterProfile(
                 "mistling-cuanacht",
                 "f673e122b6f7e984fab5758d91f84031",
@@ -576,7 +592,7 @@ namespace EyesInTheDark
                 0.8f,
                 0.3f,
                 1,
-                HunterSafetyFlags.CanBeSidecar),
+                HunterSafetyFlags.CanBeSidecar, 28),
             new HunterProfile(
                 "lost-knight-cuanacht",
                 "4b7066c81a33ff94fb304721a5bc306d",
@@ -660,7 +676,7 @@ namespace EyesInTheDark
                 0.95f,
                 0.4f,
                 1,
-                HunterSafetyFlags.CanBeSidecar),
+                HunterSafetyFlags.CanBeSidecar, 40),
             new HunterProfile(
                 "mistling-forlorn",
                 "6f7fcf075b9e8f64495fc893f853bceb",
@@ -674,7 +690,7 @@ namespace EyesInTheDark
                 0.75f,
                 0f,
                 1,
-                HunterSafetyFlags.None),
+                HunterSafetyFlags.None, 40),
             new HunterProfile(
                 "bonemask-mage-forlorn",
                 "32ca9a1e4c52a2644bd1cfb2bfdeaba1",
@@ -688,7 +704,7 @@ namespace EyesInTheDark
                 0.8f,
                 0f,
                 1,
-                HunterSafetyFlags.None),
+                HunterSafetyFlags.None, 40),
             new HunterProfile(
                 "bonemask-melee-forlorn",
                 "15fa95ee39d224a47be5c17d489ecbb2",
@@ -702,7 +718,7 @@ namespace EyesInTheDark
                 0.8f,
                 0f,
                 1,
-                HunterSafetyFlags.None),
+                HunterSafetyFlags.None, 40),
             new HunterProfile(
                 "zombie-forlorn",
                 "05f867f360d54da4bbd50560c73abdf9",
@@ -829,7 +845,7 @@ namespace EyesInTheDark
                 0.95f,
                 0.5f,
                 1,
-                HunterSafetyFlags.CanBeSidecar),
+                HunterSafetyFlags.CanBeSidecar, 32),
             new HunterProfile(
                 "drowner-two-hand-sarras",
                 "a5d157a124dbe114a9deb6a37da3358c",
@@ -843,7 +859,7 @@ namespace EyesInTheDark
                 0.85f,
                 0.4f,
                 1,
-                HunterSafetyFlags.CanBeSidecar),
+                HunterSafetyFlags.CanBeSidecar, 38),
             new HunterProfile(
                 "deckhand-sarras",
                 "c446b238e2f87d34ebb56bd87ce6a8b2",
@@ -857,7 +873,7 @@ namespace EyesInTheDark
                 0.9f,
                 0.4f,
                 1,
-                HunterSafetyFlags.CanBeSidecar),
+                HunterSafetyFlags.CanBeSidecar, 38),
             new HunterProfile(
                 "mariner-sarras",
                 "629e018fb6cd5c04d880ae6cb4b8bc12",
@@ -871,7 +887,7 @@ namespace EyesInTheDark
                 0.85f,
                 0f,
                 1,
-                HunterSafetyFlags.None),
+                HunterSafetyFlags.None, 38),
             new HunterProfile(
                 "finbled-light-sarras",
                 "9257f74ad720b4d4cab2fad445d6eabb",
@@ -1019,6 +1035,18 @@ namespace EyesInTheDark
             return false;
         }
 
+        internal static HunterProfile FindByTemplate(string templateGuid)
+        {
+            foreach (HunterProfile profile in Profiles)
+            {
+                if (string.Equals(profile.TemplateGuid, templateGuid, StringComparison.OrdinalIgnoreCase))
+                {
+                    return profile;
+                }
+            }
+            return null;
+        }
+
         public float MinimumEligibleDangerCost(HunterSelectionContext context)
         {
             context.RemainingBudget = float.MaxValue;
@@ -1093,7 +1121,7 @@ namespace EyesInTheDark
             {
                 // Regional creatures normally lead. A rare universal encounter
                 // remains possible, but never twice in a row with alternatives.
-                bool chooseUniversal = _recentProfiles.Count > 0
+                bool chooseUniversal = context.Threat < 75f && _recentProfiles.Count > 0
                     && _recentProfiles[0] != "wyrdspirit-contact"
                     && _random.NextDouble() < 0.1d;
                 bool universalAvailable = primaryPool.Exists(
@@ -1109,6 +1137,27 @@ namespace EyesInTheDark
                 }
             }
 
+            // Marked hunts should not repeatedly resolve as a lone basic enemy
+            // while stronger, already safety-filtered regional leads are affordable.
+            if (context.Threat >= 75f
+                && primaryPool.Exists(candidate => candidate.Profile.Tier >= 2))
+            {
+                primaryPool.RemoveAll(candidate => candidate.Profile.Tier < 2);
+            }
+
+            float strongestAvailableCost = 0f;
+            foreach (WeightedProfile candidate in primaryPool)
+            {
+                if (!candidate.Profile.IsUniversal)
+                    strongestAvailableCost = Math.Max(strongestAvailableCost, candidate.Profile.DangerCost);
+            }
+            for (int index = 0; index < primaryPool.Count; index++)
+            {
+                WeightedProfile candidate = primaryPool[index];
+                primaryPool[index] = new WeightedProfile(candidate.Profile, candidate.Weight
+                    * candidate.Profile.LeaderLevelWeight(context.PlayerLevel, strongestAvailableCost));
+            }
+
             string filterSummary = JoinLimited(filters, 120);
             string weightSummary = DescribeWeights(primaryPool);
             HunterProfile primary = Choose(primaryPool);
@@ -1121,6 +1170,29 @@ namespace EyesInTheDark
                     "eligible pool is empty");
             }
 
+            return BuildPlan(primary, context, costMultiplier, filterSummary, weightSummary);
+        }
+
+        internal HunterSelectionResult SelectWithExistingPrimary(
+            HunterSelectionContext context, string templateGuid)
+        {
+            float multiplier = Clamp(context.DangerCostMultiplier, 0.5f, 2f);
+            foreach (HunterProfile profile in Profiles)
+            {
+                if (!string.Equals(profile.TemplateGuid, templateGuid, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                string reason = HardFilterReason(profile, context, multiplier, false);
+                if (!string.IsNullOrEmpty(reason))
+                    return new HunterSelectionResult(null, reason, string.Empty, reason);
+                return BuildPlan(profile, context, multiplier, string.Empty, "existing watcher");
+            }
+            return new HunterSelectionResult(null, "unreviewed template", string.Empty, "unreviewed template");
+        }
+
+        private HunterSelectionResult BuildPlan(HunterProfile primary,
+            HunterSelectionContext context, float costMultiplier,
+            string filterSummary, string weightSummary)
+        {
             HuntEncounterPlan plan = new HuntEncounterPlan(primary);
             int packCap = SafetyPackCap(context.PlayerLevel);
             packCap = Math.Min(
@@ -1344,7 +1416,7 @@ namespace EyesInTheDark
         {
             float chance = Clamp(configuredChance, 0f, 1f)
                 * (0.35f + 0.65f
-                    * Clamp(threat / 100f, 0f, 1f));
+                    * Clamp(threat / 75f, 0f, 1f));
             if (currentCount >= 2)
             {
                 chance *= 0.55f;

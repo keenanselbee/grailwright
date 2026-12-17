@@ -13,9 +13,9 @@ using HarmonyLib;
 [assembly: AssemblyDescription("A focused overhaul of hero summons and Soul Rend")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Soul and Service - Summon Overhaul")]
-[assembly: AssemblyVersion("3.8.9.0")]
-[assembly: AssemblyFileVersion("3.8.9.0")]
-[assembly: AssemblyInformationalVersion("3.8.9")]
+[assembly: AssemblyVersion("4.0.4.0")]
+[assembly: AssemblyFileVersion("4.0.4.0")]
+[assembly: AssemblyInformationalVersion("4.0.4")]
 
 namespace SoulAndService
 {
@@ -102,6 +102,13 @@ namespace SoulAndService
         internal float SoulClaimThresholdAdjustment { get; }
     }
 
+    public enum ServantInformationMode
+    {
+        Compact,
+        Detailed,
+        Off
+    }
+
     public enum SoulforgedRankOverride
     {
         Disabled = -1,
@@ -182,11 +189,11 @@ namespace SoulAndService
     {
         public const string PluginGuid = "ks.tgfoa.soul-and-service";
         public const string PluginName = "Soul and Service";
-        public const string PluginVersion = "3.8.9";
+        public const string PluginVersion = "4.0.4";
 
         private const int ConfigSchemaVersion = 30;
         private const float GravePactSoulVigorRewardBaseline = 1.25f;
-        private const float GravePactServantUpkeepBaseline = 1.00f;
+        private const float GravePactServantUpkeepBaseline = 0.50f;
         private const int ConfigRecoveryBaselineSchema = 1;
         private static readonly Grailwright.Shared.ConfigRecoveryKeepCurrentDefaultRule[]
             ConfigRecoveryKeepCurrentDefaultRules =
@@ -242,11 +249,16 @@ namespace SoulAndService
         private bool _resettingSummoningTalentDiagnosticAction;
 
         internal ConfigEntry<bool> FeatureEnabled;
+        internal ConfigEntry<bool> KeepVanillaSummons;
+        internal bool KeepVanillaSummonsEffective { get; private set; }
         internal ConfigEntry<BalanceProfile> BalanceProfileSetting;
         internal ConfigEntry<float> CustomSoulVigorRewardMultiplier;
         internal ConfigEntry<float> CustomServantUpkeepMultiplier;
         internal ConfigEntry<float> CustomRaisedStartingHealthMultiplier;
         internal ConfigEntry<float> CustomSoulClaimThresholdAdjustment;
+        internal ConfigEntry<float> SoulforgedHealthPerRank;
+        internal ConfigEntry<float> SoulforgedDamagePerRank;
+        internal ConfigEntry<ServantInformationMode> ServantInformation;
         internal ConfigEntry<float> AiTickInterval;
         internal ConfigEntry<float> SpawnRecoverySeconds;
         internal ConfigEntry<float> TrotDistance;
@@ -279,8 +291,10 @@ namespace SoulAndService
         internal ConfigEntry<bool> PersistentMinibossCorpses;
         internal ConfigEntry<RestHostBehavior> RestBehavior;
         internal ConfigEntry<int> SummonLimitBonus;
+        internal ConfigEntry<float> ServantSizeGrowthPercent;
         internal ConfigEntry<bool> RepairInvocationScaling;
         internal ConfigEntry<float> IdleSoundVolumePercent;
+        internal ConfigEntry<SummonChatterMode> SummonChatter;
         internal ConfigEntry<bool> PlaySoulSalvageAudio;
         internal ConfigEntry<float> SoulSalvageAudioVolume;
         internal ConfigEntry<float> SoulSalvageAudioRangeVolume;
@@ -417,9 +431,15 @@ namespace SoulAndService
             {
                 ResetConfigIfSchemaChanged();
                 BindConfig();
+                KeepVanillaSummonsEffective = KeepVanillaSummons.Value;
+                KeepVanillaSummons.SettingChanged += OnVanillaSummonsChanged;
                 _harmony = new Harmony(PluginGuid);
+                EncounterHostRuntime.Patch(_harmony);
                 Grailwright.Shared.BorrowedHeroContext.Patch(_harmony, EnterBorrowedHero, LeaveBorrowedHero);
                 SummonRuntime.Patch(_harmony);
+                VanillaSummonCapacityRuntime.Patch(_harmony);
+                SummonChatterRuntime.Patch(_harmony);
+                SummonNameRuntime.Patch(_harmony);
                 SummonerRuntime.Patch(_harmony);
                 SummonerPersistenceRuntime.Patch(_harmony);
                 SoulSalvageRuntime.Patch(_harmony);
@@ -440,6 +460,12 @@ namespace SoulAndService
             }
             catch (Exception exception)
             {
+                if (_harmony != null)
+                {
+                    _harmony.UnpatchSelf();
+                    _harmony = null;
+                }
+                OnDestroy();
                 Logger.LogError(PluginName + " failed during startup: " + exception);
                 Grailwright.Shared.GrailFloatingTextLoadErrorNotifier
                     .TryShowLoadTimeError(PluginGuid, PluginName, exception);
@@ -450,11 +476,16 @@ namespace SoulAndService
         private void Update()
         {
             Grailwright.Shared.BorrowedHeroContext.Update(FeatureEnabled != null && FeatureEnabled.Value);
+            EncounterHostRuntime.Update();
+            if (EncounterHostRuntime.IsRestoringHost)
+                return;
             RefreshFoaModManagerIfPending();
             SoulProgressionRuntime.Update();
             SoulforgedRuntime.Update();
             SummonerPersistenceRuntime.Update();
             SummonRuntime.Update();
+            VanillaSummonCapacityRuntime.Update();
+            SummonChatterRuntime.Update();
             SoulSalvageRuntime.Update();
             SoulRendInnerLightRuntime.Update();
             SoulSalvageAudioRuntime.Update();
@@ -467,6 +498,10 @@ namespace SoulAndService
 
         private void OnDestroy()
         {
+            if (KeepVanillaSummons != null)
+                KeepVanillaSummons.SettingChanged -= OnVanillaSummonsChanged;
+            VanillaSummonCapacityRuntime.Shutdown();
+            EncounterHostRuntime.Shutdown();
             EyesEncounterCompatibility.Shutdown();
             Grailwright.Shared.BorrowedHeroContext.Shutdown();
             UnbindBalancePresetEvents();
@@ -476,6 +511,8 @@ namespace SoulAndService
             SummonerPersistenceRuntime.Shutdown();
             SoulRendInnerLightRuntime.Shutdown();
             SummonRuntime.Shutdown();
+            SummonChatterRuntime.Shutdown();
+            SummonNameRuntime.Shutdown();
             if (_harmony != null)
             {
                 _harmony.UnpatchSelf();
@@ -619,6 +656,8 @@ namespace SoulAndService
                     return "Advanced";
                 case "Custom Balance":
                     return "Balance Preset";
+                case "Soulforged":
+                    return "Servant Progression";
                 case "Balance":
                     return string.Equals(
                             key,
@@ -639,6 +678,8 @@ namespace SoulAndService
                     return 0;
                 case "Balance Preset":
                     return 10;
+                case "Servant Progression":
+                    return 15;
                 case "Soul Rend":
                     return 20;
                 case "Host and Persistence":
@@ -702,6 +743,12 @@ namespace SoulAndService
                 "Enabled",
                 true,
                 "Master switch for every Soul and Service feature.");
+            KeepVanillaSummons = BindOrdered(
+                "Core",
+                "KeepVanillaSummons",
+                false,
+                "Keep ordinary spell summons under native gameplay rules, with compatibility fixes. Persistent Servants still controls their save/load continuity independently. Only raised and claimed servants use Soul Vigor, progression, commands, and upkeep. Ordinary summons and servants have separate capacity limits, allowing a larger combined host. Requires a full game restart; changing this value does not change the current session.",
+                "Keep Vanilla Summons");
             BalanceProfileSetting = BindOrdered(
                 "Core",
                 "BalanceProfile",
@@ -772,7 +819,7 @@ namespace SoulAndService
                 "Targeting",
                 "AttackCommandPrompt",
                 true,
-                "At 10 Necromantic Power (65 Soul Vigor), hold the configured command modifier while aiming at a nearby hostile NPC and press Interact to order every owned summon to attack it.",
+                "At 10 Necromantic Power (65 Soul Vigor), hold the configured command modifier while aiming at a nearby hostile NPC and press Interact to order every owned summon to attack it. Friendly and neutral NPCs do not show Attack. If you initiate combat yourself, servants can engage once the NPC becomes hostile to you.",
                 "Enable Attack Command",
                 displayOrder: 10);
             FormationCommands = BindOrdered(
@@ -805,7 +852,7 @@ namespace SoulAndService
                 "Summon Behaviors",
                 "EnableBulwarkAdvance",
                 true,
-                "Let the remappable Sprint action switch Bulwark from Close Guard into its forward Advance wall. Disable this to keep Bulwark in Close Guard.",
+                "Let the remappable Sprint action switch Bulwark from Close Guard into its forward Advance wall. With active servants and Target Command Modifier set to Sprint, this reserves Sprint for commands and prevents the hero from sprinting. Disable this to keep Bulwark in Close Guard and allow normal sprinting.",
                 "Enable Bulwark Advance");
             BulwarkAdvanceReleaseSeconds = BindOrdered(
                 "Summon Behaviors",
@@ -920,7 +967,7 @@ namespace SoulAndService
                 "Persistence",
                 "PersistentServants",
                 true,
-                "Keep ordinary summons and each raised servant's source identity, Health, Empowerment, investment, and Soulforged progress through saving, loading, and restarting the game.",
+                "Keep ordinary summons and each raised servant's source identity, Health, Empowerment, investment, and Soulforged progress through saving, loading, and restarting the game. Also applies with Keep Vanilla Summons enabled. Changes affect the next save, including existing ordinary summons; native duration and vanilla-mode rest dismissal still apply.",
                 "Persistent Servants");
             RestBehavior = BindOrdered(
                 "Persistence",
@@ -942,6 +989,16 @@ namespace SoulAndService
                     "Additional flat bonus beyond the native limit and the +1/+2/+3 Summon Capacity bonuses unlocked at Necromantic Power 50/100/150.",
                     new AcceptableValueRange<int>(0, 20)));
 
+            ServantSizeGrowthPercent = BindOrdered(
+                "Persistence",
+                "ServantSizeGrowthPercent",
+                100.0f,
+                new ConfigDescription(
+                    "Percentage of combined Soulforged and Empowerment visual growth. 100 keeps full growth; 0 keeps the original body size. Applies to existing servants without changing ranks, Health, damage, resistance, movement bonuses, or Empowerment.",
+                    new AcceptableValueRange<float>(0.0f, 100.0f)),
+                "Servant Size Growth",
+                displayOrder: 40);
+
             RepairInvocationScaling = BindOrdered(
                 "Balance",
                 "RepairInvocationOfMightScaling",
@@ -956,6 +1013,14 @@ namespace SoulAndService
                     new AcceptableValueRange<float>(0.0f, 100.0f)),
                 "Summon Idle Volume Percent",
                 displayOrder: 50);
+
+            SummonChatter = BindOrdered(
+                "Audio",
+                "SummonChatter",
+                SummonChatterMode.Reduced,
+                "Spoken chatter from your summons. Reduced allows one line at a time across the host, at least 20 seconds apart. Normal keeps native chatter. Off blocks new chatter; a line already playing finishes. Combat effects, player command voices, other NPCs, and native pets are unchanged.",
+                "Summon Chatter",
+                displayOrder: -10);
 
             PlaySoulSalvageAudio = BindOrdered(
                 "Audio",
@@ -1270,7 +1335,7 @@ namespace SoulAndService
                 "ServantUpkeepMultiplier",
                 1.00f,
                 new ConfigDescription(
-                    "Active and rest Health upkeep relative to Grave Pact's x0.75 baseline, including miniboss upkeep. Changing it manually sets Balance Preset to Custom. Zero disables upkeep.",
+                    "Active and rest Health upkeep relative to Grave Pact's current x0.50 baseline, including miniboss upkeep. Changing it manually sets Balance Preset to Custom. Zero disables upkeep.",
                     new AcceptableValueRange<float>(0.0f, 2.0f)),
                 "Servant Upkeep vs Grave Pact");
             CustomRaisedStartingHealthMultiplier = BindOrdered(
@@ -1289,6 +1354,28 @@ namespace SoulAndService
                     "Flat adjustment to Soul Claim's final Health threshold. For example, 3 raises a 20% threshold to 23%. Changing it manually sets Balance Preset to Custom.",
                     new AcceptableValueRange<float>(-10.0f, 10.0f)),
                 "Soul Claim Threshold Adjustment");
+            ServantInformation = BindOrdered(
+                "Soulforged",
+                "ServantInformation",
+                ServantInformationMode.Compact,
+                "Passive servant hover information. Compact shows Health percentage and rank progress; Detailed adds current/maximum Health, upkeep, rank bonuses, and Empower; Off keeps only the name and rank. Changes apply immediately and do not affect command or Soul Rend prompts.",
+                "Servant Information");
+            SoulforgedHealthPerRank = BindOrdered(
+                "Soulforged",
+                "HealthPerRank",
+                2.0f,
+                new ConfigDescription(
+                    "Additional maximum Health per Soulforged rank. Applies to current servants while preserving their Health percentage. Zero disables this bonus. Independent of Balance Preset.",
+                    new AcceptableValueRange<float>(0.0f, 50.0f)),
+                "Maximum Health per Rank");
+            SoulforgedDamagePerRank = BindOrdered(
+                "Soulforged",
+                "DamagePercentPerRank",
+                2.0f,
+                new ConfigDescription(
+                    "Additional damage percentage per Soulforged rank, added across ranks. The default gives +34% at rank XVII. Does not change rank resistance, which still divides incoming damage by 1 + 0.01 per rank. Independent of Balance Preset.",
+                    new AcceptableValueRange<float>(0.0f, 10.0f)),
+                "Damage per Rank (%)");
             Diagnostics = BindOrdered(
                 "Diagnostics",
                 "Diagnostics",
@@ -1490,6 +1577,16 @@ namespace SoulAndService
             _foaModManagerRefreshPending = true;
         }
 
+        private void OnVanillaSummonsChanged(object sender, EventArgs eventArgs)
+        {
+            bool pending = KeepVanillaSummons.Value != KeepVanillaSummonsEffective;
+            string message = pending
+                ? "Keep Vanilla Summons: restart the game to apply this change."
+                : "Keep Vanilla Summons: the saved choice matches this session.";
+            Logger.LogInfo(message);
+            ShowSoulSalvageHeavyCastFeedback("vanilla-summons-restart", message, warning: pending);
+        }
+
         private void OnBalancePresetChanged(object sender, EventArgs eventArgs)
         {
             if (!_applyingBalancePreset)
@@ -1675,11 +1772,15 @@ namespace SoulAndService
                     ConfigRecoveryPermanentExclusions);
 
             CapturePreservedValue<bool>(profile, "Core", "Enabled");
+            CapturePreservedValue<bool>(profile, "Core", "KeepVanillaSummons");
             CapturePreservedValue<BalanceProfile>(profile, "Core", "BalanceProfile");
             CapturePreservedValue<float>(profile, "Custom Balance", "SoulVigorRewardMultiplier");
             CapturePreservedValue<float>(profile, "Custom Balance", "ServantUpkeepMultiplier");
             CapturePreservedValue<float>(profile, "Custom Balance", "RaisedStartingHealthMultiplier");
             CapturePreservedValue<float>(profile, "Custom Balance", "SoulClaimThresholdAdjustment");
+            CapturePreservedValue<float>(profile, "Soulforged", "HealthPerRank");
+            CapturePreservedValue<ServantInformationMode>(profile, "Soulforged", "ServantInformation");
+            CapturePreservedValue<float>(profile, "Soulforged", "DamagePercentPerRank");
             CapturePreservedValue<float>(profile, "Responsiveness", "AITickInterval");
             CapturePreservedValue<float>(profile, "Responsiveness", "SpawnRecoverySeconds");
             CapturePreservedValue<float>(profile, "Following", "TrotDistance");
@@ -1714,6 +1815,7 @@ namespace SoulAndService
             CapturePreservedValue<int>(profile, "Persistence", "SummonLimitBonus");
             CapturePreservedValue<bool>(profile, "Balance", "RepairInvocationOfMightScaling");
             CapturePreservedValue<float>(profile, "Balance", "IdleSoundVolumePercent");
+            CapturePreservedValue<SummonChatterMode>(profile, "Audio", "SummonChatter");
             CapturePreservedValue<bool>(profile, "Audio", "PlaySoulSalvageAudio");
             CapturePreservedValue<float>(profile, "Audio", "SoulSalvageAudioVolume");
             CapturePreservedValue<float>(profile, "Audio", "SoulSalvageAudioRangeVolume");
@@ -1781,11 +1883,15 @@ namespace SoulAndService
             int clamped = 0;
             int invalid = 0;
             RestorePreservedValue(FeatureEnabled, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(KeepVanillaSummons, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(BalanceProfileSetting, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(CustomSoulVigorRewardMultiplier, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(CustomServantUpkeepMultiplier, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(CustomRaisedStartingHealthMultiplier, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(CustomSoulClaimThresholdAdjustment, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(SoulforgedHealthPerRank, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(ServantInformation, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(SoulforgedDamagePerRank, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(AiTickInterval, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(SpawnRecoverySeconds, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(TrotDistance, ref restored, ref clamped, ref invalid);
@@ -1820,6 +1926,7 @@ namespace SoulAndService
             RestorePreservedValue(SummonLimitBonus, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(RepairInvocationScaling, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(IdleSoundVolumePercent, ref restored, ref clamped, ref invalid);
+            RestorePreservedValue(SummonChatter, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(PlaySoulSalvageAudio, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(SoulSalvageAudioVolume, ref restored, ref clamped, ref invalid);
             RestorePreservedValue(SoulSalvageAudioRangeVolume, ref restored, ref clamped, ref invalid);

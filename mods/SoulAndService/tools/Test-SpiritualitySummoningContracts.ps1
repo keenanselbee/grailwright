@@ -9,13 +9,10 @@ $readme = Get-Content -LiteralPath (Join-Path $modRoot 'README.txt') -Raw
 $nexus = Get-Content -LiteralPath (Join-Path $modRoot 'nexus-full-desc.txt') -Raw
 $matrix = Get-Content -LiteralPath (Join-Path $modRoot 'docs\TEST-MATRIX.md') -Raw
 
-foreach ($required in @(
-    'AssemblyInformationalVersion("3.6.5")',
-    'public const string PluginVersion = "3.6.5"',
-    '"version": "3.6.5"')) {
-    if (!$plugin.Contains($required) -and !$manifest.Contains($required)) {
-        throw "Spirituality integration release metadata is missing: $required"
-    }
+$version = ($manifest | ConvertFrom-Json).version
+if (!$plugin.Contains('AssemblyInformationalVersion("' + $version + '")') -or
+    !$plugin.Contains('public const string PluginVersion = "' + $version + '"')) {
+    throw 'Spirituality integration must test the current manifest version.'
 }
 
 if ([regex]::Matches($salvage, 'SummonUtils\.InitializeSummon\(').Count -lt 2 -or
@@ -53,7 +50,7 @@ if (($plugin -notmatch 'InspectCurrentSummoningTalents') -or
     ($summons -notmatch 'InvocationHealthStatusGuid\s*=\s*\r?\n?\s*"84b0670251297b04c9d9ca95c6f19902"') -or
     ($summons -notmatch 'InvocationDamageStatusGuid\s*=\s*\r?\n?\s*"9ae2291fb167a0b45b3b3a182fb610d7"') -or
     ($summons -notmatch 'ManaInfusedBloodStatusGuid\s*=\s*\r?\n?\s*"47963824b0b5a0543b741ebb96b92cbc"') -or
-    ($summons -notmatch '(?s)InspectCurrentSummoningTalents\(\).*?GetFormationHost\(hero\).*?CountStatuses\(.*?InvocationHealthStatusGuid.*?CountStatuses\(.*?InvocationDamageStatusGuid.*?CountStatuses\(.*?ManaInfusedBloodStatusGuid.*?invocationHealthFallback.*?invocationStrengthFallback.*?manaInfusedFallback.*?CharacterStats\.Strength.*?healthRegenDriver=\{native=.*?soulAndService=.*?verdict=') -or
+    ($summons -notmatch '(?s)InspectCurrentSummoningTalents\(\).*?World.All<NpcHeroSummon>\(\).*?CountStatuses\(.*?InvocationHealthStatusGuid.*?CountStatuses\(.*?InvocationDamageStatusGuid.*?CountStatuses\(.*?ManaInfusedBloodStatusGuid.*?invocationHealthFallback.*?invocationStrengthFallback.*?manaInfusedFallback.*?CharacterStats\.Strength.*?healthRegenDriver=\{native=.*?soulAndService=.*?verdict=') -or
     ($summons -notmatch '(?s)rawManaRegen = flatManaRegen.*?maximumMana \* percentageManaRegen.*?rawManaRegen \* 0\.10f') -or
     ($summons -notmatch '(?s)expectedHealthMultiplier = raisedHealthMultiplier\s*\r?\n?\s*\+ \(invocationLearned \? spirituality \* 0\.05f : 0\.0f\)') -or
     !$readme.Contains('Inspect Current Summoning Talents') -or
@@ -62,15 +59,15 @@ if (($plugin -notmatch 'InspectCurrentSummoningTalents') -or
 }
 
 if (($summons -notmatch '(?s)GetEffectiveSummonLimit\(int nativeLimit\).*?Math\.Max\(0, nativeLimit\).*?GetProgressionSummonLimitBonus\(\).*?plugin\.SummonLimitBonus\.Value') -or
-    ($summons -notmatch '(?s)GetEffectiveSummonRegistryLimit\(int nativeLimit\).*?GetEffectiveSummonLimit\(nativeLimit\).*?IsReanimatedMiniboss.*?effectiveLimit--') -or
+    ($summons -notmatch '(?s)GetEffectiveSummonRegistryLimit\(int nativeLimit\).*?GetEffectiveSummonLimit\(nativeLimit\).*?IsRegisteredServant.*?effectiveLimit -= SummonerRuntime\.GetSlotCost\(summon\) - 1') -or
     ($summons -notmatch '(?s)AfterGetSummonLimit\(ref int __result\).*?__result = GetEffectiveSummonRegistryLimit\(__result\)') -or
     ([regex]::Matches($salvage, 'SummonRuntime\.GetEffectiveSummonLimit\(').Count -ne 2)) {
     throw 'Logical and physical summon limits must share the additive Astral Bonds, Summon Capacity, configured bonus, and miniboss accounting paths.'
 }
 if (($summons -notmatch '(?s)LimitChangedMethod\s*=\s*RequireMethod\(\s*CharacterLocationsType,\s*"LimitChanged",\s*new\[\] \{ typeof\(int\) \}\)') -or
     ($summons -notmatch '(?s)harmony\.Patch\(\s*LimitChangedMethod,\s*prefix:.*?BeforeLimitedLocationLimitChanged') -or
-    ($summons -notmatch '(?s)BeforeLimitedLocationLimitChanged\(\s*object __instance,\s*ref int __0\).*?occupiedCount.*?__0 = Math\.Max\(\s*GetEffectiveSummonRegistryLimit\(__0\),\s*occupiedCount\)') -or
-    ($summons -notmatch '(?s)SynchronizeSummonRegistryCapacity\(object registry\).*?registryLimit = Math\.Max\(.*?GetEffectiveSummonRegistryLimit\(.*?occupiedCount\).*?LimitChangedMethod\.Invoke\(\s*registry,\s*new object\[\] \{ hero\.HeroStats\.SummonLimit\.ModifiedInt \}\)') -or
+    ($summons -notmatch '(?s)BeforeLimitedLocationLimitChanged\(\s*object __instance,\s*ref int __0\).*?occupiedCount.*?__0 = Math\.Max\(\s*GetEffectiveSummonRegistryLimit\(__0\),\s*Math.Max\(occupiedCount, _minimumIncomingRegistryCapacity\)\)') -or
+    ($summons -notmatch '(?s)SynchronizeSummonRegistryCapacity\(object registry\).*?registryLimit = Math\.Max\(.*?GetEffectiveSummonRegistryLimit\(.*?occupiedCount \+ 1\).*?LimitChangedMethod\.Invoke\(\s*registry,\s*new object\[\] \{ hero\.HeroStats\.SummonLimit\.ModifiedInt \}\)') -or
     $summons.Contains('LimitedLocationsField.SetValue') -or
     $summons.Contains('OldestIndexField.SetValue') -or
     $summons.Contains('EmptyCountField.SetValue')) {
@@ -78,8 +75,8 @@ if (($summons -notmatch '(?s)LimitChangedMethod\s*=\s*RequireMethod\(\s*Characte
 }
 if (($summons -notmatch '(?s)SummonLimitClosureType\s*=\s*RequireNestedType\(\s*typeof\(SkillHeroSummonsLimit\),\s*"<>c__DisplayClass0_0"\).*?CanSpawnSummonMethod\s*=\s*RequireMethod\(SummonLimitClosureType, "<Definition>b__1"\)') -or
     ($summons -notmatch '(?s)harmony\.Patch\(\s*CanSpawnSummonMethod,\s*postfix:.*?AfterCanSpawnSummon') -or
-    ($summons -notmatch '(?s)AfterCanSpawnSummon\(ref bool __result\).*?if \(!__result.*?foreach \(NpcHeroSummon summon in World\.All<NpcHeroSummon>\(\)\).*?summon\.Owner != hero.*?summon\.Type != CharacterLimitedLocationType\.HeroSummon.*?occupiedSlots \+= SoulSalvageRuntime\.IsReanimatedMiniboss\(summon\).*?\? 2\s*: 1.*?occupiedSlots > GetEffectiveSummonLimit\(\s*hero\.HeroStats\.SummonLimit\.ModifiedInt\).*?__result = false;')) {
-    throw 'Native ordinary-summon admission must reject only an already-over-cap logical host before spawning while preserving native at-cap replacement.'
+    ($summons -notmatch '(?s)AfterCanSpawnSummon\(ref bool __result\).*?KeepVanillaSummonsEffective.*?return;.*?if \(!__result.*?occupiedSlots = SummonerRuntime\.GetOccupiedSlots\(hero\).*?occupiedSlots >= GetEffectiveSummonLimit\(\s*hero\.HeroStats\.SummonLimit\.ModifiedInt\).*?__result = false;')) {
+    throw 'Default overhaul admission must enforce weighted capacity; vanilla-mode native admission is owned by the separately tested adapter.'
 }
 if (($summons -notmatch '(?s)UpdateServantUpkeep\(.*?npc\.HealthElement\.Kill\(\)') -or
     ($summons -notmatch '(?s)AfterRestTimeSkipped\(.*?npc\.HealthElement\.Kill\(\)') -or
@@ -115,7 +112,7 @@ foreach ($required in @(
     'replacement servant',
     'administrative cleanup',
     'SAS-SMOKE-53',
-    'Version under test: 3.6.5')) {
+    ('Version under test: ' + $version))) {
     if (!$matrix.Contains($required)) {
         throw "Spirituality integration smoke coverage is missing: $required"
     }

@@ -149,6 +149,7 @@ namespace Awaken.TG.Main.AI.SummonsAndAllies {
         public NpcElement ParentModel { get; set; }
         public Hero Owner { get; set; }
         public CharacterLimitedLocationType Type { get; set; }
+        public bool RaisedForTest { get; set; }
         public bool IsAlive { get; set; } = true;
         public bool HasCompletelyInitialized { get; set; } = true;
         public UnityEngine.Vector3 Coords { get { return ParentModel == null ? default(UnityEngine.Vector3) : ParentModel.Coords; } }
@@ -208,7 +209,22 @@ namespace Awaken.TG.Main.Heroes.Statuses.Duration { public sealed class TimeDura
 namespace SoulAndService {
     using Awaken.TG.Main.AI.SummonsAndAllies;
     using Awaken.TG.Main.Heroes;
-    public sealed class SoulAndServicePlugin { public static SoulAndServicePlugin Instance = new SoulAndServicePlugin(); public bool IsEnabled = true; public void LogWarning(string message) {} public void LogDiagnostic(string message) {} }
+    internal static class EncounterHostRuntime {
+        internal static Awaken.TG.Main.Fights.NPCs.NpcElement Recovering;
+        internal static bool IsRecoveringNpc(Awaken.TG.Main.Fights.NPCs.NpcElement npc) {
+            return ReferenceEquals(npc, Recovering);
+        }
+    }
+    public sealed class SoulAndServicePlugin { public static SoulAndServicePlugin Instance = new SoulAndServicePlugin(); public bool IsEnabled = true; public bool KeepVanillaSummonsEffective; public void LogWarning(string message) {} public void LogDiagnostic(string message) {} }
+    internal static class ServantScopeRuntime {
+        internal static bool IsManagedSummon(NpcHeroSummon summon) {
+            SoulAndServicePlugin plugin = SoulAndServicePlugin.Instance;
+            return plugin != null && plugin.IsEnabled && summon != null
+                && summon.Owner == Hero.Current
+                && summon.Type == CharacterLimitedLocationType.HeroSummon
+                && (!plugin.KeepVanillaSummonsEffective || summon.RaisedForTest);
+        }
+    }
     public static class SoulSalvageRuntime { public static bool IsReanimatedMiniboss(NpcHeroSummon summon) { return false; } }
     public static class SummonRuntime { public static int GetEffectiveSummonLimit(int limit) { return limit; } }
     public static class TransientServantSaveRuntime {

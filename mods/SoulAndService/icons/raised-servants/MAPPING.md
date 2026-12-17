@@ -66,9 +66,9 @@ These filenames form the target family-level icon contract. Closely related gene
 | `grindylow.png` | Grindylow family |
 | `highwayman_archer.png` | Highwayman archers |
 | `humanoid_caster.png` | Ordinary human battlemages and other generic humanoid casters |
-| `humanoid_heavy.png` | Ordinary humanoids using two-handed axes or other heavy weapons |
-| `humanoid_melee.png` | Ordinary humanoids using one-handed melee weapons |
-| `humanoid_ranged.png` | Human, bandit, and other ordinary humanoid archers |
+| `humanoid_heavy.png` | Ordinary humanoids using two-handed axes or other heavy weapons, including Deranged Infantryman 2H (`e5c7760bf65f215469efca6b005199e0`) and its FriendlyStronghold variant (`d9c8a672c9512a34cb38f59f44d69186`) |
+| `humanoid_melee.png` | Ordinary humanoids using one-handed melee weapons, including Deranged Infantryman 1H and its AlisaTagged source (`cd607ea044fdfd04aab5a842cba1dea8`), plus its FriendlyStronghold variant (`7d21b31eb69468343b15cc12bebbe92b`) |
+| `humanoid_ranged.png` | Human, bandit, and other ordinary humanoid archers, including Deranged Archer (`9257184245e8d194084131804ffe6f1b`) and its FriendlyStronghold variant (`f164d147c7a02eb4fae235378c1eb6bc`) |
 | `humanoid_shield.png` | Ordinary spear-and-shield or shield-bearing humanoid infantry |
 | `ice_weaver.png` | Ice Weaver |
 | `ice_weavers_champion.png` | Ice Weaver's Champion / The Frostbound Consort |

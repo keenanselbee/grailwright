@@ -228,7 +228,7 @@ namespace SoulAndService
         {
             float power = GetNecromanticPower();
             float progressionMultiplier = power <= 100.0f
-                ? Mathf.Lerp(0.75f, 1.00f, power / 100.0f)
+                ? Mathf.Lerp(0.90f, 1.00f, power / 100.0f)
                 : Mathf.Lerp(1.00f, 1.25f, (power - 100.0f) / 100.0f);
             if (power < BehaviorCommandPower)
             {
@@ -246,7 +246,7 @@ namespace SoulAndService
         {
             float power = GetNecromanticPower();
             float progressionMultiplier = power <= 100.0f
-                ? Mathf.Lerp(1.25f, 1.00f, power / 100.0f)
+                ? Mathf.Lerp(1.10f, 1.00f, power / 100.0f)
                 : Mathf.Lerp(1.00f, 0.75f, (power - 100.0f) / 100.0f);
             if (power < BehaviorCommandPower)
             {
@@ -276,8 +276,8 @@ namespace SoulAndService
 
         internal static float RollRaisedHealthFraction(float power)
         {
-            float lower = 0.40f + (0.0030f * power);
-            float upper = 0.60f + (0.0020f * power);
+            float lower = 0.60f + (0.0020f * power);
+            float upper = 0.80f + (0.0010f * power);
             lower = Mathf.Clamp01(lower);
             upper = Mathf.Clamp(upper, lower, 1.0f);
             float rolled = UnityEngine.Random.Range(lower, upper);
@@ -1124,9 +1124,7 @@ namespace SoulAndService
                 {
                     text += " | ";
                 }
-                text += "+"
-                    + award.ToString("0", CultureInfo.InvariantCulture)
-                    + " Soul Vigor";
+                text += FormatSoulVigorGain(award);
             }
             TryShowGft(
                 "soul-vigor-harvest",
@@ -1162,6 +1160,25 @@ namespace SoulAndService
                         + "; source=" + displayName + ".");
                 }
             }
+        }
+
+        internal static string FormatSoulVigorGain(float award)
+        {
+            if (award <= 0.0f)
+            {
+                return string.Empty;
+            }
+            string text = "+"
+                + award.ToString("0", CultureInfo.InvariantCulture)
+                + " Soul Vigor";
+            ResolveDeedsBridge();
+            if (_deedsRecordStatisticsMethod == null)
+            {
+                text += " ("
+                    + GetSoulVigor().ToString("0", CultureInfo.InvariantCulture)
+                    + " total)";
+            }
+            return text;
         }
 
         internal static void ShowCommandUnlocksAfterCorpseHarvest(

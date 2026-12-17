@@ -24,15 +24,203 @@ function Assert-VisualContract {
     }
 }
 
+function Get-VisualMathMethodSource {
+    param([string]$StartToken, [string]$EndToken)
+
+    $start = $visual.IndexOf($StartToken, [StringComparison]::Ordinal)
+    $end = $visual.IndexOf($EndToken, $start, [StringComparison]::Ordinal)
+    Assert-VisualContract ($start -ge 0 -and $end -gt $start) `
+        "could not extract $StartToken from WyrdVisualMath"
+    return $visual.Substring($start, $end - $start)
+}
+
+$paletteStart = $visual.IndexOf(
+    '    internal enum WyrdnessPalette',
+    [StringComparison]::Ordinal)
+$paletteEnd = $visual.IndexOf(
+    '    internal struct WyrdVisualSettings',
+    $paletteStart,
+    [StringComparison]::Ordinal)
+Assert-VisualContract ($paletteStart -ge 0 -and $paletteEnd -gt $paletteStart) `
+    'could not extract WyrdnessPalette'
+$paletteSource = $visual.Substring($paletteStart, $paletteEnd - $paletteStart)
+$worldLowThreatBrightnessSource = Get-VisualMathMethodSource `
+    '        public static float WorldLowThreatBrightness(' `
+    '        public static float ThreatScale('
+$threatScaleSource = Get-VisualMathMethodSource `
+    '        public static float ThreatScale(' `
+    '        public static float RedBlend('
+$mathHarnessSource = @"
+using System;
+
+namespace UnityEngine
+{
+    public static class Mathf
+    {
+        public static float Max(float left, float right)
+        {
+            return Math.Max(left, right);
+        }
+
+        public static float Lerp(float start, float end, float amount)
+        {
+            return start + (end - start) * amount;
+        }
+
+        public static float Clamp01(float value)
+        {
+            return value < 0f ? 0f : (value > 1f ? 1f : value);
+        }
+    }
+}
+
+namespace EyesInTheDark
+{
+    using UnityEngine;
+
+$paletteSource
+    internal static class WyrdVisualMath
+    {
+$worldLowThreatBrightnessSource$threatScaleSource    }
+
+    public static class WyrdVisualMathContractHarness
+    {
+        public static void Run()
+        {
+            float purpleLow = WyrdVisualMath.WorldLowThreatBrightness(
+                WyrdnessPalette.Purple, 2f);
+            Near(purpleLow, 3f, "Purple configured 2 calibrates to 3");
+            Near(WyrdVisualMath.ThreatScale(0f, purpleLow, 1f), 3f,
+                "Purple low threat remains 3");
+            Near(WyrdVisualMath.ThreatScale(50f, purpleLow, 1f), 2f,
+                "Purple mid threat becomes 2");
+            Near(WyrdVisualMath.ThreatScale(100f, purpleLow, 1f), 1f,
+                "Purple high threat becomes 1");
+
+            float orangeLow = WyrdVisualMath.WorldLowThreatBrightness(
+                WyrdnessPalette.NativeOrange, 2f);
+            Near(orangeLow, 2f, "Orange configured 2 remains 2");
+            Near(WyrdVisualMath.ThreatScale(0f, orangeLow, 1f), 2f,
+                "Orange low threat remains 2");
+            Near(WyrdVisualMath.ThreatScale(50f, orangeLow, 1f), 1.5f,
+                "Orange mid threat becomes 1.5");
+            Near(WyrdVisualMath.ThreatScale(100f, orangeLow, 1f), 1f,
+                "Orange high threat becomes 1");
+
+            Near(WyrdVisualMath.ThreatScale(50f, purpleLow, 1.5f), 2.25f,
+                "Purple midpoint follows the brighter maximum-threat default");
+            Near(WyrdVisualMath.ThreatScale(50f, orangeLow, 1.5f), 1.75f,
+                "Orange midpoint follows the brighter maximum-threat default");
+            Near(WyrdVisualMath.ThreatScale(100f, purpleLow, 1.5f), 1.5f,
+                "Purple maximum-threat brightness defaults to 1.5");
+            Near(WyrdVisualMath.ThreatScale(100f, orangeLow, 1.5f), 1.5f,
+                "Orange maximum-threat brightness defaults to 1.5");
+
+            Near(WyrdVisualMath.ThreatScale(0f, 1f, 2f), 1f,
+                "Moon surface has no extra brightness at zero threat");
+            Near(WyrdVisualMath.ThreatScale(50f, 1f, 2f), 1.5f,
+                "Moon surface gains half its extra brightness at mid threat");
+            Near(WyrdVisualMath.ThreatScale(100f, 1f, 2f), 2f,
+                "Moon surface doubles at maximum threat");
+            Near(WyrdVisualMath.ThreatScale(50f, 1f, 1f), 1f,
+                "Moon surface multiplier of one disables extra brightness");
+            Near(WyrdVisualMath.ThreatScale(100f, 1f, 0f), 0f,
+                "Moon surface supports a dark maximum-threat endpoint");
+            Near(WyrdVisualMath.ThreatScale(-10f, 1f, 2f), 1f,
+                "Moon surface clamps threat below zero");
+            Near(WyrdVisualMath.ThreatScale(110f, 1f, 2f), 2f,
+                "Moon surface clamps threat above maximum");
+
+            Near(WyrdVisualMath.WorldLowThreatBrightness(
+                    WyrdnessPalette.Purple, 0f), 0f,
+                "Purple zero brightness stays zero");
+            Near(WyrdVisualMath.WorldLowThreatBrightness(
+                    WyrdnessPalette.NativeOrange, -2f), 0f,
+                "Orange negative brightness clamps to zero");
+            Near(WyrdVisualMath.WorldLowThreatBrightness(
+                    WyrdnessPalette.Purple, 2.5f), 3.75f,
+                "Purple custom brightness retains palette calibration");
+            Near(WyrdVisualMath.WorldLowThreatBrightness(
+                    WyrdnessPalette.NativeOrange, 2.5f), 2.5f,
+                "Orange custom brightness stays direct");
+
+            Near(WyrdVisualMath.ThreatScale(0f, 0.8f, 1.2f), 0.8f,
+                "HUD low threat scale is unchanged");
+            Near(WyrdVisualMath.ThreatScale(50f, 0.8f, 1.2f), 1f,
+                "HUD mid threat scale is unchanged");
+            Near(WyrdVisualMath.ThreatScale(100f, 0.8f, 1.2f), 1.2f,
+                "HUD high threat scale is unchanged");
+        }
+
+        private static void Near(float actual, float expected, string message)
+        {
+            if (Math.Abs(actual - expected) > 0.001f)
+            {
+                throw new InvalidOperationException(
+                    message + "; expected=" + expected + ", actual=" + actual);
+            }
+        }
+    }
+}
+"@
+Add-Type -TypeDefinition $mathHarnessSource -Language CSharp
+[EyesInTheDark.WyrdVisualMathContractHarness]::Run()
+
 foreach ($required in @(
-    'src/WyrdVisualRuntime.cs')) {
+    'src/WyrdVisualRuntime.cs',
+    'src/SettlementBorderRuntime.cs',
+    'src/SettlementEffectBundle.cs',
+    'UnityEngine.AssetBundleModule.dll',
+    'UnityEngine.VFXModule.dll')) {
     Assert-VisualContract ($manifest.Contains($required)) "manifest omits $required"
 }
 
 foreach ($required in @(
-    'private const int ConfigSchemaVersion = 26;',
-    'DefaultMinimumWorldThreatBrightnessScale = 3.0f;',
-    'DefaultMaximumWorldThreatBrightnessScale = 1.0f;',
+    'TintSettlementBorders',
+    'SettlementBorderColor',
+    'SettlementBorderIntensity')) {
+    Assert-VisualContract ($plugin.Contains('"' + $required + '"') -and $visual.Contains($required)) `
+        "settlement setting is not wired into the visual runtime: $required"
+}
+foreach ($required in @(
+    '_settlementBorders.Patch(harmony);',
+    '_settlementBorders.Release();',
+    '_active && _settings.TintSettlementBorders',
+    '_settings.Palette == WyrdnessPalette.Purple')) {
+    Assert-VisualContract ($visual.Contains($required)) "settlement integration omits $required"
+}
+Assert-VisualContract (([regex]::Matches($visual, 'RefreshSettlementBorders\(\);')).Count -eq 2) `
+    'settlement controls must refresh during both load priming and ordinary visual updates'
+
+foreach ($required in @(
+    'public static float WorldLowThreatBrightness(',
+    'private float CurrentWorldLowThreatBrightness()',
+    'WyrdVisualMath.WorldLowThreatBrightness(',
+    'MinimumWorldThreatBrightnessScale = CurrentWorldLowThreatBrightness()',
+    'ThreatVisualScale = WyrdVisualMath.ThreatScale(',
+    '? CurrentWorldLowThreatBrightness()')) {
+    Assert-VisualContract ($plugin.Contains($required) -or $visual.Contains($required)) `
+        "low-threat brightness wiring omits $required"
+}
+$boundaryScaleStart = $plugin.IndexOf(
+    'ThreatVisualScale = WyrdVisualMath.ThreatScale(',
+    [StringComparison]::Ordinal)
+Assert-VisualContract ($boundaryScaleStart -ge 0) `
+    'boundary threat scale construction was not found'
+$boundaryScale = $plugin.Substring(
+    $boundaryScaleStart,
+    [Math]::Min(800, $plugin.Length - $boundaryScaleStart))
+Assert-VisualContract ($boundaryScale.Contains(
+        'CurrentWorldLowThreatBrightness()')) `
+    'boundary does not use the palette-calibrated low-threat brightness helper'
+Assert-VisualContract ($plugin -match
+    'new Grailwright\.Shared\.ConfigRecoveryKeepCurrentDefaultRule\(\s*29,\s*"Wyrd Visuals",\s*"MinimumWorldThreatBrightnessScale",') `
+    'schema 29 does not reset older customized low-threat brightness values'
+
+foreach ($required in @(
+    'private const int ConfigSchemaVersion = 30;',
+    'DefaultMinimumWorldThreatBrightnessScale = 2.0f;',
+    'DefaultMaximumWorldThreatBrightnessScale = 1.5f;',
     'DefaultWyrdnightBrightness = 0.75f;',
     'DefaultPurpleWyrdnessSaturation = 0.7f;',
     'DefaultThreatVisualSmoothingSeconds = 2.0f;',
@@ -44,6 +232,7 @@ foreach ($required in @(
     'DefaultMoonSurfaceColor = "#3200FF";',
     'DefaultMoonSurfaceTintStrength = 0.75f;',
     'DefaultMoonSurfaceIntensity = 1.5f;',
+    'DefaultMaximumThreatMoonSurfaceIntensityMultiplier = 2.0f;',
     'DefaultMoonCoronaColor = "#8000FF";',
     'DefaultMoonCoronaIntensity = 1.5f;',
     'DefaultMoonlightColor = "#3F007F";',
@@ -70,6 +259,16 @@ foreach ($required in @(
     '"MaximumWorldThreatColorShift"')) {
     Assert-VisualContract ($plugin.Contains($required)) "plugin omits $required"
 }
+
+Assert-VisualContract ($plugin -match
+    'MaximumThreatMoonSurfaceIntensityMultiplier = ValueOrDefault\(\s*_maximumThreatMoonSurfaceIntensityMultiplier,\s*DefaultMaximumThreatMoonSurfaceIntensityMultiplier\)') `
+    'moon surface threat multiplier is not passed from live config'
+Assert-VisualContract ($visual -match
+    'Mathf.Clamp\(_settings.MoonSurfaceIntensity, 0f, 8f\)\s*\* scale\s*\* WyrdVisualMath.ThreatScale\(\s*_threat,\s*1f,\s*Mathf.Clamp\(\s*_settings.MaximumThreatMoonSurfaceIntensityMultiplier,\s*0f,\s*8f\)\)') `
+    'moon surface does not compose its bounded multiplier with smoothed threat and world brightness'
+Assert-VisualContract (([regex]::Matches($visual,
+    '_settings.MaximumThreatMoonSurfaceIntensityMultiplier')).Count -eq 1) `
+    'moon surface threat multiplier leaks into another visual layer'
 
 foreach ($removed in @(
     'BoundaryThreatReactivity',
@@ -267,7 +466,7 @@ foreach ($required in @(
     'ThreatVisualScale',
     'WyrdVisualMath.ShiftTowardRed(',
     'WyrdnessPalette.NativeOrange',
-    '_layeredPass.enabled = nativeIntensity > 0.0001f;')) {
+    '_layeredPass.SetVisibility(visible);')) {
     Assert-VisualContract ($boundary.Contains($required)) "boundary does not use unified response: $required"
 }
 
@@ -275,8 +474,15 @@ Assert-VisualContract (
     ([regex]::Matches($visual, 'DynamicGI\.UpdateEnvironment\(\);')).Count -eq 1) `
     "environment lighting has more than one refresh call site"
 Assert-VisualContract (
-    $layeredBoundary.Contains('_nativeIntensity <= 0.0001f')) `
+    $layeredBoundary.Contains('_visibilityIntensity <= 0.0001f')) `
     "inactive layered boundary still reaches the fullscreen draw path"
+
+Assert-VisualContract ($plugin.Contains('wyrdness.IsInRepeller(hero.Coords)')) `
+    "boundary visibility does not query physical repeller coverage"
+Assert-VisualContract ($plugin.Contains('NightStateEvaluator.CanShowBoundary(')) `
+    "boundary visibility does not use the authoritative weather-clock policy"
+Assert-VisualContract (!$boundary.Contains('_nativeRuntimeMaterial')) `
+    "boundary visibility still depends on a cached native material"
 
 Assert-VisualContract (!(Test-Path -LiteralPath (
     Join-Path $repoRoot 'mods\PurpleMoonTest'))) "standalone PurpleMoonTest package remains"

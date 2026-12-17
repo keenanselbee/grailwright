@@ -38,6 +38,25 @@ namespace EyesInTheDark
                 "Unknown region produces an empty pool");
 
             HunterProfile[] reviewedProfiles = Profiles();
+            foreach (HunterProfile existing in reviewedProfiles)
+            {
+                HunterSelectionContext adoptionContext = Context(
+                    existing.IsUniversal ? HuntRegion.HornsOfTheSouth : existing.Region,
+                    60, 90f, 100f, 3, 1f);
+                adoptionContext.AllowEliteEnemies = true;
+                HunterSelectionResult adoption = earlyDirector.SelectWithExistingPrimary(
+                    adoptionContext, existing.TemplateGuid);
+                Ensure(adoption.Success && adoption.Plan.Primary.TemplateGuid == existing.TemplateGuid,
+                    "adoption preserves exact reviewed primary " + existing.Id);
+                Ensure(adoption.Plan.Count <= 3 && adoption.Plan.DangerCost <= 100f,
+                    "adopted primary and companions respect group and budget caps");
+                adoptionContext.RemainingBudget = 0f;
+                Ensure(!earlyDirector.SelectWithExistingPrimary(adoptionContext, existing.TemplateGuid).Success,
+                    "adoption cannot bypass budget " + existing.Id);
+            }
+            Ensure(!earlyDirector.SelectWithExistingPrimary(
+                Context(HuntRegion.HornsOfTheSouth, 60, 90f, 100f, 3, 1f), "unknown").Success,
+                "unreviewed existing actor rejected");
             Ensure(reviewedProfiles.Length == 49,
                 "One universal plus 48 regional profiles are reviewed");
             var profileIds = new System.Collections.Generic.HashSet<string>();
@@ -307,8 +326,10 @@ namespace EyesInTheDark
                 "High threat raises stronger-candidate probability");
             Ensure(lowStrong > 0,
                 "Strong eligible candidates retain nonzero weight at low threat");
-            Ensure(highStrong < 3000,
-                "High threat does not force the strongest candidate");
+            Ensure(highStrong == 3000,
+                "Marked threat excludes tier-one leads when affordable tier-two regional leads exist");
+
+            AssertMarkedHuntSelectionPolicy();
 
             HunterCatalogDirector history =
                 new HunterCatalogDirector(41);
@@ -481,6 +502,52 @@ namespace EyesInTheDark
                         "Composition obeys per-profile copy caps");
                 }
             }
+        }
+
+        private static void AssertMarkedHuntSelectionPolicy()
+        {
+            for (int seed = 0; seed < 160; seed++)
+            {
+                HunterCatalogDirector marked = new HunterCatalogDirector(8000 + seed);
+                HunterSelectionResult selected = marked.Select(Context(
+                    HuntRegion.HornsOfTheSouth, 30, 75f, 100f, 2, 0f));
+                Ensure(selected.Success
+                        && !selected.Plan.Primary.IsUniversal
+                        && selected.Plan.Primary.Tier >= 2
+                        && !selected.Plan.Primary.IsElite,
+                    "Marked hunts prefer affordable eligible regional tier-two leads without elite leakage");
+            }
+
+            HunterSelectionResult safeFallback = new HunterCatalogDirector(9011).Select(
+                Context(HuntRegion.HornsOfTheSouth, 1, 100f, 8f, 1, 0f));
+            Ensure(safeFallback.Success
+                    && safeFallback.Plan.Primary.Family == HunterFamily.Wyrdspirit
+                    && safeFallback.Plan.Primary.Tier == 1,
+                "High threat retains the safe tier-one fallback when regional leads are unavailable");
+
+            HunterCatalogDirector chance = new HunterCatalogDirector(9012);
+            System.Reflection.MethodInfo shouldAdd = typeof(HunterCatalogDirector).GetMethod(
+                "ShouldAddSidecar",
+                System.Reflection.BindingFlags.Instance
+                    | System.Reflection.BindingFlags.NonPublic);
+            Ensure(shouldAdd != null,
+                "Production sidecar admission method is available for boundary coverage");
+            for (int attempt = 0; attempt < 80; attempt++)
+            {
+                Ensure((bool)shouldAdd.Invoke(chance, new object[] { 1f, 75f, 1 }),
+                    "Configured maximum sidecar chance is reached at 75 threat");
+                Ensure(!(bool)shouldAdd.Invoke(chance, new object[] { 0f, 100f, 1 }),
+                    "Zero configured sidecar chance remains disabled");
+            }
+
+            HunterSelectionResult capped = new HunterCatalogDirector(9013).Select(
+                Context(HuntRegion.Forlorn, 30, 100f, 100f, 1, 1f));
+            Ensure(capped.Success && capped.Plan.Count == 1,
+                "Maximum sidecar chance still respects the pack cap");
+            HunterSelectionResult constrained = new HunterCatalogDirector(9014).Select(
+                Context(HuntRegion.Forlorn, 30, 100f, 8f, 3, 1f));
+            Ensure(!constrained.Success,
+                "Marked selection still rejects an unaffordable regional hunt");
         }
 
         private static HunterSelectionContext Context(

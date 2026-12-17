@@ -68,7 +68,7 @@ $repoReadme = Get-Content -LiteralPath (
 Assert-Contract ($modJson.displayName -eq "Eyes in the Dark - Wyrdnight Overhaul") "mod.json display name is stale."
 Assert-Contract ($pluginSource.Contains('public const string PluginName = "Eyes in the Dark";')) "config/plugin title is not Eyes in the Dark."
 Assert-Contract ($pluginSource.Contains('[assembly: AssemblyTitle("Eyes in the Dark - Wyrdnight Overhaul")]')) "assembly title is stale."
-Assert-Contract ($pluginSource.Contains('private const int ConfigSchemaVersion = 26;')) "config schema is not 26 after the encounter-improvement refresh."
+Assert-Contract ($pluginSource.Contains('private const int ConfigSchemaVersion = 30;')) "config schema is not 30 after the visual default changes."
 Assert-Contract ($pluginSource -match '(?s)"AllowUnprotectedWyrdnightRest",\s*true,\s*UiDescription') "unprotected Wyrdnight rest does not default to enabled for Watchful tuning."
 Assert-Contract ($pluginSource -match '(?s)"ShowWyrdnightRestAvailability",\s*true,\s*UiDescription') "Wyrdnight rest availability does not default to enabled."
 Assert-Contract ($pluginSource.Contains('"The new visual baseline deliberately replaces prior customized pulse amounts with the tested 0.8 default."')) "schema-7 pulse recovery rule is missing."
@@ -203,6 +203,24 @@ foreach ($required in @(
 }
 Assert-Contract ($meterSource.Contains('TryMirrorVisuals(')) "meter mirroring is missing."
 Assert-Contract ($meterSource -match '_root,\s*true,\s*true\)') "horizontal and vertical meter mirroring are not both enabled."
+foreach ($required in @(
+    'CreateNativeArtwork(nativeImage.material)',
+    'ThreatMeterArtwork.Create(',
+    'nativeMaterial.GetTexture(NativeForegroundProperty)',
+    'nativeMaterial.GetTexture(NativeBackgroundProperty)',
+    'CopyNativeTexturePixels(',
+    'Graphics.Blit(source, temporary)',
+    'RenderTexture.active = previousTarget;',
+    'GL.sRGBWrite = previousSrgbWrite;',
+    'RenderTexture.ReleaseTemporary(temporary);',
+    'UnityEngine.Object.Destroy(readable);',
+    'CreateMeterImage("Threat Background", _ownedBackgroundSprite)',
+    'CreateMeterImage("Threat Glow", _ownedNeutralSprite)',
+    '_artwork.MaximumX - _artwork.MinimumX',
+    'UnityEngine.Object.Destroy(_ownedBackgroundSprite);',
+    'UnityEngine.Object.Destroy(_ownedBackgroundTexture);')) {
+    Assert-Contract ($meterSource.Contains($required)) "native-derived threat artwork or cleanup is missing $required."
+}
 foreach ($required in @(
     'ICharacter.Events.OnAttackStart',
     'ICharacter.Events.HitEnvironment',

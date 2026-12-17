@@ -189,7 +189,8 @@ namespace SoulAndService
         internal static void RefreshForSoulforged(
             Awaken.TG.Main.AI.SummonsAndAllies.NpcHeroSummon summon)
         {
-            if (summon == null || summon.ParentModel == null)
+            if (summon == null || summon.ParentModel == null
+                || !ServantScopeRuntime.IsManagedSummon(summon))
             {
                 return;
             }
@@ -275,9 +276,9 @@ namespace SoulAndService
         {
             Transform marker = state.Npc == null
                 || state.Npc.Controller == null
-                || state.Npc.Controller.AlivePrefab == null
+                || NpcVisualRoot.GetAlivePrefab(state.Npc.Controller) == null
                     ? null
-                    : state.Npc.Controller.AlivePrefab.transform;
+                    : NpcVisualRoot.GetAlivePrefab(state.Npc.Controller).transform;
             if (!ReferenceEquals(marker, state.VisualMarker))
             {
                 ReleaseEffect(state.Aura);
@@ -634,7 +635,7 @@ namespace SoulAndService
                     && !state.Npc.HasBeenDiscarded
                     && state.Npc.IsAlive
                     && state.Npc.Controller != null
-                    && state.Npc.Controller.AlivePrefab != null)
+                    && NpcVisualRoot.GetAlivePrefab(state.Npc.Controller) != null)
                 {
                     count++;
                 }

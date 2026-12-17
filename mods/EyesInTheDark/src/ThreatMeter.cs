@@ -5,6 +5,7 @@ using System.Reflection;
 using Awaken.TG.Main.Heroes;
 using Awaken.TG.Main.Heroes.HUD;
 using Awaken.TG.Main.Heroes.HUD.Bars;
+using Awaken.TG.Main.Heroes.HUD.HeroBars;
 using BepInEx.Logging;
 using HarmonyLib;
 using TMPro;
@@ -17,14 +18,17 @@ namespace EyesInTheDark
     {
         public const string DefaultPurpleColorText = "#1F003F";
         public const string DefaultOrangeColorText = "#3F1F00";
-        public const string DefaultPurpleRedColorText = "#3C0000";
-        public const string DefaultOrangeRedColorText = "#3C0000";
+        public const string DefaultPurpleRedColorText = "#320000";
+        public const string DefaultOrangeRedColorText = "#320000";
         private const float ReferenceScreenHeight = 1440f;
         private const float BrightnessScale = 3.0f;
         private const string AnimatedBarShaderName =
             "Shader Graphs/VFX_UI";
-        private const string NeutralBarSpriteName = "MP_Bar_white";
-        private const string ManaBarSpritePrefix = "MP_Bar";
+        private const string NativeBarsShaderName = "TG/Canvas/ProgressBar/HeroBars";
+        private const string NativeForegroundProperty =
+            "_SampleTexture2D_323d3133fabf499c9a149ff366cd9cb6_Texture_1_Texture2D";
+        private const string NativeBackgroundProperty =
+            "_SampleTexture2D_1f7956f3552c4197b32cf3b4b75672a3_Texture_1_Texture2D";
         private static readonly int AnimatedBarSpeedId =
             Shader.PropertyToID("_Speed");
         private static readonly int AnimatedBarColorId =
@@ -33,16 +37,23 @@ namespace EyesInTheDark
         private readonly ManualLogSource _log;
         private readonly List<Material> _ownedAnimationMaterials =
             new List<Material>();
-        private readonly FieldInfo _barField = AccessTools.Field(
-            typeof(VCHeroHUDBar),
-            "bar");
+        private readonly FieldInfo _barsImageField = AccessTools.Field(
+            typeof(VCHeroBars),
+            "barsImage");
         private VHeroHUD _heroHud;
-        private VCHeroHealthBar _sourceHealth;
-        private VCHeroManaBar _sourceMana;
-        private VCHeroStaminaBar _sourceStamina;
+        private RectTransform _sourceBars;
+        private readonly Vector3[] _resourceCorners = new Vector3[4];
         private GameObject _root;
-        private Bar _bar;
-        private Bar[] _bars;
+        private Image _bar;
+        private Image _glow;
+        private Image _animation;
+        private Image[] _bars;
+        private Texture2D _ownedNeutralTexture;
+        private Sprite _ownedNeutralSprite;
+        private Texture2D _ownedBackgroundTexture;
+        private Sprite _ownedBackgroundSprite;
+        private ThreatMeterArtworkData _artwork;
+        private float _glowDelayRemaining;
         private TextMeshProUGUI _exactValue;
         private string _appliedColorText;
         private string _appliedFallbackColorText;
@@ -64,11 +75,6 @@ namespace EyesInTheDark
         private Transform _lastPositionParent;
         private Vector2 _lastHealthPosition;
         private Vector2 _lastManaPosition;
-        private Vector2 _lastStaminaPosition;
-        private Vector2 _lastHealthSize;
-        private Vector2 _lastManaSize;
-        private Vector2 _lastStaminaSize;
-        private Vector2 _lastThreatPosition;
         private float _lastOffsetX;
         private float _lastOffsetY;
         private bool _lastPlaceBelowResourceBars;
@@ -84,10 +90,8 @@ namespace EyesInTheDark
 
         public void Attach(VHeroHUD heroHud)
         {
-            if (heroHud == null
-                || (ReferenceEquals(heroHud, _heroHud)
-                    && _root != null
-                    && _bar != null))
+            if (heroHud == null || (ReferenceEquals(heroHud, _heroHud)
+                && _root != null && _bar != null))
             {
                 return;
             }
@@ -95,91 +99,86 @@ namespace EyesInTheDark
             Release();
             try
             {
-                if (_barField == null)
+                System.Diagnostics.Stopwatch artworkTimer = System.Diagnostics.Stopwatch.StartNew();
+                VCHeroBars nativeBars = heroHud.GetComponentInChildren<VCHeroBars>(true);
+                Image nativeImage = nativeBars == null || _barsImageField == null
+                    ? null : _barsImageField.GetValue(nativeBars) as Image;
+                if (nativeImage == null || nativeImage.transform.parent == null)
                 {
-                    throw new MissingFieldException(
-                        typeof(VCHeroHUDBar).FullName,
-                        "bar");
-                }
-
-                _sourceHealth = heroHud.GetComponentInChildren<
-                    VCHeroHealthBar>(true);
-                _sourceMana = heroHud.GetComponentInChildren<
-                    VCHeroManaBar>(true);
-                _sourceStamina = heroHud.GetComponentInChildren<
-                    VCHeroStaminaBar>(true);
-                if (_sourceMana == null
-                    || _sourceMana.transform.parent == null)
-                {
-                    throw new InvalidOperationException(
-                        "the vanilla Hero mana bar was not available");
+                    throw new InvalidOperationException("the native Hero resource bars were not available");
                 }
 
                 _heroHud = heroHud;
-                _root = UnityEngine.Object.Instantiate(
-                    _sourceMana.gameObject,
-                    _sourceMana.transform.parent,
-                    false);
-                _root.name = "EyesInTheDarkWyrdThreatMeter";
+                _sourceBars = nativeImage.rectTransform;
+                // Own only graphics: cloning the combined native controller would
+                // retain its stat listeners, materials and time-dependent updates.
+                _root = new GameObject("EyesInTheDarkWyrdThreatMeter",
+                    typeof(RectTransform), typeof(LayoutElement));
                 _root.hideFlags = HideFlags.DontSave;
-
-                VCHeroManaBar clonedMana =
-                    _root.GetComponent<VCHeroManaBar>();
-                _bar = clonedMana == null
-                    ? null
-                    : _barField.GetValue(clonedMana) as Bar;
-                if (_bar == null)
-                {
-                    throw new InvalidOperationException(
-                        "the cloned mana controller did not expose its bar");
-                }
-
-                _bars = _root.GetComponentsInChildren<Bar>(true);
-                for (int index = 0; index < _bars.Length; index++)
-                {
-                    Bar bar = _bars[index];
-                    if (bar == null)
-                    {
-                        continue;
-                    }
-
-                    bar.SetPrediction(0f);
-                    bar.SetPercentInstant(0f);
-                }
-                NeutralizeManaBarArtwork(_root);
-                ApplyColor(
-                    DefaultPurpleColorText,
-                    DefaultPurpleColorText,
-                    DefaultPurpleRedColorText,
-                    DefaultPurpleRedColorText,
-                    1.0f,
-                    0f,
-                    0.8f,
-                    1.2f,
-                    0.8f);
-
-                DisableBehaviour(clonedMana);
-                DisableBehaviour(FindComponentByTypeName(
-                    _root,
-                    "Awaken.TG.Main.Heroes.HUD.VCHeroManaCostPredictionBar"));
-                DisableBehaviour(FindComponentByTypeName(
-                    _root,
-                    "Awaken.TG.Main.Heroes.HUD.VCHeroManaReservationBar"));
-
-                bool mirrored = TryMirrorVisuals(
-                    _root,
-                    true,
-                    true);
-                Position(0f, 0f, false);
+                _root.layer = nativeImage.gameObject.layer;
                 _root.SetActive(false);
+                _root.transform.SetParent(_sourceBars.parent, false);
+                _root.GetComponent<LayoutElement>().ignoreLayout = true;
+
+                CreateNativeArtwork(nativeImage.material);
+                Image background = CreateMeterImage("Threat Background", _ownedBackgroundSprite);
+                background.color = Color.white;
+                _glow = CreateMeterImage("Threat Glow", _ownedNeutralSprite);
+                _glow.type = Image.Type.Filled;
+                _glow.fillMethod = Image.FillMethod.Horizontal;
+                _glow.fillAmount = 0f;
+                _glow.color = new Color(1f, 1f, 1f, 0f);
+                _bar = CreateMeterImage("Threat Fill", _ownedNeutralSprite);
+                _bar.type = Image.Type.Filled;
+                _bar.fillMethod = Image.FillMethod.Horizontal;
+                _bar.fillAmount = 0f;
+                _bars = new[] { _bar, _glow };
+                _animation = CreateMeterImage("Threat Shimmer", _ownedNeutralSprite);
+                _animation.type = Image.Type.Filled;
+                _animation.fillMethod = Image.FillMethod.Horizontal;
+                _animation.fillAmount = 0f;
+                // VFX_UI squares vertex alpha. This leaves a subtle ~12%
+                // overlay while the ordinary UI fill owns steady color.
+                _animation.color = new Color(1f, 1f, 1f, 0.35f);
+                bool hasAnimation = false;
+                foreach (Graphic graphic in heroHud.GetComponentsInChildren<Graphic>(true))
+                {
+                    Material material = graphic.material;
+                    if (material != null && material.shader != null
+                        && material.shader.name == AnimatedBarShaderName
+                        && material.HasProperty(AnimatedBarSpeedId))
+                    {
+                        _animation.material = material;
+                        hasAnimation = true;
+                        break;
+                    }
+                }
+                ApplyColor(DefaultPurpleColorText, DefaultPurpleColorText,
+                    DefaultPurpleRedColorText, DefaultPurpleRedColorText,
+                    1.0f, 0f, 0.8f, 1.2f, 0.8f);
+                if (!TryMirrorVisuals(_root, true, true))
+                {
+                    throw new InvalidOperationException("the native mana artwork could not be mirrored");
+                }
+                hasAnimation = hasAnimation && _ownedAnimationMaterials.Count > 0;
+                _animation.enabled = hasAnimation;
+                ApplyAnimationColor(_appliedColor);
+                Position(0f, 0f, false);
                 _visible = false;
-                _lastThreat = -1f;
                 _buildFailureLogged = false;
-                _log.LogInfo(
-                    "Created the Eyes-owned Wyrd Threat meter above the vanilla Hero HUD"
-                    + (mirrored
-                        ? " with horizontally and vertically mirrored artwork."
-                        : "."));
+                artworkTimer.Stop();
+                _log.LogInfo("Created the native mana-shaped Wyrd Threat meter: artwork="
+                    + _ownedNeutralTexture.width + "x" + _ownedNeutralTexture.height
+                    + "; fill=" + _bar.material.shader.name
+                    + "; shimmer=" + (hasAnimation ? _animation.material.shader.name : "unavailable")
+                    + "; mirrored=X,Y; native bounds="
+                    + _artwork.MinimumX.ToString("0.###", CultureInfo.InvariantCulture)
+                    + ".." + _artwork.MaximumX.ToString("0.###", CultureInfo.InvariantCulture)
+                    + "; extractionMs=" + artworkTimer.ElapsedMilliseconds + ".");
+                if (_ownedAnimationMaterials.Count == 0)
+                {
+                    _log.LogWarning("The native mana-shaped threat meter is active with static artwork; the HUD's animated UI material was unavailable.");
+                }
             }
             catch (Exception exception)
             {
@@ -187,11 +186,125 @@ namespace EyesInTheDark
                 if (!_buildFailureLogged)
                 {
                     _buildFailureLogged = true;
-                    _log.LogWarning(
-                        "Could not create the Wyrd Threat meter; threat gameplay remains active: "
+                    _log.LogWarning("Could not create the Wyrd Threat meter; threat gameplay remains active: "
                         + exception.GetBaseException().Message);
                 }
             }
+        }
+
+        private void CreateNativeArtwork(Material nativeMaterial)
+        {
+            if (nativeMaterial == null || nativeMaterial.shader == null
+                || nativeMaterial.shader.name != NativeBarsShaderName
+                || !nativeMaterial.HasProperty(NativeForegroundProperty)
+                || !nativeMaterial.HasProperty(NativeBackgroundProperty)
+                || !nativeMaterial.HasProperty("_MPBounds"))
+            {
+                throw new InvalidOperationException("the native Hero bars shader or texture bindings changed");
+            }
+            Texture foreground = nativeMaterial.GetTexture(NativeForegroundProperty);
+            Texture background = nativeMaterial.GetTexture(NativeBackgroundProperty);
+            Vector4 bounds = nativeMaterial.GetVector("_MPBounds");
+            byte[] foregroundPixels = CopyNativeTexturePixels(foreground);
+            byte[] backgroundPixels = CopyNativeTexturePixels(background);
+            _artwork = ThreatMeterArtwork.Create(foregroundPixels, foreground.width, foreground.height,
+                backgroundPixels, background.width, background.height, bounds.x, bounds.y);
+            _ownedNeutralTexture = CreateOwnedTexture("EyesNativeManaArtwork", _artwork,
+                _artwork.Foreground);
+            _ownedBackgroundTexture = CreateOwnedTexture("EyesNativeManaBackground", _artwork,
+                _artwork.Background);
+            _ownedNeutralSprite = CreateOwnedSprite(_ownedNeutralTexture);
+            _ownedBackgroundSprite = CreateOwnedSprite(_ownedBackgroundTexture);
+            _artwork.Foreground = null;
+            _artwork.Background = null;
+            _log.LogDebug("Threat artwork sources: " + foreground.name + "; " + background.name + ".");
+        }
+
+        private static byte[] CopyNativeTexturePixels(Texture source)
+        {
+            if (source == null || source.width < 1 || source.height < 1
+                || source.width > 2048 || source.height > 2048)
+            {
+                throw new InvalidOperationException("the native resource texture is missing or exceeds the supported dimensions");
+            }
+            RenderTexture previousTarget = RenderTexture.active;
+            bool previousSrgbWrite = GL.sRGBWrite;
+            RenderTexture temporary = null;
+            Texture2D readable = null;
+            try
+            {
+                temporary = RenderTexture.GetTemporary(source.width, source.height, 0,
+                    RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                GL.sRGBWrite = QualitySettings.activeColorSpace == ColorSpace.Linear;
+                Graphics.Blit(source, temporary);
+                RenderTexture.active = temporary;
+                readable = new Texture2D(source.width, source.height, TextureFormat.RGBA32, false);
+                readable.ReadPixels(new Rect(0f, 0f, source.width, source.height), 0, 0, false);
+                Color32[] colors = readable.GetPixels32();
+                byte[] result = new byte[colors.Length * 4];
+                for (int index = 0; index < colors.Length; index++)
+                {
+                    int offset = index * 4;
+                    result[offset] = colors[index].r;
+                    result[offset + 1] = colors[index].g;
+                    result[offset + 2] = colors[index].b;
+                    result[offset + 3] = colors[index].a;
+                }
+                return result;
+            }
+            finally
+            {
+                RenderTexture.active = previousTarget;
+                GL.sRGBWrite = previousSrgbWrite;
+                if (temporary != null) RenderTexture.ReleaseTemporary(temporary);
+                if (readable != null) UnityEngine.Object.Destroy(readable);
+            }
+        }
+
+        private static Texture2D CreateOwnedTexture(string name, ThreatMeterArtworkData artwork, byte[] pixels)
+        {
+            Texture2D texture = new Texture2D(artwork.Width, artwork.Height, TextureFormat.RGBA32, false);
+            try
+            {
+                texture.name = name;
+                texture.hideFlags = HideFlags.DontSave;
+                texture.wrapMode = TextureWrapMode.Clamp;
+                texture.filterMode = FilterMode.Bilinear;
+                texture.LoadRawTextureData(pixels);
+                texture.Apply(false, true);
+                return texture;
+            }
+            catch
+            {
+                UnityEngine.Object.Destroy(texture);
+                throw;
+            }
+        }
+
+        private static Sprite CreateOwnedSprite(Texture2D texture)
+        {
+            Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height),
+                new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+            sprite.hideFlags = HideFlags.DontSave;
+            return sprite;
+        }
+
+        private Image CreateMeterImage(string name, Sprite sprite)
+        {
+            GameObject child = new GameObject(name, typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image));
+            child.hideFlags = HideFlags.DontSave;
+            child.layer = _root.layer;
+            RectTransform rect = (RectTransform)child.transform;
+            rect.SetParent(_root.transform, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            Image image = child.GetComponent<Image>();
+            image.sprite = sprite;
+            image.raycastTarget = false;
+            return image;
         }
 
         public void Detach(VHeroHUD heroHud)
@@ -256,19 +369,7 @@ namespace EyesInTheDark
             }
             float clamped = Mathf.Clamp(threat, 0f, 100f);
             float percent = clamped / 100f;
-            if (visible && !_visible)
-            {
-                _bar.SetPercentInstant(percent);
-            }
-            else if (visible
-                && Math.Abs(clamped - _lastThreat) > 0.0001f)
-            {
-                _bar.SetPercent(percent);
-            }
-            else if (!visible && _visible)
-            {
-                _bar.SetPercentInstant(0f);
-            }
+            UpdateFill(percent, visible);
 
             EnsureExactValue(showExactValue);
             if (_exactValue != null)
@@ -297,6 +398,37 @@ namespace EyesInTheDark
             }
         }
 
+        private void UpdateFill(float percent, bool visible)
+        {
+            if (!visible || !_visible)
+            {
+                _bar.fillAmount = visible ? percent : 0f;
+                _glow.fillAmount = _bar.fillAmount;
+                _glowDelayRemaining = 0f;
+            }
+            else
+            {
+                float deltaTime = Mathf.Max(0f, Time.unscaledDeltaTime);
+                if (_lastThreat >= 0f && percent < _lastThreat / 100f - 0.0001f
+                    && _glowDelayRemaining <= 0f && _glow.fillAmount <= _bar.fillAmount + 0.001f)
+                {
+                    _glow.fillAmount = Mathf.Max(_glow.fillAmount, _bar.fillAmount);
+                    _glowDelayRemaining = 0.5f;
+                }
+                _bar.fillAmount = Mathf.MoveTowards(_bar.fillAmount, percent, deltaTime * 2f);
+                _glowDelayRemaining = Mathf.Max(0f, _glowDelayRemaining - deltaTime);
+                if (_glowDelayRemaining <= 0f)
+                {
+                    _glow.fillAmount = Mathf.MoveTowards(_glow.fillAmount, percent, deltaTime);
+                }
+                _glow.fillAmount = Mathf.Max(_bar.fillAmount, _glow.fillAmount);
+            }
+            Color glowColor = _glow.color;
+            glowColor.a = visible && _glow.fillAmount > _bar.fillAmount + 0.001f ? 0.45f : 0f;
+            _glow.color = glowColor;
+            _animation.fillAmount = _bar.fillAmount;
+        }
+
         public void Release()
         {
             RestoreSummonUiPosition();
@@ -315,12 +447,22 @@ namespace EyesInTheDark
                 }
             }
             _ownedAnimationMaterials.Clear();
+            if (_ownedNeutralSprite != null) UnityEngine.Object.Destroy(_ownedNeutralSprite);
+            if (_ownedNeutralTexture != null) UnityEngine.Object.Destroy(_ownedNeutralTexture);
+            if (_ownedBackgroundSprite != null) UnityEngine.Object.Destroy(_ownedBackgroundSprite);
+            if (_ownedBackgroundTexture != null) UnityEngine.Object.Destroy(_ownedBackgroundTexture);
+            _ownedNeutralSprite = null;
+            _ownedNeutralTexture = null;
+            _ownedBackgroundSprite = null;
+            _ownedBackgroundTexture = null;
+            _artwork = null;
+            _glowDelayRemaining = 0f;
             _heroHud = null;
-            _sourceHealth = null;
-            _sourceMana = null;
-            _sourceStamina = null;
+            _sourceBars = null;
             _root = null;
             _bar = null;
+            _glow = null;
+            _animation = null;
             _bars = null;
             _exactValue = null;
             _appliedColorText = null;
@@ -417,46 +559,17 @@ namespace EyesInTheDark
             _hasSummonPositionSnapshot = false;
         }
 
-        private float ResourceBarRowHeightInSummonParentLocal(
-            RectTransform summonParent)
+        private float ResourceBarRowHeightInSummonParentLocal(RectTransform summonParent)
         {
-            RectTransform health = _sourceHealth == null
-                ? null
-                : _sourceHealth.transform as RectTransform;
-            RectTransform mana = _sourceMana == null
-                ? null
-                : _sourceMana.transform as RectTransform;
-            RectTransform stamina = _sourceStamina == null
-                ? null
-                : _sourceStamina.transform as RectTransform;
-            Vector3 worldSpacing = health != null && mana != null
-                ? health.position - mana.position
-                : mana != null && stamina != null
-                    ? mana.position - stamina.position
-                    : Vector3.zero;
+            if (_sourceBars == null || _artwork == null || summonParent.parent == null)
+            {
+                return 0f;
+            }
             Transform summonLayoutParent = summonParent.parent;
-            if (summonLayoutParent == null)
-            {
-                return 0f;
-            }
-
-            float localHeight = Mathf.Abs(
-                summonLayoutParent.InverseTransformVector(worldSpacing).y);
-            if (localHeight > 0.01f)
-            {
-                return localHeight;
-            }
-
-            RectTransform source = health ?? mana ?? stamina;
-            if (source == null)
-            {
-                return 0f;
-            }
-
-            Vector3 worldHeight = source.TransformVector(
-                Vector3.up * Mathf.Abs(source.rect.height));
-            return Mathf.Abs(
-                summonLayoutParent.InverseTransformVector(worldHeight).y);
+            Vector3 worldSpacing = _sourceBars.TransformVector(
+                Vector3.up * Mathf.Abs(_sourceBars.rect.height)
+                    * (ThreatMeterArtwork.ManaHeight + _artwork.TopGap));
+            return Mathf.Abs(summonLayoutParent.InverseTransformVector(worldSpacing).y);
         }
 
         private static float Reference1440pOffsetInLocalUnits(
@@ -481,101 +594,31 @@ namespace EyesInTheDark
                 / canvasScale;
         }
 
-        private bool NeedsPosition(
-            float offsetX,
-            float offsetY,
-            bool placeBelowResourceBars)
+        private bool NeedsPosition(float offsetX, float offsetY, bool placeBelowResourceBars)
         {
-            RectTransform health = _sourceHealth == null
-                ? null
-                : _sourceHealth.transform as RectTransform;
-            RectTransform mana = _sourceMana == null
-                ? null
-                : _sourceMana.transform as RectTransform;
-            RectTransform stamina = _sourceStamina == null
-                ? null
-                : _sourceStamina.transform as RectTransform;
-            RectTransform threat = _root == null
-                ? null
-                : _root.transform as RectTransform;
-            Transform parent = threat == null ? null : threat.parent;
+            if (_sourceBars == null || _root == null)
+            {
+                return false;
+            }
+            _sourceBars.GetWorldCorners(_resourceCorners);
             return !_hasPositionSnapshot
-                || !ReferenceEquals(parent, _lastPositionParent)
+                || !Approximately(new Vector2(_resourceCorners[0].x, _resourceCorners[0].y), _lastHealthPosition)
+                || !Approximately(new Vector2(_resourceCorners[2].x, _resourceCorners[2].y), _lastManaPosition)
                 || !Approximately(offsetX, _lastOffsetX)
                 || !Approximately(offsetY, _lastOffsetY)
-                || placeBelowResourceBars
-                    != _lastPlaceBelowResourceBars
-                || !Approximately(
-                    health == null
-                        ? Vector2.zero
-                        : health.anchoredPosition,
-                    _lastHealthPosition)
-                || !Approximately(
-                    mana == null ? Vector2.zero : mana.anchoredPosition,
-                    _lastManaPosition)
-                || !Approximately(
-                    stamina == null
-                        ? Vector2.zero
-                        : stamina.anchoredPosition,
-                    _lastStaminaPosition)
-                || !Approximately(
-                    health == null ? Vector2.zero : health.rect.size,
-                    _lastHealthSize)
-                || !Approximately(
-                    mana == null ? Vector2.zero : mana.rect.size,
-                    _lastManaSize)
-                || !Approximately(
-                    stamina == null ? Vector2.zero : stamina.rect.size,
-                    _lastStaminaSize)
-                || !Approximately(
-                    threat == null
-                        ? Vector2.zero
-                        : threat.anchoredPosition,
-                    _lastThreatPosition);
+                || placeBelowResourceBars != _lastPlaceBelowResourceBars
+                || !ReferenceEquals(_root.transform.parent, _lastPositionParent);
         }
 
-        private void CapturePosition(
-            float offsetX,
-            float offsetY,
-            bool placeBelowResourceBars)
+        private void CapturePosition(float offsetX, float offsetY, bool placeBelowResourceBars)
         {
-            RectTransform health = _sourceHealth == null
-                ? null
-                : _sourceHealth.transform as RectTransform;
-            RectTransform mana = _sourceMana == null
-                ? null
-                : _sourceMana.transform as RectTransform;
-            RectTransform stamina = _sourceStamina == null
-                ? null
-                : _sourceStamina.transform as RectTransform;
-            RectTransform threat = _root == null
-                ? null
-                : _root.transform as RectTransform;
-            _lastPositionParent = threat == null ? null : threat.parent;
-            _lastHealthPosition = health == null
-                ? Vector2.zero
-                : health.anchoredPosition;
-            _lastManaPosition = mana == null
-                ? Vector2.zero
-                : mana.anchoredPosition;
-            _lastStaminaPosition = stamina == null
-                ? Vector2.zero
-                : stamina.anchoredPosition;
-            _lastHealthSize = health == null
-                ? Vector2.zero
-                : health.rect.size;
-            _lastManaSize = mana == null
-                ? Vector2.zero
-                : mana.rect.size;
-            _lastStaminaSize = stamina == null
-                ? Vector2.zero
-                : stamina.rect.size;
-            _lastThreatPosition = threat == null
-                ? Vector2.zero
-                : threat.anchoredPosition;
+            _sourceBars.GetWorldCorners(_resourceCorners);
+            _lastHealthPosition = new Vector2(_resourceCorners[0].x, _resourceCorners[0].y);
+            _lastManaPosition = new Vector2(_resourceCorners[2].x, _resourceCorners[2].y);
             _lastOffsetX = offsetX;
             _lastOffsetY = offsetY;
             _lastPlaceBelowResourceBars = placeBelowResourceBars;
+            _lastPositionParent = _root.transform.parent;
             _hasPositionSnapshot = true;
         }
 
@@ -701,14 +744,14 @@ namespace EyesInTheDark
             {
                 for (int index = 0; index < _bars.Length; index++)
                 {
-                    Bar bar = _bars[index];
+                    Image bar = _bars[index];
                     if (bar == null)
                     {
                         continue;
                     }
 
-                    Color existing = bar.Color;
-                    bar.Color = new Color(
+                    Color existing = bar.color;
+                    bar.color = new Color(
                         color.r,
                         color.g,
                         color.b,
@@ -721,6 +764,7 @@ namespace EyesInTheDark
                 color.g,
                 color.b,
                 0.96f);
+            ApplyAnimationColor(_appliedColor);
             if (_exactValue != null)
             {
                 _exactValue.color = _appliedColor;
@@ -737,177 +781,40 @@ namespace EyesInTheDark
             _lastMaximumRedBlend = maximumRedBlend;
         }
 
-        private void NeutralizeManaBarArtwork(GameObject root)
+        private void ApplyAnimationColor(Color color)
         {
-            Image[] images = root == null
-                ? new Image[0]
-                : root.GetComponentsInChildren<Image>(true);
-            Sprite neutralSprite = null;
-            for (int index = 0; index < images.Length; index++)
+            // Keep vertex RGB white: VFX_UI multiplies vertex tint twice.
+            // Its private material receives hue in linear shader space instead.
+            Color linear = color.linear;
+            linear.a = 1f;
+            for (int index = 0; index < _ownedAnimationMaterials.Count; index++)
             {
-                Sprite sprite = images[index] == null
-                    ? null
-                    : images[index].sprite;
-                if (sprite != null
-                    && string.Equals(
-                        sprite.name,
-                        NeutralBarSpriteName,
-                        StringComparison.Ordinal))
-                {
-                    neutralSprite = sprite;
-                    break;
-                }
+                _ownedAnimationMaterials[index].SetColor(AnimatedBarColorId, linear);
             }
-
-            if (neutralSprite == null)
-            {
-                _log.LogWarning(
-                    "Could not neutralize the Wyrd Threat meter artwork because its white mana-bar sprite was unavailable.");
-                return;
-            }
-
-            int neutralizedCount = 0;
-            for (int index = 0; index < images.Length; index++)
-            {
-                Image image = images[index];
-                Sprite sprite = image == null ? null : image.sprite;
-                if (sprite == null
-                    || !sprite.name.StartsWith(
-                        ManaBarSpritePrefix,
-                        StringComparison.Ordinal)
-                    || string.Equals(
-                        sprite.name,
-                        "MP_Bar_empty",
-                        StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                image.sprite = neutralSprite;
-                image.overrideSprite = neutralSprite;
-                neutralizedCount++;
-            }
-
-            _log.LogInfo(
-                "Neutralized "
-                + neutralizedCount
-                + " Wyrd Threat meter mana-bar image(s) with the game-owned white sprite.");
         }
 
-        private void Position(
-            float offsetX,
-            float offsetY,
-            bool placeBelowResourceBars)
+        private void Position(float offsetX, float offsetY, bool placeBelowResourceBars)
         {
-            RectTransform healthRect = _sourceHealth == null
-                ? null
-                : _sourceHealth.transform as RectTransform;
-            RectTransform manaRect = _sourceMana == null
-                ? null
-                : _sourceMana.transform as RectTransform;
-            RectTransform staminaRect = _sourceStamina == null
-                ? null
-                : _sourceStamina.transform as RectTransform;
-            RectTransform threatRect = _root == null
-                ? null
-                : _root.transform as RectTransform;
-            if (manaRect == null || threatRect == null)
+            RectTransform threat = _root == null ? null : _root.transform as RectTransform;
+            if (_sourceBars == null || _artwork == null || threat == null || threat.parent == null)
             {
                 return;
             }
-
-            Transform parent = threatRect.parent;
-            if (placeBelowResourceBars
-                && staminaRect != null
-                && staminaRect.parent == parent
-                && manaRect.parent == parent)
-            {
-                threatRect.SetSiblingIndex(
-                    Mathf.Min(
-                        staminaRect.GetSiblingIndex() + 1,
-                        parent.childCount - 1));
-                Vector2 spacing =
-                    staminaRect.anchoredPosition
-                    - manaRect.anchoredPosition;
-                if (spacing.sqrMagnitude < 0.01f)
-                {
-                    spacing = Vector2.down
-                        * Mathf.Max(
-                            1f,
-                            Mathf.Abs(staminaRect.rect.height));
-                }
-
-                threatRect.anchorMin = staminaRect.anchorMin;
-                threatRect.anchorMax = staminaRect.anchorMax;
-                threatRect.pivot = staminaRect.pivot;
-                threatRect.anchoredPosition =
-                    staminaRect.anchoredPosition + spacing;
-                threatRect.anchoredPosition += new Vector2(
-                    SafeOffset(offsetX),
-                    SafeOffset(offsetY));
-                return;
-            }
-
-            RectTransform topRect = healthRect != null
-                && healthRect.parent == parent
-                    ? healthRect
-                    : manaRect;
-            RectTransform nextRect = ReferenceEquals(
-                topRect,
-                healthRect)
-                    ? manaRect
-                    : staminaRect;
-            bool sameParent = nextRect != null
-                && nextRect.parent == parent;
-            if (sameParent)
-            {
-                threatRect.SetSiblingIndex(topRect.GetSiblingIndex());
-                LayoutGroup layout = parent.GetComponent<LayoutGroup>();
-                if (layout != null && layout.enabled)
-                {
-                    threatRect.anchorMin = topRect.anchorMin;
-                    threatRect.anchorMax = topRect.anchorMax;
-                    threatRect.pivot = topRect.pivot;
-                    threatRect.anchoredPosition =
-                        topRect.anchoredPosition
-                        + Vector2.up
-                        * Mathf.Max(
-                            1f,
-                            Mathf.Abs(topRect.rect.height));
-                }
-                else
-                {
-                    Vector2 spacing =
-                        nextRect.anchoredPosition
-                        - topRect.anchoredPosition;
-                    if (spacing.sqrMagnitude < 0.01f)
-                    {
-                        spacing = Vector2.down
-                            * Mathf.Max(1f, Mathf.Abs(topRect.rect.height));
-                    }
-
-                    threatRect.anchorMin = topRect.anchorMin;
-                    threatRect.anchorMax = topRect.anchorMax;
-                    threatRect.pivot = topRect.pivot;
-                    threatRect.anchoredPosition =
-                        topRect.anchoredPosition - spacing;
-                }
-            }
-            else
-            {
-                threatRect.SetAsFirstSibling();
-                threatRect.anchorMin = topRect.anchorMin;
-                threatRect.anchorMax = topRect.anchorMax;
-                threatRect.pivot = topRect.pivot;
-                threatRect.anchoredPosition =
-                    topRect.anchoredPosition
-                    + Vector2.up
-                    * Mathf.Max(1f, Mathf.Abs(topRect.rect.height));
-            }
-
-            threatRect.anchoredPosition += new Vector2(
-                SafeOffset(offsetX),
-                SafeOffset(offsetY));
+            _sourceBars.GetWorldCorners(_resourceCorners);
+            Vector3 bottom = threat.parent.InverseTransformPoint(_resourceCorners[0]);
+            Vector3 top = threat.parent.InverseTransformPoint(_resourceCorners[2]);
+            float rowHeight = Mathf.Max(1f, Mathf.Abs(top.y - bottom.y)
+                * ThreatMeterArtwork.ManaHeight * ThreatMeterArtwork.HeightScale);
+            threat.anchorMin = threat.anchorMax = new Vector2(0.5f, 0.5f);
+            threat.pivot = new Vector2(0.5f, 0.5f);
+            threat.sizeDelta = new Vector2(Mathf.Abs(top.x - bottom.x)
+                * (_artwork.MaximumX - _artwork.MinimumX), rowHeight);
+            float centerY = ThreatMeterArtwork.CenterY(_artwork, placeBelowResourceBars);
+            threat.localPosition = new Vector3(
+                Mathf.LerpUnclamped(bottom.x, top.x, (_artwork.MinimumX + _artwork.MaximumX) * 0.5f
+                    + ThreatMeterArtwork.HorizontalAlignment)
+                    + SafeOffset(offsetX),
+                Mathf.LerpUnclamped(bottom.y, top.y, centerY) + SafeOffset(offsetY), 0f);
         }
 
         private bool TryMirrorVisuals(
@@ -1204,7 +1111,7 @@ namespace EyesInTheDark
         {
             Graphic[] graphics =
                 root.GetComponentsInChildren<Graphic>(true);
-            int correctedCount = 0;
+            Dictionary<Material, Material> privateCopies = new Dictionary<Material, Material>();
             for (int index = 0; index < graphics.Length; index++)
             {
                 Graphic graphic = graphics[index];
@@ -1219,6 +1126,13 @@ namespace EyesInTheDark
                         StringComparison.Ordinal)
                     || !sourceMaterial.HasProperty(AnimatedBarSpeedId))
                 {
+                    continue;
+                }
+
+                Material existingCopy;
+                if (privateCopies.TryGetValue(sourceMaterial, out existingCopy))
+                {
+                    graphic.material = existingCopy;
                     continue;
                 }
 
@@ -1247,9 +1161,20 @@ namespace EyesInTheDark
                             AnimatedBarColorId,
                             Color.white);
                     }
+                    // The surviving material is authored for the radial Wyrd
+                    // skill indicator. Remove those circular cutoffs and HDR
+                    // orange settings before using it on a horizontal mana row.
+                    ownedMaterial.SetFloat("_UsePolarCoordinates", 0f);
+                    // The stable UI fill supplies the base. A zero floor keeps
+                    // the shimmer from introducing a white color bias.
+                    ownedMaterial.SetFloat("_Min", 0f);
+                    ownedMaterial.SetFloat("_NoiseMultiply", 2f);
+                    ownedMaterial.SetVector("_Tiling", new Vector4(6f, 1f, 0f, 0f));
+                    ownedMaterial.SetVector("_RadialGradient1", new Vector4(-1f, 1f, 0f, 0f));
+                    ownedMaterial.SetVector("_RadialGradient2", new Vector4(-1f, 1f, 0f, 0f));
                     graphic.material = ownedMaterial;
                     _ownedAnimationMaterials.Add(ownedMaterial);
-                    correctedCount++;
+                    privateCopies.Add(sourceMaterial, ownedMaterial);
                 }
                 catch (Exception exception)
                 {
@@ -1257,17 +1182,15 @@ namespace EyesInTheDark
                     {
                         UnityEngine.Object.Destroy(ownedMaterial);
                     }
+                    // Preserve shaped artwork if the native animation cannot be
+                    // configured. Do not retain an unsuitable shared material.
+                    graphic.material = null;
                     _log.LogWarning(
                         "Could not preserve a mirrored Wyrd Threat meter shader animation direction: "
                         + exception.GetBaseException().Message);
                 }
             }
 
-            if (correctedCount == 0)
-            {
-                _log.LogWarning(
-                    "Could not preserve the Wyrd Threat meter shader animation direction because its expected animated material was unavailable.");
-            }
         }
 
         private void EnsureExactValue(bool showExactValue)

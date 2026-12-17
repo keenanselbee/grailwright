@@ -10,6 +10,7 @@ namespace EyesInTheDark
         public static void Run()
         {
             TestTimescaleInvariantPassiveThreat();
+            TestWatcherMultiplierAndRelief();
             TestLoadReconstructionAndGrace();
             TestProtectedAndInteriorDecay();
             TestInteriorExitGraceAndDawnReset();
@@ -20,13 +21,39 @@ namespace EyesInTheDark
             TestSourceThrottlesAndRepeatProtection();
         }
 
+        private static void TestWatcherMultiplierAndRelief()
+        {
+            ThreatState state = SeedTenThreat();
+            ThreatFrame frame = NightFrame(0.6f, true, false, 1f);
+            frame.PassiveGainMultiplier = 2f;
+            state.Advance(frame, Tuning());
+            EnsureNear(state.Value, 17.5f, 0.001f, "watcher doubles only newly accrued passive threat");
+            frame = NightFrame(0.7f, true, false, 1f);
+            state.Advance(frame, Tuning());
+            EnsureNear(state.Value, 20f, 0.001f, "departure restores ordinary gain without rewriting threat");
+            state.Reduce(7f, ThreatChangeCause.StalkerKilled);
+            EnsureNear(state.Value, 13f, 0.001f, "early watcher relief is accepted once when requested");
+            frame = NightFrame(0.7f, true, true, 30f);
+            frame.PassiveGainMultiplier = 2f;
+            state.Advance(frame, Tuning());
+            EnsureNear(state.Value, 11f, 0.001f, "protection decay is not multiplied");
+            state = new ThreatState();
+            frame = NightFrame(0.5f, true, false, 1f);
+            frame.PassiveGainMultiplier = 2f;
+            state.Advance(frame, Tuning());
+            EnsureNear(state.Value, 4f, 0.001f, "load reconstruction is not multiplied");
+            state.SetDiagnosticOverride(true, 75f);
+            state.Reduce(10f, ThreatChangeCause.StalkerKilled);
+            EnsureNear(state.Value, 75f, 0.001f, "diagnostic override blocks early relief");
+        }
+
         private static void TestTimescaleInvariantPassiveThreat()
         {
             float atOne = SimulateFullNight(1.0f);
             float atHalf = SimulateFullNight(0.5f);
             float atQuarter = SimulateFullNight(0.25f);
             float atTenth = SimulateFullNight(0.1f);
-            EnsureNear(atOne, 20f, 0.01f, "vanilla-timescale passive baseline");
+            EnsureNear(atOne, 25f, 0.01f, "vanilla-timescale passive baseline");
             EnsureNear(atHalf, atOne, 0.01f, "0.5 timescale passive baseline");
             EnsureNear(atQuarter, atOne, 0.01f, "0.25 timescale passive baseline");
             EnsureNear(atTenth, atOne, 0.01f, "0.1 timescale passive baseline");
@@ -70,12 +97,12 @@ namespace EyesInTheDark
         {
             ThreatState protectedState = SeedTenThreat();
             protectedState.Advance(NightFrame(0.5f, true, true, 30f), Tuning());
-            EnsureNear(protectedState.Value, 8f, 0.001f, "protected outdoor decay");
+            EnsureNear(protectedState.Value, 10.5f, 0.001f, "protected outdoor decay");
             Ensure(!protectedState.CanAcceptActivity, "protected activity must be rejected");
 
             ThreatState interiorState = SeedTenThreat();
             interiorState.Advance(NightFrame(0.5f, false, false, 60f), Tuning());
-            EnsureNear(interiorState.Value, 9f, 0.001f, "interior active-real-time decay");
+            EnsureNear(interiorState.Value, 11.5f, 0.001f, "interior active-real-time decay");
             Ensure(!interiorState.CanAcceptActivity, "interior activity must be rejected");
         }
 
@@ -87,7 +114,7 @@ namespace EyesInTheDark
             tuning.GraceSeconds = 0f;
             state.Advance(NightFrame(0f, true, false, 0f), tuning);
             state.Advance(NightFrame(0.5f, true, false, 1f), tuning);
-            EnsureNear(state.Value, 10f, 0.001f, "seed threat");
+            EnsureNear(state.Value, 12.5f, 0.001f, "seed threat");
             return state;
         }
 
@@ -146,7 +173,7 @@ namespace EyesInTheDark
             suppressed.CanAdvanceActiveTime = false;
             state.Advance(suppressed, Tuning());
             state.Advance(NightFrame(0.8f, true, false, 0.2f), Tuning());
-            EnsureNear(state.Value, 10f, 0.001f, "transition progress must not add catch-up threat");
+            EnsureNear(state.Value, 12.5f, 0.001f, "transition progress must not add catch-up threat");
         }
 
         private static void TestDiagnosticThreatOverride()
@@ -184,11 +211,17 @@ namespace EyesInTheDark
         private static void TestSourceThrottlesAndRepeatProtection()
         {
             ThreatActivityLimiter limiter = new ThreatActivityLimiter();
-            Ensure(limiter.AdvanceMovement(true, 14.9f, 4f) == 0f, "movement must be sustained");
-            EnsureNear(limiter.AdvanceMovement(true, 0.1f, 4f), 1f, 0.001f, "movement interval gain");
-            limiter.AdvanceMovement(true, 5f, 4f);
-            limiter.AdvanceMovement(false, 0.1f, 4f);
-            Ensure(limiter.AdvanceMovement(true, 10f, 4f) == 0f, "movement interruption should reset accumulation");
+            EnsureNear(limiter.AdvanceMovement(true, 14.9f, 4f),
+                4f * 14.9f / 60f, 0.001f,
+                "short sustained movement earns proportional credit");
+            EnsureNear(limiter.AdvanceMovement(true, 0.1f, 4f),
+                4f * 0.1f / 60f, 0.001f,
+                "movement remains proportional on each active tick");
+            Ensure(limiter.AdvanceMovement(false, 0.1f, 4f) == 0f,
+                "stopped movement earns no credit");
+            EnsureNear(limiter.AdvanceMovement(true, 10f, 4f),
+                4f * 10f / 60f, 0.001f,
+                "movement interruption preserves earlier earned credit without a new cliff");
 
             Ensure(limiter.RecordCombat(1f, "dealt:npc", 10d), "first combat event");
             Ensure(!limiter.RecordCombat(1f, "dealt:npc", 10.05d), "immediate duplicate combat event");
@@ -223,6 +256,7 @@ namespace EyesInTheDark
                 IsProtected = protectedArea,
                 CanAdvanceActiveTime = true,
                 NightProgress = progress,
+                PassiveGainMultiplier = 1f,
                 ActiveSeconds = activeSeconds
             };
         }
@@ -231,7 +265,7 @@ namespace EyesInTheDark
         {
             return new ThreatTuning
             {
-                PassiveThreatPerNight = 20f,
+                PassiveThreatPerNight = 25f,
                 ProtectedDecayPerMinute = 4f,
                 InteriorDecayPerMinute = 1f,
                 LoadReconstructionAtDawn = 8f,
@@ -259,11 +293,19 @@ Add-Type -TypeDefinition ($source + [Environment]::NewLine + $tests) -Language C
 [EyesInTheDark.ThreatContractHarness]::Run()
 
 $meterSource = Get-Content -LiteralPath (Join-Path $modRoot "src\ThreatMeter.cs") -Raw
-if (!$meterSource.Contains("VCHeroHealthBar")) {
-    throw "The standalone Wyrd Threat meter must anchor from the vanilla health bar."
+if (!$meterSource.Contains("typeof(VCHeroBars)") -or
+    !$meterSource.Contains('"barsImage"') -or
+    $meterSource.Contains("VCHeroHealthBar") -or
+    $meterSource.Contains("VCHeroManaBar") -or
+    $meterSource.Contains("VCHeroStaminaBar")) {
+    throw "The standalone Wyrd Threat meter must anchor from the combined native resource bars without removed controller types."
 }
-if (!$meterSource.Contains("topRect.anchoredPosition - spacing")) {
-    throw "The standalone Wyrd Threat meter must occupy a row above the top vanilla resource bar."
+if (!$meterSource.Contains("_sourceBars.GetWorldCorners(_resourceCorners)") -or
+    !$meterSource.Contains("ThreatMeterArtwork.ManaHeight * ThreatMeterArtwork.HeightScale") -or
+    !$meterSource.Contains("_artwork.MaximumX - _artwork.MinimumX") -or
+    !$meterSource.Contains("ThreatMeterArtwork.HorizontalAlignment") -or
+    !$meterSource.Contains("ThreatMeterArtwork.CenterY(_artwork, placeBelowResourceBars)")) {
+    throw "The standalone Wyrd Threat meter must use native mana dimensions and occupied resource-row bounds for above/below placement."
 }
 if (!$meterSource.Contains("TryMirrorVisuals(") -or
     !$meterSource.Contains("mirrorHorizontally ? -1f : 1f") -or
@@ -356,8 +398,8 @@ if ($meterUpdateStart -lt 0 -or $meterUpdateEnd -le $meterUpdateStart -or
 foreach ($required in @(
     'public const string DefaultPurpleColorText = "#1F003F";',
     'public const string DefaultOrangeColorText = "#3F1F00";',
-    'public const string DefaultPurpleRedColorText = "#3C0000";',
-    'public const string DefaultOrangeRedColorText = "#3C0000";',
+    'public const string DefaultPurpleRedColorText = "#320000";',
+    'public const string DefaultOrangeRedColorText = "#320000";',
     'ColorUtility.TryParseHtmlString(',
     'Mathf.Max(0f, brightness)',
     'BrightnessScale = 3.0f;',
@@ -367,16 +409,68 @@ foreach ($required in @(
     }
 }
 foreach ($required in @(
-    'NeutralBarSpriteName = "MP_Bar_white";',
-    'NeutralizeManaBarArtwork(_root);',
-    'image.sprite = neutralSprite;',
-    'image.overrideSprite = neutralSprite;',
-    '"MP_Bar_empty"',
+    '"TG/Canvas/ProgressBar/HeroBars"',
+    '"_SampleTexture2D_323d3133fabf499c9a149ff366cd9cb6_Texture_1_Texture2D"',
+    '"_SampleTexture2D_1f7956f3552c4197b32cf3b4b75672a3_Texture_1_Texture2D"',
+    'nativeMaterial.GetVector("_MPBounds")',
+    'CopyNativeTexturePixels(foreground)',
+    'CopyNativeTexturePixels(background)',
+    'ThreatMeterArtwork.Create(',
+    'CreateMeterImage("Threat Background", _ownedBackgroundSprite)',
+    'CreateMeterImage("Threat Glow", _ownedNeutralSprite)',
+    'CreateMeterImage("Threat Fill", _ownedNeutralSprite)',
+    '_bar.type = Image.Type.Filled;',
+    '_glow.type = Image.Type.Filled;',
+    'image.sprite = sprite;',
+    'UnityEngine.Object.Destroy(_ownedNeutralSprite);',
+    'UnityEngine.Object.Destroy(_ownedNeutralTexture);',
+    'UnityEngine.Object.Destroy(_ownedBackgroundSprite);',
+    'UnityEngine.Object.Destroy(_ownedBackgroundTexture);',
+    'RenderTexture.active = previousTarget;',
+    'GL.sRGBWrite = previousSrgbWrite;',
+    'RenderTexture.ReleaseTemporary(temporary);',
+    'UnityEngine.Object.Destroy(readable);',
     'AnimatedBarColorId',
     'Color.white')) {
     if (!$meterSource.Contains($required)) {
-        throw "Threat-meter mana-artwork neutralization is missing: $required"
+        throw "Threat-meter owned neutral artwork or cleanup is missing: $required"
     }
+}
+if ($meterSource.Contains('NeutralBarSpriteName') -or $meterSource.Contains('SetPixel(0, 0, Color.white)')) {
+    throw "Threat-meter artwork must not fall back to an unshaped one-pixel rectangle."
+}
+
+foreach ($required in @(
+    '_bars = new[] { _bar, _glow };',
+    'CreateMeterImage("Threat Shimmer", _ownedNeutralSprite)',
+    '_animation.type = Image.Type.Filled;',
+    '_animation.fillMethod = Image.FillMethod.Horizontal;',
+    '_animation.material = material;',
+    '_animation.color = new Color(1f, 1f, 1f, 0.35f);',
+    '_animation.enabled = hasAnimation;',
+    'Color linear = color.linear;',
+    'linear.a = 1f;',
+    '_ownedAnimationMaterials[index].SetColor(AnimatedBarColorId, linear);',
+    'ownedMaterial.SetFloat("_Min", 0f);',
+    'UpdateFill(percent, visible);',
+    '_bar.fillAmount = visible ? percent : 0f;',
+    '_glow.fillAmount = _bar.fillAmount;',
+    '_glowDelayRemaining = 0.5f;',
+    'Time.unscaledDeltaTime',
+    '_glow.fillAmount = Mathf.Max(_bar.fillAmount, _glow.fillAmount);',
+    '_animation.fillAmount = _bar.fillAmount;',
+    'UnityEngine.Object.Destroy(material);',
+    '_ownedAnimationMaterials.Clear();',
+    '_animation = null;',
+    '_glowDelayRemaining = 0f;')) {
+    if (!$meterSource.Contains($required)) {
+        throw "Threat-meter stable fill, private shimmer tint, or lifetime tracking is missing: $required"
+    }
+}
+if ($meterSource -match '(?:_bar|_glow|image)\.material\s*=' -or
+    $meterSource -match '_animation\.color\s*=\s*(?:color|_appliedColor)' -or
+    $meterSource.Contains('ownedMaterial.SetFloat("_Min", 0.5f);')) {
+    throw "Threat-meter base fill and glow must use default UI while private shimmer receives hue once."
 }
 
 Write-Host "Eyes in the Dark threat, source, timescale, and meter-placement contracts passed."

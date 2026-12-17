@@ -20,7 +20,7 @@ page when one is known; addon rows also include the parent Nexus mod they patch.
 | [Glorious UI](mods/GloriousUI) | 1.7.6 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/248) |
 | [Wessberg Lighting Compatibility Fix](mods/GrailwrightLightingCompatibility) | 0.1.1 | Local early-load compatibility patcher |
 | [Blood Magic Expansion](mods/BloodMagicExpansion) | 3.3.2 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/224) |
-| [Deeds of Avalon - Character Statistics](mods/DeedsOfAvalon) | 1.9.5 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/277) |
+| [Deeds of Avalon - Character Statistics](mods/DeedsOfAvalon) | 1.9.6 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/277) |
 | [Dishonored Dynamic Crosshair](mods/DishonoredDynamicCrosshair) | 3.7.4 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/223) |
 | [Enemy Respawn Control](mods/EnemyRespawnControl) | 2.2.2 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/240) |
 | [Eyes in the Dark - Wyrdnight Overhaul](mods/EyesInTheDark) | 1.4.7 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/254) |

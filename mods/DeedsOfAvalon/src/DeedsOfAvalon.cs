@@ -21,6 +21,7 @@ using Awaken.TG.Main.Heroes.CharacterSheet.WyrdArthur;
 using Awaken.TG.Main.Heroes.Development.Talents;
 using Awaken.TG.Main.Heroes.Fishing;
 using Awaken.TG.Main.Heroes.Items;
+using Awaken.TG.Main.Heroes.Items.Tooltips;
 using Awaken.TG.Main.Heroes.Stats;
 using Awaken.TG.Main.Locations;
 using Awaken.TG.Main.Locations.Actions;
@@ -39,15 +40,16 @@ using BepInEx.Bootstrap;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 [assembly: AssemblyTitle("Deeds of Avalon - Character Statistics")]
 [assembly: AssemblyDescription("Save-bounded character statistics and menu presentation for Tainted Grail: The Fall of Avalon")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Deeds of Avalon")]
-[assembly: AssemblyVersion("1.9.5.0")]
-[assembly: AssemblyFileVersion("1.9.5.0")]
-[assembly: AssemblyInformationalVersion("1.9.5")]
+[assembly: AssemblyVersion("1.9.6.0")]
+[assembly: AssemblyFileVersion("1.9.6.0")]
+[assembly: AssemblyInformationalVersion("1.9.6")]
 
 namespace DeedsOfAvalon
 {
@@ -189,7 +191,7 @@ namespace DeedsOfAvalon
     {
         public const string PluginGuid = "ks.tgfoa.deeds-of-avalon";
         public const string PluginName = "Deeds of Avalon";
-        public const string PluginVersion = "1.9.5";
+        public const string PluginVersion = "1.9.6";
         private const string MemoryContext = "DeedsOfAvalon";
         private const string GftPluginGuid = "ks.tgfoa.grail-floating-text";
         private const string GloriousUiPluginGuid = "ks.tgfoa.glorious-ui";
@@ -241,6 +243,7 @@ namespace DeedsOfAvalon
         private float _pendingLoadedExportAt = -1.0f;
         private StatisticsSnapshot _pendingSaveSnapshot;
         private PanelContent _pendingSavePanelContent;
+        private readonly SavePublicationState _savePublications = new SavePublicationState();
         private PanelContent _loadingPanelContent;
         private string _loadingPanelSlotId;
         private bool _loadingGameplayDeserialized;
@@ -374,6 +377,13 @@ namespace DeedsOfAvalon
             }
             catch (Exception ex)
             {
+                if (_harmony != null)
+                {
+                    _harmony.UnpatchSelf();
+                    _harmony = null;
+                }
+                OnDestroy();
+                enabled = false;
                 Logger.LogError(PluginName + " failed during startup: " + ex.GetBaseException().Message);
                 Logger.LogError(ex);
                 Grailwright.Shared.GrailFloatingTextLoadErrorNotifier.TryShowLoadTimeError(PluginGuid, PluginName, ex);
@@ -383,6 +393,7 @@ namespace DeedsOfAvalon
 
         private void Update()
         {
+            _savePublications.Drain();
             if (_enabled == null || !_enabled.Value)
             {
                 _statisticsWereTracking = false;
@@ -452,6 +463,8 @@ namespace DeedsOfAvalon
 
         private void OnDestroy()
         {
+            _savePublications.Clear();
+            DiscardFailedSaveSnapshot();
             _wheelWasOpen = false;
             _pauseMenuView = null;
             _visibleTooltipIds.Clear();
@@ -2789,11 +2802,11 @@ namespace DeedsOfAvalon
             _panelPresentationActive = false;
         }
 
-        internal bool BeforeTooltipShown(VCQuickItemTooltipUI tooltip)
+        internal bool BeforeTooltipShown(VCQuickTooltipsLayout tooltip)
         {
             if (_hideItemTooltipText != null && _hideItemTooltipText.Value)
             {
-                if (tooltip != null) tooltip.HideItem();
+                if (tooltip != null) tooltip.HideItems();
                 return false;
             }
             if (tooltip != null) _visibleTooltipIds.Add(tooltip.GetInstanceID());
@@ -2801,7 +2814,7 @@ namespace DeedsOfAvalon
             return true;
         }
 
-        internal void AfterTooltipHidden(VCQuickItemTooltipUI tooltip)
+        internal void AfterTooltipHidden(VCQuickTooltipsLayout tooltip)
         {
             if (tooltip != null) _visibleTooltipIds.Remove(tooltip.GetInstanceID());
             SetGftTooltipActive(_visibleTooltipIds.Count > 0);
@@ -3005,14 +3018,35 @@ namespace DeedsOfAvalon
             }
         }
 
-        internal void PublishSuccessfulSaveSnapshot(string slotId)
+        internal SavePublicationState.Ticket BeginSaveSnapshot(SaveSlot saveSlot)
         {
             StatisticsSnapshot snapshot = _pendingSaveSnapshot;
             PanelContent panelContent = _pendingSavePanelContent;
             _pendingSaveSnapshot = null;
             _pendingSavePanelContent = null;
-            if (snapshot != null) WriteSnapshot(snapshot, "successful save");
-            if (panelContent != null) WritePanelCache(slotId, panelContent);
+            if (saveSlot == null || (snapshot == null && panelContent == null)) return null;
+            string slotId = saveSlot.ID;
+            return _savePublications.Begin(slotId, delegate
+            {
+                if (snapshot != null) WriteSnapshot(snapshot, "successful save");
+                if (panelContent != null) WritePanelCache(slotId, panelContent);
+            });
+        }
+
+        internal UniTask ObserveSaveCompletion(UniTask save, SavePublicationState.Ticket ticket)
+        {
+            return SaveCompletionAwaiter.Complete(save, _savePublications, ticket);
+        }
+
+        internal void MarkSaveFailed(SaveSlot saveSlot)
+        {
+            _savePublications.Fail(saveSlot == null ? null : saveSlot.ID);
+            DiscardFailedSaveSnapshot();
+        }
+
+        internal void CompleteFailedSave(SavePublicationState.Ticket ticket)
+        {
+            _savePublications.Complete(ticket, false);
         }
 
         internal void DiscardFailedSaveSnapshot()
@@ -3408,27 +3442,36 @@ namespace DeedsOfAvalon
         private static void Postfix() { if (DeedsOfAvalonPlugin.Instance != null) DeedsOfAvalonPlugin.Instance.ScheduleLoadedStatisticsExport(); }
     }
 
-    [HarmonyPatch(typeof(SaveInProgressHandle), nameof(SaveInProgressHandle.MarkSucceeded))]
-    internal static class SaveSucceededPatch
+    [HarmonyPatch(typeof(LoadSave), "SaveAsync")]
+    internal static class SaveCompletionPatch
     {
-        private static void Postfix(SaveInProgressHandle __instance)
+        private static void Prefix(SaveSlot saveSlot, out SavePublicationState.Ticket __state)
         {
-            if (DeedsOfAvalonPlugin.Instance != null)
-            {
-                DeedsOfAvalonPlugin.Instance.PublishSuccessfulSaveSnapshot(__instance.SlotId);
-            }
+            DeedsOfAvalonPlugin plugin = DeedsOfAvalonPlugin.Instance;
+            __state = plugin == null ? null : plugin.BeginSaveSnapshot(saveSlot);
+        }
+
+        private static void Postfix(ref UniTask __result, SavePublicationState.Ticket __state)
+        {
+            if (__state != null && DeedsOfAvalonPlugin.Instance != null)
+                __result = DeedsOfAvalonPlugin.Instance.ObserveSaveCompletion(__result, __state);
+        }
+
+        private static Exception Finalizer(Exception __exception, SavePublicationState.Ticket __state)
+        {
+            if (__exception != null && DeedsOfAvalonPlugin.Instance != null)
+                DeedsOfAvalonPlugin.Instance.CompleteFailedSave(__state);
+            return __exception;
         }
     }
 
-    [HarmonyPatch(typeof(SaveInProgressHandle), nameof(SaveInProgressHandle.Dispose))]
+    [HarmonyPatch(typeof(LoadSave), "FailSaving")]
     internal static class SaveFailedPatch
     {
-        private static void Postfix(SaveInProgressHandle __instance)
+        private static void Prefix(SaveSlot saveSlot)
         {
-            if (!__instance.Success && DeedsOfAvalonPlugin.Instance != null)
-            {
-                DeedsOfAvalonPlugin.Instance.DiscardFailedSaveSnapshot();
-            }
+            if (DeedsOfAvalonPlugin.Instance != null)
+                DeedsOfAvalonPlugin.Instance.MarkSaveFailed(saveSlot);
         }
     }
 
@@ -3446,11 +3489,16 @@ namespace DeedsOfAvalon
         }
     }
 
-    [HarmonyPatch(typeof(VCQuickItemTooltipUI), nameof(VCQuickItemTooltipUI.ShowItem))]
+    [HarmonyPatch(typeof(VCQuickTooltipsLayout), nameof(VCQuickTooltipsLayout.ShowItems))]
     internal static class QuickItemTooltipShowPatch
     {
-        private static bool Prefix(VCQuickItemTooltipUI __instance)
+        private static bool Prefix(VCQuickTooltipsLayout __instance, Item primaryItem, Item secondaryItem)
         {
+            if (primaryItem == null && secondaryItem == null)
+            {
+                __instance.HideItems();
+                return true;
+            }
             return DeedsOfAvalonPlugin.Instance == null || DeedsOfAvalonPlugin.Instance.BeforeTooltipShown(__instance);
         }
     }
@@ -3503,10 +3551,10 @@ namespace DeedsOfAvalon
         }
     }
 
-    [HarmonyPatch(typeof(VCQuickItemTooltipUI), nameof(VCQuickItemTooltipUI.HideItem))]
+    [HarmonyPatch(typeof(VCQuickTooltipsLayout), nameof(VCQuickTooltipsLayout.HideItems))]
     internal static class QuickItemTooltipHidePatch
     {
-        private static void Postfix(VCQuickItemTooltipUI __instance)
+        private static void Postfix(VCQuickTooltipsLayout __instance)
         {
             if (DeedsOfAvalonPlugin.Instance != null) DeedsOfAvalonPlugin.Instance.AfterTooltipHidden(__instance);
         }

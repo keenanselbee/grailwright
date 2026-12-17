@@ -1,5 +1,5 @@
 Deeds of Avalon - Character Statistics
-Version 1.9.5
+Version 1.9.6
 
 Platforms: Windows and Linux through Proton.
 

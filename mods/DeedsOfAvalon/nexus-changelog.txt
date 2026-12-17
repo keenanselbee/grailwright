@@ -1,8 +1,5 @@
-TargetVersion=1.9.5
-BaselineVersion=1.9.4
-
-Added individual display toggles for character information, every deed, Blood Essence, Blood Power, Soul Vigor, Necromantic Power, and corpse statistics. Hidden statistics continue tracking, saving, and exporting normally.
-Added a Show Foes Defeated switch while retaining the existing weapon, magic, sorting, and row-limit controls.
-The panel now closes gaps, hides empty columns, and disappears when all content is hidden. Requires Grail Floating Text 2.6.4 or newer for panel rendering.
-Loading-screen snapshots respect the current display choices and wait for restored data when their saved presentation is out of date.
-New display settings default to visible and retain the existing configuration without a schema reset.
+TargetVersion=1.9.6
+BaselineVersion=1.9.5
+Updated successful-save tracking for Steam build 25629220 to await native asynchronous save completion. Failed or cancelled saves do not publish statistics exports or loading-panel snapshots.
+Snapshots are frozen per save slot and published on the main thread after completion; concurrent slots and superseded saves remain isolated.
+Updated item-tooltip suppression to the new native tooltip layout and added cleanup when initialization fails.

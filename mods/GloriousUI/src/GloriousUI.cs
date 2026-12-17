@@ -52,9 +52,9 @@ using UnityEngine.UI;
 [assembly: AssemblyDescription("Immersive HUD and expanded Equipment-panel controls for Tainted Grail: The Fall of Avalon")]
 [assembly: AssemblyCompany("KS")]
 [assembly: AssemblyProduct("Glorious UI")]
-[assembly: AssemblyVersion("1.7.6.0")]
-[assembly: AssemblyFileVersion("1.7.6.0")]
-[assembly: AssemblyInformationalVersion("1.7.6")]
+[assembly: AssemblyVersion("1.7.8.0")]
+[assembly: AssemblyFileVersion("1.7.8.0")]
+[assembly: AssemblyInformationalVersion("1.7.8")]
 
 namespace GloriousUI
 {
@@ -132,11 +132,12 @@ namespace GloriousUI
     [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
     [BepInDependency("ks.tgfoa.grail-floating-text", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("ks.tgfoa.eyes-in-the-dark", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency("Better_UI", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class GloriousUIPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "ks.tgfoa.glorious-ui";
         public const string PluginName = "Glorious UI";
-        public const string PluginVersion = "1.7.6";
+        public const string PluginVersion = "1.7.8";
 
         private const int ConfigSchemaVersion = 2;
         private const int ConfigRecoveryBaselineSchema = 1;
@@ -324,6 +325,7 @@ namespace GloriousUI
         private ConfigEntry<bool> _logPatchWarnings;
 
         private Harmony _harmony;
+        private BetterUiWheelCompatibility _betterUiWheelCompatibility;
         private SensibleRestMenuController _sensibleRestMenu;
         private bool _forceSelectingFood;
         private bool _refreshingFoodSlot;
@@ -566,6 +568,7 @@ namespace GloriousUI
                 _sensibleRestMenu.Release();
                 _sensibleRestMenu = null;
             }
+            ReleaseBetterUiWheelCompatibility();
             if (_harmony != null)
             {
                 _harmony.UnpatchSelf();
@@ -1285,6 +1288,7 @@ namespace GloriousUI
 
         private void OnDestroy()
         {
+            ReleaseBetterUiWheelCompatibility();
             _restoringVanillaHud = true;
             _quickUseWheelOpen = false;
             RestoreQuickUseHudObjects();
@@ -3525,7 +3529,61 @@ namespace GloriousUI
             {
                 _sensibleRestMenu.Patch(_harmony);
             }
+            if (requiredPatched)
+            {
+                PatchBetterUiWheelCompatibility();
+            }
             return requiredPatched;
+        }
+
+        private void PatchBetterUiWheelCompatibility()
+        {
+            _betterUiWheelCompatibility = BetterUiWheelCompatibility.TryInstall(
+                ResolveBetterUiWheelParentType,
+                typeof(VCQuickLoadout),
+                OwnsBetterUiWheelOption,
+                message => Logger.LogWarning(message));
+            if (_betterUiWheelCompatibility != null)
+            {
+                Logger.LogInfo("Better UI wheel icon/layout writes defer to Glorious-owned loadout slots.");
+            }
+        }
+
+        private static Type ResolveBetterUiWheelParentType()
+        {
+            BepInEx.PluginInfo parent;
+            if (!BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue("Better_UI", out parent)
+                || parent.Instance == null)
+            {
+                return null;
+            }
+            Type writerType = parent.Instance.GetType().Assembly.GetType(
+                "Better_UI.Patches.ExtraLoadoutWheelPatch", false);
+            if (writerType == null)
+            {
+                throw new MissingMemberException("Better UI's expected loadout wheel writer type is absent.");
+            }
+            return writerType;
+        }
+
+        private bool OwnsBetterUiWheelOption(object value)
+        {
+            VCQuickLoadout option = value as VCQuickLoadout;
+            QuickWheelLoadoutProxy proxy;
+            return !_restoringVanillaHud
+                && _accessorsReady
+                && ShouldControlQuickUseWheelLoadouts()
+                && TryGetQuickWheelLoadoutProxy(option, out proxy)
+                && proxy.Owner != null;
+        }
+
+        private void ReleaseBetterUiWheelCompatibility()
+        {
+            if (_betterUiWheelCompatibility != null)
+            {
+                _betterUiWheelCompatibility.Dispose();
+                _betterUiWheelCompatibility = null;
+            }
         }
 
         private void PatchOneMenuEquipHooks()
@@ -6523,13 +6581,8 @@ namespace GloriousUI
             VQuickUseWheelUI view = proxy.Owner;
             if (view != null)
             {
-                view.QuickItemTooltipUIPrimary
-                    .ShowItem(primary);
-                view.QuickItemTooltipUISecondary
-                    .ShowItem(
-                        ReferenceEquals(primary, secondary)
-                            ? null
-                            : secondary);
+                view.ShowItemTooltips(primary,
+                    ReferenceEquals(primary, secondary) ? null : secondary);
             }
             return true;
         }
@@ -9006,12 +9059,20 @@ namespace GloriousUI
 
             if (reselected)
             {
-                ModelExtensions.Trigger<Hero, bool>(
-                    hero,
-                    hero.IsWeaponEquipped
-                        ? Hero.Events.HideWeapons
-                        : Hero.Events.ShowWeapons,
-                    false);
+                if (hero.IsWeaponEquipped)
+                {
+                    ModelExtensions.Trigger(
+                        hero,
+                        Hero.Events.HideWeapons,
+                        Hero.HideWeaponData.Default);
+                }
+                else
+                {
+                    ModelExtensions.Trigger(
+                        hero,
+                        Hero.Events.ShowWeapons,
+                        false);
+                }
             }
 
             HashSet<Item> assigned = new HashSet<Item>();

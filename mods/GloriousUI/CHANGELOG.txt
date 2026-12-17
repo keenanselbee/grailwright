@@ -1,3 +1,12 @@
+Version 1.7.8
+Protected virtual loadout icons and positions from Better UI's native-slot refreshes, including refreshes outside the native wheel method.
+Kept Better UI behavior for unowned slots and restored it when Glorious wheel ownership is disabled.
+Added validated optional parent bindings and a diagnostic when the required wheel interface changes.
+
+Version 1.7.7
+Updated quick-wheel loadout tooltips to the new native tooltip layout in Steam build 25629220, retaining distinct primary and secondary items.
+Updated virtual-slot reselection to the native HideWeaponData event payload.
+
 Version 1.7.6
 Removed numeric prefixes from the stored config sections and kept explicit semantic FoA Mod Manager ordering, with Diagnostics penultimate and Import Previous Settings last.
 Advanced the config schema to 2 because the stored section names changed; existing schema-1 configs are backed up and regenerated, with the established HUD calibration and hotkey preservation policy retained.

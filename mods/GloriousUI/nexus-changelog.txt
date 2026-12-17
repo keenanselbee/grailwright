@@ -1,4 +1,6 @@
-TargetVersion=1.7.6
-BaselineVersion=1.7.5
-Removed numeric prefixes from the stored config sections and kept explicit semantic FoA Mod Manager ordering, with Diagnostics penultimate and Import Previous Settings last.
-Advanced the config schema to 2 because the stored section names changed; existing schema-1 configs are backed up and regenerated, with the established HUD calibration and hotkey preservation policy retained.
+TargetVersion=1.7.8
+BaselineVersion=1.7.6
+Protected virtual loadout icons and positions from Better UI's native-slot refreshes while preserving ordinary slots and disabled ownership.
+Added validated optional wheel bindings and diagnostics for unsupported Better UI interfaces.
+Updated quick-wheel loadout tooltips to the new native tooltip layout in Steam build 25629220, retaining distinct primary and secondary items.
+Updated virtual-slot reselection to the native HideWeaponData event payload.

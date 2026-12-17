@@ -1,4 +1,4 @@
-Glorious UI 1.7.6
+Glorious UI 1.7.8
 
 Platforms: Windows and Linux through Proton.
 
@@ -206,3 +206,7 @@ When Better UI is installed, disable its QuickSlotEffectEnabled,
 AmmoCounterEnabled, and ArrowCycleEnabled settings. Glorious removes the
 consumable wheel slots and provides virtual-loadout-aware replacements for
 ammo counters and arrow cycling.
+The supported Better UI wheel integration also leaves icons and positions of
+Glorious-owned virtual loadout slots to Glorious UI, including independent
+refreshes. Ordinary native slots retain Better UI behavior. A changed or
+unsupported Better UI wheel interface is reported in the BepInEx log.

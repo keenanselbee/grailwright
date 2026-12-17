@@ -17,7 +17,7 @@ page when one is known; addon rows also include the parent Nexus mod they patch.
 | Mod | Version | Nexus |
 | --- | --- | --- |
 | [Ambush Integrity - Stealth Overhaul](mods/AmbushIntegrity) | 0.1.8 | Unpublished |
-| [Glorious UI](mods/GloriousUI) | 1.7.6 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/248) |
+| [Glorious UI](mods/GloriousUI) | 1.7.8 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/248) |
 | [Wessberg Lighting Compatibility Fix](mods/GrailwrightLightingCompatibility) | 0.1.1 | Local early-load compatibility patcher |
 | [Blood Magic Expansion](mods/BloodMagicExpansion) | 3.3.2 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/224) |
 | [Deeds of Avalon - Character Statistics](mods/DeedsOfAvalon) | 1.9.6 | [Nexus](https://www.nexusmods.com/taintedgrailthefallofavalon/mods/277) |

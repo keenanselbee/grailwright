@@ -1,4 +1,4 @@
-[center][url=https://www.nexusmods.com/profile/keenanselbee/mods?gameId=5886&sortBy=downloads][img width=400,height=400]https://staticdelivery.nexusmods.com/mods/1704/images/27633/27633-1785657285-397105425.png[/img][/url][/center]
+[center][url=https://keenanselbee.com/grailwright/][img width=400,height=400]https://staticdelivery.nexusmods.com/mods/1704/images/27633/27633-1785657285-397105425.png[/img][/url][/center]
 [center][color=#C94A4A][size=6]Glorious UI[/size][/color]
 [i]A centered gameplay HUD, smarter utilities, and a six-loadout Equipment and quick-use suite.[/i][/center]
 
@@ -204,7 +204,7 @@ Eyes in the Dark and Grail Floating Text integrations are optional. Neither is r
 [b]Other mods[/b]
 
 [list]
-[*][b][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/111]Better UI[/url]:[/b] Compatible outside its Quick Wheel replacements. When Glorious UI's six-loadout wheel is enabled, set these Better UI options to false because Glorious UI removes the consumable wheel slots and supplies virtual-loadout-aware ammo counters and arrow cycling:
+[*][b][url=https://www.nexusmods.com/taintedgrailthefallofavalon/mods/111]Better UI[/url]:[/b] Glorious protects its owned virtual loadout icons and positions from supported Better UI native-slot refreshes, while ordinary slots retain Better UI behavior. When Glorious UI's six-loadout wheel is enabled, set these Better UI options to false because Glorious UI removes the consumable wheel slots and supplies virtual-loadout-aware ammo counters and arrow cycling:
 
 [code]
 QuickSlotEffectEnabled = false
